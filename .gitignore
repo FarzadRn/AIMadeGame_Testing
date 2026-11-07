@@ -1,0 +1,45 @@
+# --- Unreal generated folders (rebuilt automatically) ---
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+Platforms/*/Binaries/
+Platforms/*/Intermediate/
+
+# Plugin build output (keep plugin source, drop its build products)
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# --- IDE / solution files (regenerated from the .uproject) ---
+.vs/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.sdf
+*.opensdf
+*.vcxproj*
+.vsconfig.local
+
+# --- Compiled / temporary files ---
+# (.obj is not listed: compiler objects live in Intermediate/, and .obj meshes go to LFS)
+*.pdb
+*.dll
+*.exe
+*.lib
+*.exp
+*.ilk
+*.tmp
+*.log
+
+# --- OS clutter ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Claude local settings ---
+.claude/settings.local.json
