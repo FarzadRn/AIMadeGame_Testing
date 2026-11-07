@@ -4,20 +4,18 @@
 
 namespace Test1Tags
 {
-	// --- Weapons, tools, armor ---
+	// --- Weapons (modifier scopes) ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon, "Weapon", "Any weapon. Scope for modifiers that affect all weapons.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Sword, "Weapon.Sword", "Melee sword (all tiers).");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Pistol, "Weapon.Pistol", "Hitscan pistol.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tool, "Tool", "Any gathering tool.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tool_Pickaxe, "Tool.Pickaxe", "Pickaxe (tier 0 is the wooden stick).");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Armor, "Armor", "The single armor slot (all tiers, including Mythical).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Melee, "Weapon.Melee", "The melee weapon in any form (Fist to Iron sword).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun, "Weapon.Gun", "Any gun. Scope for modifiers that affect all guns.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun_Pistol, "Weapon.Gun.Pistol", "Hitscan pistol. Also the key for its ammo.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Armor, "Armor", "The player's armor in any form (Wood to Mythical).");
 
 	// --- Resources ---
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource, "Resource", "Any resource counter.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Stone, "Resource.Stone", "Gathered from rock nodes.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Wood, "Resource.Wood", "Gathered from chests and shelves.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource, "Resource", "Any resource number.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Stone, "Resource.Stone", "From pebbles and stone nodes.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Wood, "Resource.Wood", "From planks, shelves and chests.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Iron, "Resource.Iron", "Dropped by enemies only.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Resource_Ammo, "Resource.Ammo", "Shared ammo for all guns. Dropped or crafted.");
 
 	// --- Buildings ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building, "Building", "Any building. Scope for modifiers that affect all buildings.");
@@ -28,6 +26,21 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_FlameTower, "Building.FlameTower", "Turret with a fire cone attack.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_StoneGenerator, "Building.StoneGenerator", "Produces Stone over time.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_WoodGenerator, "Building.WoodGenerator", "Produces Wood over time.");
+
+	// --- Player classes ---
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class, "Class", "Player class chosen before a match.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class_Gunner, "Class.Gunner", "Uses guns on right click.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class_Mage, "Class.Mage", "Casts spells on right click. Locked in v1.");
+
+	// --- Mechanics ---
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Mechanic, "Mechanic", "A gameplay mechanic unlocked by a talent.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Mechanic_Melee_SwingArea, "Mechanic.Melee.SwingArea", "Melee swings hit every enemy in an arc.");
+
+	// --- Damage-over-time effects ---
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect, "Effect", "Any damage-over-time effect.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Bleed, "Effect.Bleed", "Bleed damage over time.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Poison, "Effect.Poison", "Poison damage over time.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Fire, "Effect.Fire", "Fire damage over time.");
 
 	// --- Enemy types ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enemy_Type, "Enemy.Type", "Any enemy type.");

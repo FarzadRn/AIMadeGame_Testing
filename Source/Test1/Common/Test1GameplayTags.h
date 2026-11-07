@@ -3,12 +3,15 @@
 // editor tag picker without any .ini setup.
 //
 // Tags are the single identifier system (see Docs/GDD.md, Technical plan):
-//  - Items, buildings, resources and enemy types are identified by their tag.
-//  - Talent "Unlock" effects reference the item's own tag (e.g. Building.CraftingTable).
+//  - Guns, buildings, resources, classes, mechanics, effects and enemy types are identified by their tag.
+//  - Talent "Unlock" effects reference the thing's own tag (e.g. Building.CraftingTable,
+//    Mechanic.Melee.SwingArea). There are no separate Unlock.* tags.
 //  - Stat modifiers can be scoped to a tag. The hierarchy matters: a modifier scoped to
-//    "Weapon" applies to every weapon, one scoped to "Weapon.Pistol" only to the pistol.
+//    "Weapon.Gun" applies to every gun, one scoped to "Weapon.Gun.Pistol" only to the pistol.
+//  - Ammo is stored per gun, keyed by the gun's tag.
 //
-// Stat tags (Stat.*) are added in Phase 2 together with the stat system.
+// There is no inventory: melee and armor forms (Fist, Plank, Wooden sword...) are data rows,
+// not tags. Stat tags (Stat.*) are added in Phase 2 together with the stat system.
 
 #pragma once
 
@@ -16,20 +19,18 @@
 
 namespace Test1Tags
 {
-	// --- Weapons, tools, armor ---
+	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Sword);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Pistol);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tool);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tool_Pickaxe);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Melee);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun_Pistol);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Armor);
 
-	// --- Resources ---
+	// --- Resources (plain numbers on the player) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Stone);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Wood);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Iron);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Ammo);
 
 	// --- Buildings ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building);
@@ -40,6 +41,21 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_FlameTower);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_StoneGenerator);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_WoodGenerator);
+
+	// --- Player classes (chosen before each match) ---
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Class);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Class_Gunner);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Class_Mage);
+
+	// --- Mechanics unlocked by talents ---
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Mechanic);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Mechanic_Melee_SwingArea);
+
+	// --- Damage-over-time effects ---
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Bleed);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Poison);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Fire);
 
 	// --- Enemy types ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type);

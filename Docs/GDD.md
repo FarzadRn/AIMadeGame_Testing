@@ -1,24 +1,16 @@
 # Dwarven Ruins Survival — Game Design Doc
 
-Nov 8, 2026 · @Farzad
-
 ## Overview
 
-Build spec for Claude Code. Single-player, first-person survival roguelite in giant underground dwarven ruins. A match lasts 20 minutes: gather, craft, build defenses and protect the Core while enemies scale every second. Clearing waves earns meta points, spent on a permanent talent tree between matches.
+Single-player, first-person survival roguelite in giant underground dwarven ruins. A match lasts 20 minutes: gather, craft, build defenses and protect the Core while enemies scale every second. Clearing waves earns meta points, spent on a permanent talent tree between matches.
 
 **Project facts**
 
 - Project: Test1. Unreal Engine 5.8.4. C++. IDE: Rider.
 - Single-player only. No networking code.
 - Performance target: 80+ fps on an AMD RX 6600 XT. Hardware ray tracing and Substrate are off. Keep code cheap per frame.
-- v1 scope: systems and functionality only. Placeholder visuals. Magic is not built (locked talent node only).
+- v1 scope: systems and functionality only. Placeholder visuals. Magic is not built: the Mage class is shown but locked.
 - All numeric values are placeholders, default 1 unless this spec gives a value. The designer tunes them.
-
-**Design pillars**
-
-- Difficulty ramps continuously: minute 5 is easy, minute 20 is very hard.
-- Buildings (turrets, traps, walls) decide survival.
-- Every run makes the player permanently stronger through the talent tree.
 
 **Spec conventions**
 
@@ -31,7 +23,7 @@ A match is 20 minutes of rising pressure, then a final clean-up fight. Win: ever
 
 **Timeline**
 
-1. 0:00: player spawns at a PlayerStart near the Core with the starting sword and a wooden stick. Normal spawning starts.
+1. 0:00: player spawns at a PlayerStart near the Core with bare fists. Normal spawning starts.
 2. 5:00: wave 1 spawns 20 wave enemies.
 3. 10:00: wave 2 spawns 40.
 4. 15:00: wave 3 spawns 60.
@@ -71,28 +63,37 @@ Own C++ character (APlayerCharacter, derived from ACharacter). Do **not** use th
 | Stat | Start value | Notes |
 | --- | --- | --- |
 | Health | 100 | 0 = death = match lost |
-| Mana | 5 | `UNDECIDED (phase 2):` what mana does before magic exists. Default: regen 0.5/s, no use yet |
+| Mana | 5 | Regenerates (Default 0.5/s). Nothing uses it until magic exists |
 | Armor | 0 | See damage taken formula |
 | Crit chance | 1% | Applies to all player damage (melee, guns) |
 | Crit damage | 2x | Multiplier on a crit |
 | Walk speed | 600 cm/s | Default |
+| Sprint speed | Default 900 cm/s | No stamina. Sprint is unlimited |
 
-**Controls** (Default bindings except WASD, mouse look and Space, which are fixed)
+**Movement:** walk, sprint (hold, no stamina), jump. No dash, no dodge.
+
+**No inventory.** The player has no item inventory, hotbar or slots. Everything the player owns is a number or a current form that changes automatically (see Resources and Crafting).
+
+**Controls**
 
 | Input | Action |
 | --- | --- |
 | W A S D | Move |
 | Mouse | Look (first-person camera) |
 | Space | Jump |
-| Left Shift | Sprint. `UNDECIDED (phase 2):` keep sprint, and does it use stamina |
-| Left mouse | Use held item: sword swing, gather, shoot |
-| Right mouse | Aim down sights (guns) |
-| R | Reload gun; rotate building in build mode |
-| 1 to 9, mouse wheel | Hotbar slot |
+| Left Shift | Sprint (hold) |
+| Left mouse | Melee attack; also harvests breakable objects |
+| Right mouse | Ranged attack: Gunner shoots the selected gun, Mage casts the selected spell |
+| 1 to 5 | Gunner: select gun. Mage: select spell (5 equipped spells) |
+| Mouse wheel | Gunner: cycle owned guns |
+| R | Reload selected gun |
 | B | Build mode |
-| E | Interact (crafting table) |
-| Tab | Inventory and stats |
+| E | Interact: pick up loose objects, use crafting table |
 | Esc | Pause |
+
+**Class:** before each match the player picks Gunner or Mage. v1: Gunner only; Mage is shown but locked.
+
+**Melee:** a swing hits one enemy until the Melee branch unlock node (Swing area) is bought; after that a swing hits every enemy in an arc. Melee must be viable against hundreds of enemies (arc size, swing speed, damage and effects all scale through talents).
 
 Input assets (`IA_*`, `IMC_*`) are made by the designer in the editor. Give an exact checklist of the assets and their settings when the phase needs them.
 
@@ -105,33 +106,47 @@ DamageTaken = IncomingDamage * 100 / (100 + Armor)
 
 **Stat system:** every stat = base value + list of modifiers. A modifier is flat or percent, with an optional GameplayTag scope (Weapon.Pistol, Building.GunTurret). Talents, armor, tiers and buffs all go through this one system.
 
+**Damage-over-time effects (v1):** one generic effect system. An effect has damage per second, duration, tick interval and stacking rule. Bleed, poison and fire are data rows. Melee talents, the spike trap and the flame tower all apply effects through this system.
+
 **Death:** health 0 ends the match immediately. No respawn.
 
 ## Resources and gathering
 
-Four resources, stored as integer counters on the player (no slots, no weight).
+Resources are plain numbers on the player. No items, no slots, no carry limits.
 
-| Resource | Source | How |
+| Resource | Type | Source |
 | --- | --- | --- |
-| Stone | Rock nodes | Hit with pickaxe or starting stick |
-| Wood | Broken chests and shelves | Hit with any tool or weapon |
-| Iron | Enemy drops only | Auto-collected on enemy death |
-| Ammo | Enemy drops; crafted at the crafting table | Auto-collected on enemy death |
+| Stone | float | Loose pebbles (pick up by hand); stone nodes (break with pickaxe) |
+| Wood | float | Loose planks (pick up by hand); shelves and chests (break with pickaxe) |
+| Iron | float | Enemy drops only |
+| Ammo | integer, per gun | Enemy drops; crafted at the crafting table |
 
-**Gathering**
+The UI for these numbers comes later (designer). v1 code only stores them and exposes them for UI.
 
-- Resource nodes and props have health. Each hit removes health and grants resources. At 0 they are destroyed.
-- Pickaxe tier sets gather speed and yield per hit.
+**Loose objects (by hand, E)**
+
+- Loose planks and pebbles spawn at match start at random points on the navmesh, so only on walkable ground, never on walls. Count and minimum spacing: data.
+- Picking up a plank while the melee weapon is Fist: the melee weapon becomes Plank.
+- Picking up a plank while the melee weapon is Plank or better: adds Wood.
+- Picking up a pebble: adds Stone.
+
+**Breakable objects (left click)**
+
+- Shelves, chests and stone nodes have health. They are harvested by melee swings (left click).
+- Pickaxe level is a hidden stat, not an item. It is upgraded at the crafting table and sets harvest speed and yield.
+- Pickaxe level 0: can only pick up loose planks and pebbles; cannot damage breakable objects. Level 1 and above can.
+- Breaking grants resources automatically (added straight to the numbers; nothing to pick up).
 - Map resources are finite per match. They do not respawn.
 
-**Auto-collect**
+**Enemy drops**
 
-- On enemy death, its drops are added to the player's counters instantly, at any distance. Nothing is left on the ground.
+- On enemy death, drops are added to the numbers instantly, at any distance. Nothing is left on the ground.
+- `UNDECIDED (phase 4):` with ammo per gun, which gun's ammo does an enemy drop? Default proposal: a random owned gun.
 - Default feedback: a small effect from the enemy toward the player and a "+3 Iron" style popup. Effects are assets made by the designer; code exposes the hook.
 
-## Crafting, tools, weapons and armor
+## Crafting, weapons and armor
 
-All in-match upgrades happen at the crafting table. The table requires the Workshop talent, so a player with no talents plays with only the starting sword and stick.
+Upgrades change the player's current form automatically; there is nothing to equip or carry. The crafting table requires the Workshop talent, so a player with no talents fights with fists or a found plank.
 
 **Crafting table**
 
@@ -139,33 +154,39 @@ All in-match upgrades happen at the crafting table. The table requires the Works
 - E at the table opens the crafting menu.
 - Multiple tables allowed.
 
-**Tiers** (crafting the next tier replaces the current one)
+**Melee weapon** (one melee weapon; each upgrade replaces the current form)
 
-| Item | Tier 0 (start) | Tier 1 | Tier 2 | Tier 3 | Special |
-| --- | --- | --- | --- | --- | --- |
-| Pickaxe | Wooden stick | Wooden pickaxe | Stone pickaxe | Iron pickaxe | none |
-| Sword | Starting sword | Wooden sword | Stone sword | Iron sword | none |
-| Armor | None | Wood | Stone | Iron | Mythical |
-| Pistol | Locked (talent) | Pistol | none | none | none |
+```
+Fist → Plank → Wooden sword → Stone sword → Iron sword
+```
 
-- `UNDECIDED (phase 2):` is the starting sword the wooden sword (then the sword starts at tier 1)?
-- `UNDECIDED (phase 8):` can the pistol be upgraded in-match at the table, or only through talents?
-- Pickaxe stats: gather speed, yield per hit. Sword stats: damage, swing speed, range.
-- Armor: one slot. Each tier adds armor points.
-- Mythical armor: not craftable. Dropped by Bosses with a random chance (Default 5%). Best armor. Lasts only for the match.
+- Fist: starting form.
+- Plank: obtained by picking up a loose plank (see Resources). Has a swing attack.
+- Wooden, Stone, Iron sword: crafted at the table.
+- Stats per form: damage, swing speed, range.
 
-**Ammo**
+**Armor** (one armor; each upgrade replaces the current form)
 
-- One shared ammo type for all guns.
-- Crafted at the table from Stone + Iron. Also dropped by enemies.
-- Guns have magazine size and reload time. Reload draws from the ammo counter.
-- Stat to support: chance to not consume ammo per shot (added later by talents).
+```
+None → Wood → Stone → Iron        Mythical: drop only
+```
+
+- Each form adds armor points.
+- Mythical: not craftable. Dropped by Bosses with a random chance (Default 5%). Best armor. Lasts only for the match.
+
+**Pickaxe**
+
+- A hidden level, not an item (see Resources). Levels: 0 (start) → 1 Wooden → 2 Stone → 3 Iron, crafted at the table. Each level raises harvest speed and yield.
 
 **Guns**
 
-- v1: Pistol only. Unlocked by the Ranged branch talent, then crafted at the table.
+- Gunner only. Right click shoots the selected gun; 1 to 5 or the mouse wheel select it.
+- v1: Pistol only. Unlocked by the Gunner branch talent, then crafted at the table.
 - Hitscan (line trace). Stats: damage, fire rate, magazine size, reload time, range.
+- Ammo is per gun. Reload draws from that gun's ammo number. Ammo is crafted at the table (Stone + Iron) per gun, and dropped by enemies.
+- Stat to support: chance to not consume ammo per shot (added later by talents).
 - A new gun must be a new data row, not new code.
+- `UNDECIDED (phase 8):` can guns be upgraded in-match at the table, or only through talents?
 
 ## Building
 
@@ -266,38 +287,42 @@ Permanent: points and unlocked nodes are saved forever and are only spent or cha
 
 ```
 Workshop (root)
-├── Magic           (locked, not buyable in v1)
-├── Ranged: Pistol  → 50+ ranged nodes later (weapon-specific nodes branch from that weapon's unlock node)
-└── Building: Gun turret → 50+ building nodes later (turret-specific nodes branch from that turret's unlock node)
+├── Mage: locked in v1                  (applies to Mage class only)
+├── Gunner: Pistol      → 50+ nodes later (applies to Gunner class only)
+├── Melee: Swing area   → 50+ nodes later (applies to both classes)
+└── Builder: Gun turret → 50+ nodes later (applies to both classes)
 ```
+
+Weapon- or building-specific nodes branch from that weapon's or building's unlock node. Melee nodes later add swing area, swing speed, damage, and effects (bleed, poison, fire).
 
 **Rules**
 
 - Buyable when all parent nodes are unlocked and the player has enough points.
 - Typical cost 1 to 3 points; some cost more.
 - `UNDECIDED (phase 6):` respec / refunds. Default: none.
-- At match start, apply every unlocked node's effects to the player, weapons and buildings.
+- At match start, apply the effects of every unlocked node in Root, Melee, Builder and the chosen class's branch (Gunner or Mage).
 
-**The 4 v1 nodes**
+**The 5 v1 nodes**
 
 | Node | Cost | Parent | Effect |
 | --- | --- | --- | --- |
 | Workshop | 1 | none | Unlock crafting table, wall, spike trap |
-| Ranged: Pistol | 1 | Workshop | Unlock crafting the pistol and ammo |
-| Building: Gun turret | 1 | Workshop | Unlock building the gun turret |
-| Magic | not buyable | Workshop | Shown locked, "Coming later" |
+| Gunner: Pistol | 1 | Workshop | Unlock crafting the pistol and its ammo |
+| Melee: Swing area | 1 | Workshop | Swings hit every enemy in an arc |
+| Builder: Gun turret | 1 | Workshop | Unlock building the gun turret |
+| Mage | not buyable | Workshop | Shown locked, "Coming later" |
 
 **Node data row** (Data Table)
 
 | Field | Example | Meaning |
 | --- | --- | --- |
-| Row name (ID) | Ranged\_PistolDamage1 | Unique |
+| Row name (ID) | Gunner\_PistolDamage1 | Unique |
 | DisplayName | Steady Hands | UI text |
 | Description | +10% pistol damage | UI text |
-| Branch | Ranged | Root, Magic, Ranged, Building |
+| Branch | Gunner | Root, Mage, Gunner, Melee, Builder |
 | Cost | 2 | Meta points |
-| Parents | Ranged\_Pistol | One or more node IDs |
-| Effects | StatModifier: Damage, +10%, Weapon.Pistol | List. Each is Unlock (GameplayTag of an item/building) or StatModifier (stat, flat/percent, value, optional GameplayTag scope) |
+| Parents | Gunner\_Pistol | One or more node IDs |
+| Effects | StatModifier: Damage, +10%, Weapon.Pistol | List. Each is Unlock (GameplayTag of an item/building/mechanic) or StatModifier (stat, flat/percent, value, optional GameplayTag scope) |
 | UIPosition | (3, 5) | Reserved for a drawn tree UI later; unused by the v1 list UI |
 
 **Saving:** one USaveGame with unspent points and unlocked node IDs. Save whenever points are earned or spent.
@@ -308,11 +333,11 @@ UMG. Logic in C++ base widget classes; the designer builds the WBP\_ layouts fro
 
 | Screen | When | Content |
 | --- | --- | --- |
-| Main menu | Launch, after a match | Play, Talent tree, Quit; unspent points |
+| Main menu | Launch, after a match | Play (choose Gunner or Mage; Mage locked in v1), Talent tree, Quit; unspent points |
 | Talent tree | From main menu | v1: a simple list per branch (no drawn lines); locked / buyable / owned state; cost; buy on click |
-| HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, Ammo; hotbar; crosshair; magazine ammo |
+| HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
 | Build menu | B | Unlocked buildings with costs; disabled if unaffordable |
-| Crafting menu | E at a table | Next tier of each tool, armor, pistol, ammo |
+| Crafting menu | E at a table | Next form of melee weapon, armor; next pickaxe level; guns; ammo per gun |
 | Pause menu | Esc | Resume, Quit to menu |
 | End screen | Win or lose | Victory/Defeat, time survived, waves cleared, points earned, Continue |
 
@@ -326,9 +351,9 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 
 - All gameplay logic in C++. Assets (Blueprint children, meshes, materials, input assets, WBP layouts, levels) are made by the designer: give exact checklists.
 - No template code or assets (no First Person template).
-- No stub or placeholder actors in levels. The designer does level design after programming; actors are placed only when a phase needs testing, from a checklist you give.
+- No stub or placeholder actors in levels. The designer does level design after programming; actors are placed when the designer needs them, from a checklist you give.
 - Data-driven: items, weapons, enemies, buildings, talents are Data Table rows. New gun / enemy / talent = new row, not new code.
-- GameplayTags for all identifiers and scopes (Weapon.Pistol, Building.GunTurret, Unlock.Building.CraftingTable, Enemy.Type.Boss). Declare native tags in C++.
+- GameplayTags for all identifiers and scopes (Weapon.Pistol, Building.GunTurret, Building.CraftingTable, Mechanic.Melee.SwingArea, Enemy.Type.Boss). Declare native tags in C++.
 - Custom stat system (UStatsComponent). Not GAS.
 - Enemy AI: simple C++ logic + navigation system, ticked a few times per second. No Behavior Trees in v1.
 - Single-player. No replication.
@@ -337,9 +362,9 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 
 | Class | Responsibility |
 | --- | --- |
-| APlayerCharacter | Movement, camera, hotbar, interact, death |
+| APlayerCharacter | Movement, sprint, camera, melee and ranged attacks, gun/spell selection, interact, death |
 | UStatsComponent | Stats, modifiers, health, damage taken |
-| UInventoryComponent | Resource counters, owned tiers |
+| UResourcesComponent | Resource numbers, ammo per gun, current melee and armor forms, pickaxe level. No item inventory |
 | UBuildComponent | Build mode, grid preview, placement, removal |
 | AResourceNode | Rocks, chests, shelves |
 | AEnemyBase, AEnemyAIController | Enemy stats, attacks, targeting, drops |
@@ -349,51 +374,21 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 | ABuildingBase + children | Crafting table, wall, spike trap, turret (gun and flame via data), resource generator |
 | UMetaProgressionSubsystem, USaveGame | Points, unlocked nodes, save/load, applying effects at match start |
 
-**Phases** ("Done when" = what the designer tests)
+**Phases**
 
-1. **Setup.** Build.cs: EnhancedInput, AIModule, NavigationSystem, UMG, Slate, SlateCore, GameplayTags. Log category LogTest1. Native GameplayTags file. Class map and folder layout in CLAUDE.md. No actors, no level content. Done when: clean build.
-2. **Player and combat.** APlayerCharacter, Enhanced Input, camera, movement, jump, stats, damage/crit/armor formulas, sword swing, death. Done when: player moves, jumps, swings and damages a test target.
-3. **Resources.** Resource nodes, stick gathering, counters on HUD. Done when: hitting a rock raises Stone.
-4. **Enemies.** 4 types, AI, projectiles, drops with auto-collect. Done when: enemies chase, attack, die and drop Iron.
-5. **Match and Core.** Timer, spawn formulas, waves with overlay material, enemy cap, Core, win/lose, end screen. Done when: a full 20-minute run with the sword.
-6. **Talent tree.** Save game, talent Data Table, 4 nodes, main menu and list UI, Core grants points. Done when: point earned, Workshop bought, still bought after restart.
-7. **Building.** Grid, preview, placement, removal, wall, spike trap, crafting table. Done when: walls placed, enemies path around or attack them.
-8. **Crafting.** Crafting menu, tool/sword/armor tiers, ammo recipe, Mythical drop. Done when: iron pickaxe crafted from dropped Iron.
-9. **Turrets.** Turret class (gun turret, flame tower via data), resource generators. Done when: turrets attack enemies in range.
-10. **Pistol and polish.** Pistol, reload, ammo use, no-ammo-consume chance stat, HUD pop-ups. Done when: full run using every system.
+1. **Setup.** Build.cs: EnhancedInput, AIModule, NavigationSystem, UMG, Slate, SlateCore, GameplayTags. Log category LogTest1. Native GameplayTags file. Class map and folder layout in CLAUDE.md. No actors, no level content.
+2. **Player and combat.** APlayerCharacter, Enhanced Input, camera, movement, sprint, jump, stats, damage/crit/armor formulas, left click melee (single target; arc after Swing area), right click ranged, damage-over-time effect system, death.
+3. **Resources.** Loose planks and pebbles (random points on the navmesh at match start, pick up with E), plank becomes the melee weapon, breakable objects harvested by left click and gated by pickaxe level.
+4. **Enemies.** 4 types, AI, projectiles, drops with auto-collect.
+5. **Match and Core.** Timer, spawn formulas, waves with overlay material, enemy cap, Core, win/lose, end screen.
+6. **Talent tree.** Save game, talent Data Table, 5 nodes, class choice (Gunner; Mage locked), main menu and list UI, Core grants points.
+7. **Building.** Grid, preview, placement, removal, wall, spike trap, crafting table.
+8. **Crafting.** Crafting menu, melee and armor forms, pickaxe levels, per-gun ammo recipes, Mythical drop.
+9. **Turrets.** Turret class (gun turret, flame tower via data), resource generators.
+10. **Pistol and polish.** Pistol, reload, ammo use, no-ammo-consume chance stat, HUD pop-ups.
 
 **Usage rules**
 
 - Show only errors and warnings from builds, not full logs.
 - Read engine source only when an API is unclear; never explore it broadly.
 - At the end of each phase, list exactly what the designer must do in the editor for that phase.
-
-## Decisions and undecided items
-
-**Locked decisions** (do not re-ask)
-
-- Engine 5.8.4, C++, single-player.
-- No First Person template; own C++ character.
-- No stub actors; level content only when a phase needs testing.
-- GameplayTags for identifiers and modifier scopes.
-- Custom stat system, not GAS.
-- Magic enemy = data variant of Ranged in v1.
-- Gun turret and flame tower = one turret class.
-- Talent tree UI = list per branch in v1.
-- Power and darkness after v1.
-- Guns are hitscan; one shared ammo type; one armor slot.
-
-**Undecided, by phase** (ask the designer at the start of that phase)
-
-| Phase | Item |
-| --- | --- |
-| 2 | Sprint: keep it, and stamina? |
-| 2 | Is the starting sword the wooden sword? |
-| 2 | What mana does before magic exists |
-| 4 | Do drops scale with enemy Strength? |
-| 5 | Enemy cap (proposal 150) |
-| 6 | Point pace (more point sources?) |
-| 6 | Respec / refunds |
-| 7 | Wall and spike trap free with Workshop, or separate nodes? |
-| 8 | In-match pistol upgrades at the table? |
-| after v1 | Harder difficulty levels after winning? |

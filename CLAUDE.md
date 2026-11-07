@@ -34,7 +34,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 - Prefer composition (ActorComponents) and small focused classes. C++ owns logic; Blueprints/data assets own content and tuning.
 - `TObjectPtr<>` for UPROPERTY object members, forward-declare in headers, include in `.cpp`.
 - Null-check / `ensure` on things that can legitimately be missing (unassigned assets); `check` only for programmer errors.
-- Identifiers and modifier scopes are **native GameplayTags** in `Common/Test1GameplayTags.h` (namespace `Test1Tags`). Unlock effects reference the item's own tag. No GAS.
+- Identifiers and modifier scopes are **native GameplayTags** in `Common/Test1GameplayTags.h` (namespace `Test1Tags`). Unlock effects reference the thing's own tag (no `Unlock.*` tags). Guns are `Weapon.Gun.*` so `Weapon.Gun` scopes all guns. No GAS.
 - Logging: `UE_LOG(LogTest1, ...)` (declared in `Test1.h`).
 - Includes are module-relative: `#include "Stats/StatsComponent.h"`.
 
@@ -44,11 +44,11 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 | Folder | Classes |
 | --- | --- |
 | `Common/` | Native GameplayTags, shared damage formulas/types |
-| `Player/` | APlayerCharacter (movement, camera, hotbar, interact, death) |
+| `Player/` | APlayerCharacter (movement, sprint, camera, attack input, gun/spell select, interact, death) |
 | `Stats/` | UStatsComponent (stats, modifiers, health, damage taken) |
-| `Inventory/` | UInventoryComponent (resource counters, owned tiers) |
-| `Items/` | Weapon/tool/armor data rows |
-| `Resources/` | AResourceNode (rocks, chests, shelves) |
+| `Combat/` | Melee/ranged attack logic, damage-over-time effects |
+| `Items/` | Melee form, armor form and gun data rows (no inventory) |
+| `Resources/` | UResourcesComponent (resource numbers, ammo per gun, pickaxe level), AResourceNode, loose pickups |
 | `Enemies/` | AEnemyBase, AEnemyAIController, projectiles |
 | `Match/` | AMatchGameMode, ACore, AEnemySpawnPoint |
 | `Building/` | UBuildComponent, ABuildingBase + children |
