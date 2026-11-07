@@ -4,6 +4,21 @@
 
 namespace Test1Tags
 {
+	// --- Stats ---
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat, "Stat", "Any stat handled by UStatsComponent.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MaxHealth, "Stat.MaxHealth", "Maximum health.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MaxMana, "Stat.MaxMana", "Maximum mana.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ManaRegen, "Stat.ManaRegen", "Mana regenerated per second.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Armor, "Stat.Armor", "Damage taken = Incoming * 100 / (100 + Armor).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritChance, "Stat.CritChance", "Crit chance as a fraction (0.01 = 1%).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritMultiplier, "Stat.CritMultiplier", "Damage multiplier on a crit (2 = double).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Damage, "Stat.Damage", "Outgoing damage. Weapon base damage plus these modifiers.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_AttackSpeed, "Stat.AttackSpeed", "Attacks per second. Weapon base rate plus these modifiers.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_AttackRange, "Stat.AttackRange", "Attack reach in cm. Weapon base range plus these modifiers.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MeleeArcAngle, "Stat.MeleeArcAngle", "Melee swing arc in degrees. Form base arc plus these modifiers.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_WalkSpeed, "Stat.WalkSpeed", "Walk speed in cm/s.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_SprintSpeed, "Stat.SprintSpeed", "Sprint speed in cm/s.");
+
 	// --- Weapons (modifier scopes) ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon, "Weapon", "Any weapon. Scope for modifiers that affect all weapons.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Melee, "Weapon.Melee", "The melee weapon in any form (Fist to Iron sword).");

@@ -1,0 +1,111 @@
+// PlayerCharacter.h
+// APlayerCharacter: the first-person player (own C++ character, no template code).
+//
+// - First-person camera at eye height, driven by the controller rotation (mouse look).
+// - Enhanced Input: move, look, jump, sprint (hold), melee attack (hold), ranged attack.
+//   The input assets (IA_*, IMC_Default) are made in the editor and assigned in BP_PlayerCharacter.
+// - Stats live on UStatsComponent (starting values from Docs/GDD.md as defaults).
+//   Walk/sprint speed come from Stat.WalkSpeed / Stat.SprintSpeed and refresh when stats change.
+// - Melee is UMeleeAttackComponent. Ranged attack input is bound but does nothing until Phase 10.
+// - UnlockedTags holds mechanics granted by talents (e.g. Mechanic.Melee.SwingArea) and is exposed
+//   through IGameplayTagAssetInterface so components can check them.
+// - On death: input is disabled and AMatchGameMode is told (the match is lost).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "GameplayTagAssetInterface.h"
+#include "GameplayTagContainer.h"
+#include "PlayerCharacter.generated.h"
+
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+class UMeleeAttackComponent;
+class UStatsComponent;
+struct FInputActionValue;
+
+UCLASS()
+class TEST1_API APlayerCharacter : public ACharacter, public IGameplayTagAssetInterface
+{
+	GENERATED_BODY()
+
+public:
+	APlayerCharacter();
+
+	// IGameplayTagAssetInterface
+	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override;
+
+	UFUNCTION(BlueprintPure, Category = "Player")
+	UStatsComponent* GetStatsComponent() const { return StatsComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Player")
+	UMeleeAttackComponent* GetMeleeAttackComponent() const { return MeleeAttackComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Player")
+	bool IsSprinting() const { return bIsSprinting; }
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void NotifyControllerChanged() override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	// --- Components ---
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStatsComponent> StatsComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UMeleeAttackComponent> MeleeAttackComponent;
+
+	// --- Input (assets assigned in BP_PlayerCharacter) ---
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputMappingContext> DefaultMappingContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SprintAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> MeleeAttackAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> RangedAttackAction;
+
+	// --- Progression ---
+
+	/** Mechanics unlocked for this match (filled from talents in Phase 6; tick by hand to test). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (Categories = "Mechanic"))
+	FGameplayTagContainer UnlockedTags;
+
+private:
+	void HandleMoveInput(const FInputActionValue& Value);
+	void HandleLookInput(const FInputActionValue& Value);
+	void HandleSprintStarted();
+	void HandleSprintStopped();
+	void HandleMeleeAttackStarted();
+	void HandleMeleeAttackStopped();
+	void HandleRangedAttackStarted();
+
+	/** Applies Stat.WalkSpeed or Stat.SprintSpeed to the movement component. */
+	UFUNCTION()
+	void RefreshMovementSpeed();
+
+	UFUNCTION()
+	void HandleDeath(AActor* Killer);
+
+	bool bIsSprinting = false;
+};

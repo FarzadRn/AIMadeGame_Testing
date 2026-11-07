@@ -1,0 +1,178 @@
+#include "Player/PlayerCharacter.h"
+
+#include "Test1.h"
+#include "Camera/CameraComponent.h"
+#include "Combat/MeleeAttackComponent.h"
+#include "Common/Test1GameplayTags.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+#include "Match/MatchGameMode.h"
+#include "Stats/StatsComponent.h"
+
+APlayerCharacter::APlayerCharacter()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+	BaseEyeHeight = 64.f;
+
+	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
+	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
+	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+	FirstPersonCamera->bUsePawnControlRotation = true;
+
+	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
+	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
+
+	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxMana, 5.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_ManaRegen, 0.5f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_Armor, 0.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_CritChance, 0.01f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_CritMultiplier, 2.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_WalkSpeed, 600.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_SprintSpeed, 900.f);
+}
+
+void APlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);
+	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
+	RefreshMovementSpeed();
+}
+
+void APlayerCharacter::GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const
+{
+	TagContainer = UnlockedTags;
+}
+
+// --- Input ---
+
+void APlayerCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	const APlayerController* PlayerController = Cast<APlayerController>(Controller);
+	if (!PlayerController || !DefaultMappingContext)
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
+	{
+		InputSubsystem->AddMappingContext(DefaultMappingContext, 0);
+	}
+}
+
+void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!EnhancedInput)
+	{
+		UE_LOG(LogTest1, Error, TEXT("APlayerCharacter needs an EnhancedInputComponent (check Project Settings > Input)."));
+		return;
+	}
+
+	if (MoveAction)
+	{
+		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &APlayerCharacter::HandleMoveInput);
+	}
+	if (LookAction)
+	{
+		EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &APlayerCharacter::HandleLookInput);
+	}
+	if (JumpAction)
+	{
+		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+	}
+	if (SprintAction)
+	{
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleSprintStarted);
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &APlayerCharacter::HandleSprintStopped);
+	}
+	if (MeleeAttackAction)
+	{
+		EnhancedInput->BindAction(MeleeAttackAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleMeleeAttackStarted);
+		EnhancedInput->BindAction(MeleeAttackAction, ETriggerEvent::Completed, this, &APlayerCharacter::HandleMeleeAttackStopped);
+	}
+	if (RangedAttackAction)
+	{
+		EnhancedInput->BindAction(RangedAttackAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleRangedAttackStarted);
+	}
+}
+
+void APlayerCharacter::HandleMoveInput(const FInputActionValue& Value)
+{
+	// X = right/left (D/A), Y = forward/back (W/S).
+	const FVector2D MoveAxis = Value.Get<FVector2D>();
+	AddMovementInput(GetActorForwardVector(), MoveAxis.Y);
+	AddMovementInput(GetActorRightVector(), MoveAxis.X);
+}
+
+void APlayerCharacter::HandleLookInput(const FInputActionValue& Value)
+{
+	const FVector2D LookAxis = Value.Get<FVector2D>();
+	AddControllerYawInput(LookAxis.X);
+	AddControllerPitchInput(LookAxis.Y);
+}
+
+void APlayerCharacter::HandleSprintStarted()
+{
+	bIsSprinting = true;
+	RefreshMovementSpeed();
+}
+
+void APlayerCharacter::HandleSprintStopped()
+{
+	bIsSprinting = false;
+	RefreshMovementSpeed();
+}
+
+void APlayerCharacter::HandleMeleeAttackStarted()
+{
+	MeleeAttackComponent->StartAttacking();
+}
+
+void APlayerCharacter::HandleMeleeAttackStopped()
+{
+	MeleeAttackComponent->StopAttacking();
+}
+
+void APlayerCharacter::HandleRangedAttackStarted()
+{
+	// Ranged attacks (guns, spells) are implemented in Phase 10.
+}
+
+// --- Stats and death ---
+
+void APlayerCharacter::RefreshMovementSpeed()
+{
+	const FGameplayTag SpeedStat = bIsSprinting ? Test1Tags::Stat_SprintSpeed : Test1Tags::Stat_WalkSpeed;
+	GetCharacterMovement()->MaxWalkSpeed = StatsComponent->GetStatValue(SpeedStat, FGameplayTagContainer::EmptyContainer);
+}
+
+void APlayerCharacter::HandleDeath(AActor* Killer)
+{
+	MeleeAttackComponent->StopAttacking();
+	GetCharacterMovement()->DisableMovement();
+
+	if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+	{
+		DisableInput(PlayerController);
+	}
+
+	if (AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>())
+	{
+		MatchGameMode->HandlePlayerDeath(this, Killer);
+	}
+}

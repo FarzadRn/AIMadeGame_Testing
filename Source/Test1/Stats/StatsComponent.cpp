@@ -1,0 +1,359 @@
+#include "Stats/StatsComponent.h"
+
+#include "Test1.h"
+#include "Common/CombatMath.h"
+#include "Common/Test1GameplayTags.h"
+#include "Engine/Engine.h"
+#include "TimerManager.h"
+
+namespace
+{
+	// Low-rate timers keep per-actor cost small with ~150 enemies alive.
+	constexpr float ManaRegenIntervalSeconds = 0.25f;
+	constexpr float DamageEffectUpdateIntervalSeconds = 0.1f;
+
+#if !UE_BUILD_SHIPPING
+	TAutoConsoleVariable<bool> CVarShowDamageNumbers(
+		TEXT("Test1.ShowDamageNumbers"),
+		true,
+		TEXT("Print every damage event on screen (development builds only)."));
+#endif
+}
+
+UStatsComponent::UStatsComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+}
+
+void UStatsComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	CurrentHealth = GetMaxHealth();
+	CurrentMana = GetMaxMana();
+	RestartManaRegenTimerIfNeeded();
+}
+
+void UStatsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ManaRegenTimerHandle);
+		World->GetTimerManager().ClearTimer(DamageEffectTimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+// --- Stats ---
+
+float UStatsComponent::GetStatValue(FGameplayTag StatTag, const FGameplayTagContainer& ContextTags) const
+{
+	return CalculateModifiedValue(StatTag, GetBaseStatValue(StatTag), ContextTags);
+}
+
+float UStatsComponent::ApplyModifiers(FGameplayTag StatTag, float BaseValue, const FGameplayTagContainer& ContextTags) const
+{
+	return CalculateModifiedValue(StatTag, BaseValue, ContextTags);
+}
+
+float UStatsComponent::CalculateModifiedValue(FGameplayTag StatTag, float BaseValue, const FGameplayTagContainer& ContextTags) const
+{
+	float FlatTotal = 0.f;
+	float PercentTotal = 0.f;
+
+	for (const FActiveModifier& Active : ActiveModifiers)
+	{
+		const FStatModifier& Modifier = Active.Modifier;
+		if (Modifier.StatTag != StatTag)
+		{
+			continue;
+		}
+		// HasTag matches parents: a Weapon.Gun scope applies to a Weapon.Gun.Pistol context.
+		if (Modifier.ScopeTag.IsValid() && !ContextTags.HasTag(Modifier.ScopeTag))
+		{
+			continue;
+		}
+
+		if (Modifier.ModifierType == EStatModifierType::Flat)
+		{
+			FlatTotal += Modifier.Value;
+		}
+		else
+		{
+			PercentTotal += Modifier.Value;
+		}
+	}
+
+	return (BaseValue + FlatTotal) * (1.f + PercentTotal);
+}
+
+float UStatsComponent::GetBaseStatValue(FGameplayTag StatTag) const
+{
+	const float* BaseValue = BaseStatValues.Find(StatTag);
+	return BaseValue ? *BaseValue : 0.f;
+}
+
+void UStatsComponent::SetBaseStatValue(FGameplayTag StatTag, float NewBaseValue)
+{
+	BaseStatValues.Add(StatTag, NewBaseValue);
+	HandleStatsChanged();
+}
+
+FStatModifierHandle UStatsComponent::AddModifier(const FStatModifier& Modifier)
+{
+	FActiveModifier& Active = ActiveModifiers.AddDefaulted_GetRef();
+	Active.HandleId = NextModifierHandleId++;
+	Active.Modifier = Modifier;
+
+	HandleStatsChanged();
+
+	FStatModifierHandle Handle;
+	Handle.Id = Active.HandleId;
+	return Handle;
+}
+
+bool UStatsComponent::RemoveModifier(FStatModifierHandle Handle)
+{
+	const int32 RemovedCount = ActiveModifiers.RemoveAll([Handle](const FActiveModifier& Active)
+	{
+		return Active.HandleId == Handle.Id;
+	});
+
+	if (RemovedCount > 0)
+	{
+		HandleStatsChanged();
+		return true;
+	}
+	return false;
+}
+
+void UStatsComponent::HandleStatsChanged()
+{
+	// Max values may have dropped below the current ones.
+	const float MaxHealth = GetMaxHealth();
+	if (CurrentHealth > MaxHealth)
+	{
+		CurrentHealth = MaxHealth;
+		OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+	}
+
+	const float MaxMana = GetMaxMana();
+	if (CurrentMana > MaxMana)
+	{
+		CurrentMana = MaxMana;
+		OnManaChanged.Broadcast(CurrentMana, MaxMana);
+	}
+
+	if (HasBegunPlay())
+	{
+		RestartManaRegenTimerIfNeeded();
+	}
+
+	OnStatsChanged.Broadcast();
+}
+
+// --- Health and mana ---
+
+float UStatsComponent::GetMaxHealth() const
+{
+	return GetStatValue(Test1Tags::Stat_MaxHealth, FGameplayTagContainer::EmptyContainer);
+}
+
+float UStatsComponent::GetMaxMana() const
+{
+	return GetStatValue(Test1Tags::Stat_MaxMana, FGameplayTagContainer::EmptyContainer);
+}
+
+void UStatsComponent::RestartManaRegenTimerIfNeeded()
+{
+	UWorld* World = GetWorld();
+	if (!World || bIsDead)
+	{
+		return;
+	}
+
+	const bool bShouldRegen = GetMaxMana() > 0.f
+		&& GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer) > 0.f;
+
+	FTimerManager& TimerManager = World->GetTimerManager();
+	if (bShouldRegen && !TimerManager.IsTimerActive(ManaRegenTimerHandle))
+	{
+		TimerManager.SetTimer(ManaRegenTimerHandle, this, &UStatsComponent::UpdateManaRegen, ManaRegenIntervalSeconds, true);
+	}
+	else if (!bShouldRegen)
+	{
+		TimerManager.ClearTimer(ManaRegenTimerHandle);
+	}
+}
+
+void UStatsComponent::UpdateManaRegen()
+{
+	const float MaxMana = GetMaxMana();
+	if (CurrentMana >= MaxMana)
+	{
+		return;
+	}
+
+	const float RegenPerSecond = GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer);
+	CurrentMana = FMath::Min(MaxMana, CurrentMana + RegenPerSecond * ManaRegenIntervalSeconds);
+	OnManaChanged.Broadcast(CurrentMana, MaxMana);
+}
+
+// --- Damage ---
+
+bool UStatsComponent::CanBeDamagedBy(ECombatTeam AttackerTeam) const
+{
+	return !bIsDead && CombatTeams::CanDamage(AttackerTeam, Team);
+}
+
+float UStatsComponent::ApplyDamage(const FDamageInfo& DamageInfo)
+{
+	if (bIsDead || DamageInfo.Amount <= 0.f)
+	{
+		return 0.f;
+	}
+
+	const float Armor = GetStatValue(Test1Tags::Stat_Armor, FGameplayTagContainer::EmptyContainer);
+	const float DamageTaken = FMath::Min(CombatMath::ComputeDamageTaken(DamageInfo.Amount, Armor), CurrentHealth);
+	const float MaxHealth = GetMaxHealth();
+
+	CurrentHealth -= DamageTaken;
+
+#if !UE_BUILD_SHIPPING
+	if (CVarShowDamageNumbers.GetValueOnGameThread() && GEngine)
+	{
+		const FString SourceName = DamageInfo.SourceTag.IsValid()
+			? DamageInfo.SourceTag.ToString()
+			: GetNameSafe(DamageInfo.DamageInstigator);
+		GEngine->AddOnScreenDebugMessage(-1, 3.f, DamageInfo.bIsCrit ? FColor::Orange : FColor::White,
+			FString::Printf(TEXT("%s -> %s: %.1f%s  (%.0f / %.0f)"),
+				*SourceName, *GetNameSafe(GetOwner()), DamageTaken,
+				DamageInfo.bIsCrit ? TEXT(" CRIT") : TEXT(""), CurrentHealth, MaxHealth));
+	}
+#endif
+
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	if (CurrentHealth <= 0.f)
+	{
+		HandleDeath(DamageInfo.DamageInstigator);
+	}
+	return DamageTaken;
+}
+
+void UStatsComponent::HandleDeath(AActor* Killer)
+{
+	bIsDead = true;
+	CurrentHealth = 0.f;
+	ActiveDamageEffects.Reset();
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ManaRegenTimerHandle);
+		World->GetTimerManager().ClearTimer(DamageEffectTimerHandle);
+	}
+
+	UE_LOG(LogTest1, Log, TEXT("%s died (killer: %s)"), *GetNameSafe(GetOwner()), *GetNameSafe(Killer));
+	OnDeath.Broadcast(Killer);
+
+	if (bDestroyOwnerOnDeath && GetOwner())
+	{
+		GetOwner()->Destroy();
+	}
+}
+
+// --- Damage over time ---
+
+void UStatsComponent::ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor* EffectInstigator)
+{
+	UWorld* World = GetWorld();
+	if (bIsDead || !World)
+	{
+		return;
+	}
+
+	FActiveDamageEffect* ExistingEffect = nullptr;
+	if (Effect.Stacking != EDamageEffectStacking::Independent)
+	{
+		ExistingEffect = ActiveDamageEffects.FindByPredicate([&Effect](const FActiveDamageEffect& Active)
+		{
+			return Active.Effect.EffectTag == Effect.EffectTag;
+		});
+	}
+
+	if (ExistingEffect)
+	{
+		ExistingEffect->RemainingSeconds = Effect.DurationSeconds;
+		ExistingEffect->EffectInstigator = EffectInstigator;
+		if (Effect.Stacking == EDamageEffectStacking::StackIntensity)
+		{
+			ExistingEffect->StackCount = FMath::Min(ExistingEffect->StackCount + 1, FMath::Max(1, Effect.MaxStacks));
+		}
+	}
+	else
+	{
+		FActiveDamageEffect& NewEffect = ActiveDamageEffects.AddDefaulted_GetRef();
+		NewEffect.Effect = Effect;
+		NewEffect.EffectInstigator = EffectInstigator;
+		NewEffect.RemainingSeconds = Effect.DurationSeconds;
+		NewEffect.SecondsUntilNextTick = Effect.TickIntervalSeconds;
+	}
+
+	FTimerManager& TimerManager = World->GetTimerManager();
+	if (!TimerManager.IsTimerActive(DamageEffectTimerHandle))
+	{
+		TimerManager.SetTimer(DamageEffectTimerHandle, this, &UStatsComponent::UpdateDamageEffects, DamageEffectUpdateIntervalSeconds, true);
+	}
+}
+
+void UStatsComponent::UpdateDamageEffects()
+{
+	// Copy the damage to deal first: ApplyDamage can kill the owner and clear the array.
+	struct FPendingTick
+	{
+		float Amount;
+		TWeakObjectPtr<AActor> EffectInstigator;
+		FGameplayTag EffectTag;
+	};
+	TArray<FPendingTick, TInlineAllocator<8>> PendingTicks;
+
+	for (int32 Index = ActiveDamageEffects.Num() - 1; Index >= 0; --Index)
+	{
+		FActiveDamageEffect& Active = ActiveDamageEffects[Index];
+		const float TickInterval = FMath::Max(Active.Effect.TickIntervalSeconds, DamageEffectUpdateIntervalSeconds);
+
+		Active.SecondsUntilNextTick -= DamageEffectUpdateIntervalSeconds;
+		Active.RemainingSeconds -= DamageEffectUpdateIntervalSeconds;
+
+		while (Active.SecondsUntilNextTick <= KINDA_SMALL_NUMBER)
+		{
+			const float TickDamage = Active.Effect.DamagePerSecond * TickInterval * Active.StackCount;
+			PendingTicks.Add({TickDamage, Active.EffectInstigator, Active.Effect.EffectTag});
+			Active.SecondsUntilNextTick += TickInterval;
+		}
+
+		if (Active.RemainingSeconds <= KINDA_SMALL_NUMBER)
+		{
+			ActiveDamageEffects.RemoveAtSwap(Index);
+		}
+	}
+
+	if (ActiveDamageEffects.IsEmpty())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(DamageEffectTimerHandle);
+	}
+
+	// Damage over time is reduced by armor (inside ApplyDamage) and never crits.
+	for (const FPendingTick& Tick : PendingTicks)
+	{
+		if (bIsDead)
+		{
+			break;
+		}
+		FDamageInfo DamageInfo;
+		DamageInfo.Amount = Tick.Amount;
+		DamageInfo.DamageInstigator = Tick.EffectInstigator.Get();
+		DamageInfo.SourceTag = Tick.EffectTag;
+		ApplyDamage(DamageInfo);
+	}
+}

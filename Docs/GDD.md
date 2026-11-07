@@ -104,7 +104,9 @@ Damage      = BaseDamage * (1 + DamageBonus) * (IsCrit ? CritMultiplier : 1)
 DamageTaken = IncomingDamage * 100 / (100 + Armor)
 ```
 
-**Stat system:** every stat = base value + list of modifiers. A modifier is flat or percent, with an optional GameplayTag scope (Weapon.Pistol, Building.GunTurret). Talents, armor, tiers and buffs all go through this one system.
+**Stat system:** every stat = base value + list of modifiers. A modifier is flat or percent, with an optional GameplayTag scope (Weapon.Gun.Pistol, Building.GunTurret). Talents, armor, tiers and buffs all go through this one system.
+
+**Teams:** every damageable actor has a team: Player (player, buildings, Core), Enemy, or Neutral (breakable objects, test targets). The player damages Enemy and Neutral; enemies damage Player. No friendly fire.
 
 **Damage-over-time effects (v1):** one generic effect system. An effect has damage per second, duration, tick interval and stacking rule. Bleed, poison and fire are data rows. Melee talents, the spike trap and the flame tower all apply effects through this system.
 
@@ -209,10 +211,10 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 | Crafting table | Opens crafting menu | Workshop talent |
 | Wall | Blocks enemies; high health | Workshop talent (see UNDECIDED) |
 | Spike trap | Damage per second to enemies standing on it | Workshop talent (see UNDECIDED) |
-| Gun turret | Shoots nearest enemy in range | Building branch unlock |
-| Flame tower | Fire cone, damage over time | Building branch, later node |
-| Stone generator | +X Stone per second | Building branch, later node |
-| Wood generator | +X Wood per second | Building branch, later node |
+| Gun turret | Shoots nearest enemy in range | Builder branch unlock |
+| Flame tower | Fire cone, damage over time | Builder branch, later node |
+| Stone generator | +X Stone per second | Builder branch, later node |
+| Wood generator | +X Wood per second | Builder branch, later node |
 
 - Gun turret and flame tower are **one turret class** with different attack data.
 - Talent upgrades for turrets (damage, area, multishot, ricochet) are modifiers scoped by GameplayTag to a building type and apply to every building of that type.
@@ -281,7 +283,7 @@ The Core is an actor placed once in the level by the designer; the player cannot
 
 ## Talent tree (meta progression)
 
-Permanent: points and unlocked nodes are saved forever and are only spent or changed in the main menu, between matches. v1 implements the full system plus only the first 4 nodes. The designer adds the remaining nodes (50+ per branch) later as data rows.
+Permanent: points and unlocked nodes are saved forever and are only spent or changed in the main menu, between matches. v1 implements the full system plus only the first 5 nodes. The designer adds the remaining nodes (50+ per branch) later as data rows.
 
 **Structure**
 
@@ -322,7 +324,7 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 | Branch | Gunner | Root, Mage, Gunner, Melee, Builder |
 | Cost | 2 | Meta points |
 | Parents | Gunner\_Pistol | One or more node IDs |
-| Effects | StatModifier: Damage, +10%, Weapon.Pistol | List. Each is Unlock (GameplayTag of an item/building/mechanic) or StatModifier (stat, flat/percent, value, optional GameplayTag scope) |
+| Effects | StatModifier: Damage, +10%, Weapon.Gun.Pistol | List. Each is Unlock (GameplayTag of an item/building/mechanic) or StatModifier (stat, flat/percent, value, optional GameplayTag scope) |
 | UIPosition | (3, 5) | Reserved for a drawn tree UI later; unused by the v1 list UI |
 
 **Saving:** one USaveGame with unspent points and unlocked node IDs. Save whenever points are earned or spent.
@@ -353,7 +355,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 - No template code or assets (no First Person template).
 - No stub or placeholder actors in levels. The designer does level design after programming; actors are placed when the designer needs them, from a checklist you give.
 - Data-driven: items, weapons, enemies, buildings, talents are Data Table rows. New gun / enemy / talent = new row, not new code.
-- GameplayTags for all identifiers and scopes (Weapon.Pistol, Building.GunTurret, Building.CraftingTable, Mechanic.Melee.SwingArea, Enemy.Type.Boss). Declare native tags in C++.
+- GameplayTags for all identifiers and scopes (Weapon.Gun.Pistol, Building.GunTurret, Building.CraftingTable, Mechanic.Melee.SwingArea, Enemy.Type.Boss). Declare native tags in C++.
 - Custom stat system (UStatsComponent). Not GAS.
 - Enemy AI: simple C++ logic + navigation system, ticked a few times per second. No Behavior Trees in v1.
 - Single-player. No replication.
@@ -363,8 +365,9 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 | Class | Responsibility |
 | --- | --- |
 | APlayerCharacter | Movement, sprint, camera, melee and ranged attacks, gun/spell selection, interact, death |
-| UStatsComponent | Stats, modifiers, health, damage taken |
-| UResourcesComponent | Resource numbers, ammo per gun, current melee and armor forms, pickaxe level. No item inventory |
+| UStatsComponent | Stats, modifiers, health, mana, damage taken, team, active damage-over-time effects |
+| UMeleeAttackComponent | Current melee form (Fist → Iron sword), swings, single/arc targeting, on-hit effects |
+| UResourcesComponent | Resource numbers, ammo per gun, current armor form, pickaxe level. No item inventory |
 | UBuildComponent | Build mode, grid preview, placement, removal |
 | AResourceNode | Rocks, chests, shelves |
 | AEnemyBase, AEnemyAIController | Enemy stats, attacks, targeting, drops |
@@ -377,7 +380,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 **Phases**
 
 1. **Setup.** Build.cs: EnhancedInput, AIModule, NavigationSystem, UMG, Slate, SlateCore, GameplayTags. Log category LogTest1. Native GameplayTags file. Class map and folder layout in CLAUDE.md. No actors, no level content.
-2. **Player and combat.** APlayerCharacter, Enhanced Input, camera, movement, sprint, jump, stats, damage/crit/armor formulas, left click melee (single target; arc after Swing area), right click ranged, damage-over-time effect system, death.
+2. **Player and combat.** APlayerCharacter, Enhanced Input, camera, movement, sprint, jump, stats, damage/crit/armor formulas, left click melee (single target; arc after Swing area), right click input bound only (ranged logic is phase 10), damage-over-time effect system, death.
 3. **Resources.** Loose planks and pebbles (random points on the navmesh at match start, pick up with E), plank becomes the melee weapon, breakable objects harvested by left click and gated by pickaxe level.
 4. **Enemies.** 4 types, AI, projectiles, drops with auto-collect.
 5. **Match and Core.** Timer, spawn formulas, waves with overlay material, enemy cap, Core, win/lose, end screen.
@@ -385,7 +388,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 7. **Building.** Grid, preview, placement, removal, wall, spike trap, crafting table.
 8. **Crafting.** Crafting menu, melee and armor forms, pickaxe levels, per-gun ammo recipes, Mythical drop.
 9. **Turrets.** Turret class (gun turret, flame tower via data), resource generators.
-10. **Pistol and polish.** Pistol, reload, ammo use, no-ammo-consume chance stat, HUD pop-ups.
+10. **Pistol and polish.** Ranged attack logic (hitscan, gun data rows), gun selection (1 to 5, mouse wheel), pistol, reload, ammo use, no-ammo-consume chance stat, HUD pop-ups.
 
 **Usage rules**
 

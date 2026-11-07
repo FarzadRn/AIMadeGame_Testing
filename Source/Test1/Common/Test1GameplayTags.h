@@ -11,7 +11,7 @@
 //  - Ammo is stored per gun, keyed by the gun's tag.
 //
 // There is no inventory: melee and armor forms (Fist, Plank, Wooden sword...) are data rows,
-// not tags. Stat tags (Stat.*) are added in Phase 2 together with the stat system.
+// not tags. Stat.* tags name the stats handled by UStatsComponent.
 
 #pragma once
 
@@ -19,6 +19,21 @@
 
 namespace Test1Tags
 {
+	// --- Stats (keys for UStatsComponent base values and modifiers) ---
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MaxHealth);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MaxMana);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ManaRegen);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Armor);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritChance);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritMultiplier);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Damage);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_AttackSpeed);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_AttackRange);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MeleeArcAngle);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_WalkSpeed);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_SprintSpeed);
+
 	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Melee);
