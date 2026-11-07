@@ -2,10 +2,13 @@
 
 Unreal Engine **5.8.4** C++ project. The user is the **game designer** (knows C++, reviews code, does asset/Blueprint work). Claude is the **game developer** (writes C++ and config).
 
+## Design doc
+The game design lives in **`Docs/GDD.md`** (Dwarven Ruins Survival). It is the source of truth for features, numbers, class map and build phases. Read only the sections relevant to the current phase.
+
 ## Hard rules
 - **Only this folder (`Test1`) may be changed.** Never write outside it (engine install is read-only).
 - **Keep it cheap:** don't do extra builds, re-reads or exploration "just to be sure". No speculative features.
-- **Assets are the user's job.** Claude cannot edit `.uasset`/`.umap`. When a feature needs assets (Blueprints, materials, maps, GAS effects, input actions, data assets), give the user a short, exact checklist: asset type, name, folder, and which properties to set.
+- **Assets are the user's job.** Claude cannot edit `.uasset`/`.umap`. When a feature needs assets (Blueprints, materials, maps, input actions, data tables), give the user a short, exact checklist: asset type, name, folder, and which properties to set.
 - Leave decisions to the user: when a design choice is open, ask briefly instead of guessing.
 
 ## Build
@@ -13,6 +16,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 ```
 & "P:\Unreal\UE_5.8\Engine\Build\BatchFiles\Build.bat" Test1Editor Win64 Development "-Project=P:\Claude-Stuff\Test1\Test1.uproject" -WaitMutex -NoHotReloadFromIDE
 ```
+- Show only errors/warnings from build output (pipe through `Select-String "error|warning|Result:"`).
 - Build after C++ changes that touch headers/UCLASS/UPROPERTY. For `.cpp`-only edits the user can Live Code (Ctrl+Alt+F11) instead.
 - IDE: JetBrains Rider (RiderLink installed in engine). Solution files are generated and not tracked.
 
@@ -30,13 +34,32 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 - Prefer composition (ActorComponents) and small focused classes. C++ owns logic; Blueprints/data assets own content and tuning.
 - `TObjectPtr<>` for UPROPERTY object members, forward-declare in headers, include in `.cpp`.
 - Null-check / `ensure` on things that can legitimately be missing (unassigned assets); `check` only for programmer errors.
-- Folder layout: `Source/Test1/<Feature>/` (e.g. `Player/`, `Abilities/`, `UI/`), Public headers and .cpp side by side per feature.
+- Identifiers and modifier scopes are **native GameplayTags** in `Common/Test1GameplayTags.h` (namespace `Test1Tags`). Unlock effects reference the item's own tag. No GAS.
+- Logging: `UE_LOG(LogTest1, ...)` (declared in `Test1.h`).
+- Includes are module-relative: `#include "Stats/StatsComponent.h"`.
+
+## Code layout and class map
+`Source/Test1/<Folder>/`, header and .cpp side by side. A folder is created when its first class lands.
+
+| Folder | Classes |
+| --- | --- |
+| `Common/` | Native GameplayTags, shared damage formulas/types |
+| `Player/` | APlayerCharacter (movement, camera, hotbar, interact, death) |
+| `Stats/` | UStatsComponent (stats, modifiers, health, damage taken) |
+| `Inventory/` | UInventoryComponent (resource counters, owned tiers) |
+| `Items/` | Weapon/tool/armor data rows |
+| `Resources/` | AResourceNode (rocks, chests, shelves) |
+| `Enemies/` | AEnemyBase, AEnemyAIController, projectiles |
+| `Match/` | AMatchGameMode, ACore, AEnemySpawnPoint |
+| `Building/` | UBuildComponent, ABuildingBase + children |
+| `Meta/` | UMetaProgressionSubsystem, USaveGame, talent rows |
+| `UI/` | C++ base widgets (designer builds WBP_ layouts) |
 
 ## Performance target
 80+ FPS on RX 6600 XT. Hardware ray tracing and Substrate are disabled; Lumen uses software tracing. Avoid Tick where timers/events work.
 
 ## Content layout (user-created assets)
-`/Game/Maps`, `/Game/Blueprints`, `/Game/Input`, `/Game/Materials`, `/Game/Data`, `/Game/UI`. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `WBP_`, `GE_`, `GA_`.
+`/Game/Levels`, `/Game/Blueprints`, `/Game/Input`, `/Game/Materials`, `/Game/Data`, `/Game/UI`. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
 
 ## Python
 `PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`.
