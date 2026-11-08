@@ -4,6 +4,8 @@
 #include "Match/Core.h"
 #include "Match/EnemySpawnerComponent.h"
 #include "Match/MatchSettings.h"
+#include "Engine/GameInstance.h"
+#include "Meta/MetaProgressionSubsystem.h"
 #include "Player/MatchPlayerController.h"
 #include "Player/PlayerCharacter.h"
 #include "Stats/StatsComponent.h"
@@ -102,9 +104,13 @@ void AMatchGameMode::HandleWaveCleared(int32 WaveNumber)
 	}
 
 	++WavesCleared;
-	if (Core.IsValid())
+	if (Core.IsValid() && Core->GrantWaveClearPoint())
 	{
-		Core->GrantWaveClearPoint();
+		// Saved immediately, so the point is kept even if the match is lost or left.
+		if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
+		{
+			Meta->AddPoints(1);
+		}
 	}
 
 	UE_LOG(LogTest1, Log, TEXT("Wave %d cleared."), WaveNumber);

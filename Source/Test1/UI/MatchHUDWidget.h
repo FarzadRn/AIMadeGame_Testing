@@ -3,8 +3,8 @@
 //
 // Layout:
 // - Top left: health bar (green), mana bar (light blue), armor (small text).
-// - Top center: "WAVE n/N", match timer, wave progress bar (brown) with a marker per wave,
-//   Core health bar (no text).
+// - Top center: match timer, wave progress bar (brown) with a marker per wave, Core health bar
+//   (no text).
 // - Top right: Wood, Stone, Iron.
 // - Center: hollow "+" crosshair, "[E] ..." interact prompt, pop-up messages
 //   ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
@@ -115,7 +115,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> HealthBar;
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> ManaBar;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ArmorText;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> WaveText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TimerText;
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> WaveProgressBar;
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> WaveMarkerCanvas;

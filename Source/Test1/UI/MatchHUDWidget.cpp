@@ -65,8 +65,8 @@ void UMatchHUDWidget::BuildPlayerStats(UCanvasPanel& Root)
 	HealthBar = MakeBar(UIColors::Health);
 	ManaBar = MakeBar(UIColors::Mana);
 	ArmorText = MakeText(TEXT("Armor 0"), 11);
-	AddToVerticalBox(Box, MakeSized(HealthBar, StatBarWidth, 20.f), HAlign_Left);
-	AddToVerticalBox(Box, MakeSized(ManaBar, StatBarWidth, 12.f), HAlign_Left);
+	AddToVerticalBox(Box, MakeSized(HealthBar, StatBarWidth, 24.f), HAlign_Left);
+	AddToVerticalBox(Box, MakeSized(ManaBar, StatBarWidth, 15.f), HAlign_Left);
 	AddToVerticalBox(Box, ArmorText, HAlign_Left);
 }
 
@@ -75,9 +75,7 @@ void UMatchHUDWidget::BuildMatchInfo(UCanvasPanel& Root)
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>();
 	AddToCanvas(&Root, Box, FAnchors(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, 12.f));
 
-	WaveText = MakeText(TEXT("WAVE 0/0"), 28);
-	TimerText = MakeText(TEXT("00:00"), 16);
-	AddToVerticalBox(Box, WaveText, HAlign_Center, FMargin(0.f));
+	TimerText = MakeText(TEXT("00:00"), 20);
 	AddToVerticalBox(Box, TimerText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 6.f));
 
 	// Progress bar with a marker per wave on top of it.
@@ -91,10 +89,10 @@ void UMatchHUDWidget::BuildMatchInfo(UCanvasPanel& Root)
 		LayerSlot->SetHorizontalAlignment(HAlign_Fill);
 		LayerSlot->SetVerticalAlignment(VAlign_Fill);
 	}
-	AddToVerticalBox(Box, MakeSized(WaveBarOverlay, WaveBarWidth, 14.f), HAlign_Center);
+	AddToVerticalBox(Box, MakeSized(WaveBarOverlay, WaveBarWidth, 24.f), HAlign_Center);
 
 	CoreHealthBar = MakeBar(UIColors::Core);
-	AddToVerticalBox(Box, MakeSized(CoreHealthBar, WaveBarWidth, 8.f), HAlign_Center, FMargin(0.f, 8.f, 0.f, 0.f));
+	AddToVerticalBox(Box, MakeSized(CoreHealthBar, WaveBarWidth, 14.f), HAlign_Center, FMargin(0.f, 8.f, 0.f, 0.f));
 }
 
 void UMatchHUDWidget::BuildWaveMarkers(const UMatchSettings& Settings)
@@ -104,7 +102,7 @@ void UMatchHUDWidget::BuildWaveMarkers(const UMatchSettings& Settings)
 	{
 		UImage* Marker = MakeImage(UIColors::Text);
 		const float Fraction = Settings.GetWaveStartTime(Wave) / FinalWaveTime;
-		AddToCanvas(WaveMarkerCanvas, Marker, FAnchors(Fraction, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, FVector2D(4.f, 22.f));
+		AddToCanvas(WaveMarkerCanvas, Marker, FAnchors(Fraction, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, FVector2D(4.f, 32.f));
 		WaveMarkers.Add(Marker);
 	}
 }
@@ -286,12 +284,12 @@ void UMatchHUDWidget::TryBindMatch()
 void UMatchHUDWidget::HandleHealthChanged(float CurrentHealth, float MaxHealth)
 {
 	HealthFraction = MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f;
-	HealthBar->SetPercent(HealthFraction);
+	SetBarFraction(HealthBar, HealthFraction);
 }
 
 void UMatchHUDWidget::HandleManaChanged(float CurrentMana, float MaxMana)
 {
-	ManaBar->SetPercent(MaxMana > 0.f ? CurrentMana / MaxMana : 0.f);
+	SetBarFraction(ManaBar, MaxMana > 0.f ? CurrentMana / MaxMana : 0.f);
 }
 
 void UMatchHUDWidget::HandleStatsChanged()
@@ -336,7 +334,7 @@ void UMatchHUDWidget::HandleWaveCleared(int32 WaveNumber)
 
 void UMatchHUDWidget::HandleCoreHealthChanged(float CurrentHealth, float MaxHealth)
 {
-	CoreHealthBar->SetPercent(MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f);
+	SetBarFraction(CoreHealthBar, MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f);
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (LastCoreHealth >= 0.f && CurrentHealth < LastCoreHealth && Now - LastCoreAlertTime >= CoreAlertCooldownSeconds)
@@ -417,8 +415,6 @@ void UMatchHUDWidget::UpdateMatchInfo()
 		return;
 	}
 
-	WaveText->SetText(FText::FromString(FString::Printf(TEXT("WAVE %d/%d"), MatchGameMode->GetWavesStarted(), Settings->WaveCount)));
-
 	const float MatchSeconds = MatchGameMode->GetMatchSeconds();
 	if (MatchGameMode->GetMatchState() == EMatchState::ClearRemaining)
 	{
@@ -430,7 +426,7 @@ void UMatchHUDWidget::UpdateMatchInfo()
 		TimerText->SetText(FText::FromString(FString::Printf(TEXT("%02d:%02d"), TotalSeconds / 60, TotalSeconds % 60)));
 	}
 
-	WaveProgressBar->SetPercent(FMath::Clamp(MatchSeconds / FMath::Max(Settings->GetFinalWaveTime(), 1.f), 0.f, 1.f));
+	SetBarFraction(WaveProgressBar, MatchSeconds / FMath::Max(Settings->GetFinalWaveTime(), 1.f));
 	for (int32 Index = 0; Index < WaveMarkers.Num(); ++Index)
 	{
 		const bool bStarted = Index < MatchGameMode->GetWavesStarted();

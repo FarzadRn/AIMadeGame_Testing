@@ -18,6 +18,12 @@
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
 
+namespace
+{
+	constexpr float DeathShrinkSeconds = 0.15f;
+	constexpr float DeathShrinkStepSeconds = 1.f / 60.f;
+}
+
 AEnemyBase::AEnemyBase()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -69,7 +75,7 @@ void AEnemyBase::CreateHealthBar()
 	HealthBarComponent->SetupAttachment(GetRootComponent());
 	HealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	HealthBarComponent->SetWidgetClass(UEnemyHealthBarWidget::StaticClass());
-	HealthBarComponent->SetDrawSize(FVector2D(160.f, 12.f));
+	HealthBarComponent->SetDrawSize(FVector2D(160.f, 15.f));
 	HealthBarComponent->SetRelativeLocation(FVector(0.f, 0.f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 30.f));
 	HealthBarComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HealthBarComponent->RegisterComponent();
@@ -103,6 +109,7 @@ void AEnemyBase::ApplyWaveOverlay(UMaterialInterface* OverlayMaterial)
 void AEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(AttackWindupTimerHandle);
+	GetWorldTimerManager().ClearTimer(DeathShrinkTimerHandle);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -262,14 +269,38 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 		HealthBarComponent->SetVisibility(false);
 	}
 
-	if (const FEnemyTypeRow* Type = GetEnemyType())
+	const FEnemyTypeRow* Type = GetEnemyType();
+	if (Type)
 	{
 		GrantDrops(*Type);
 	}
 
 	OnEnemyDied.Broadcast(this);
 	OnDied(Killer);
-	SetLifeSpan(FMath::Max(CorpseLifeSeconds, 0.01f));
+
+	DeathStartScale = GetActorScale3D().X;
+	DeathFeetZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	DeathShrinkElapsed = 0.f;
+	GetWorldTimerManager().SetTimer(DeathShrinkTimerHandle, this, &AEnemyBase::UpdateDeathShrink, DeathShrinkStepSeconds, true);
+
+	SetLifeSpan(DeathShrinkSeconds + FMath::Max(Type ? Type->CorpseSeconds : 2.f, 0.f) + 0.01f);
+}
+
+void AEnemyBase::UpdateDeathShrink()
+{
+	DeathShrinkElapsed += DeathShrinkStepSeconds;
+	const float Alpha = FMath::Clamp(DeathShrinkElapsed / DeathShrinkSeconds, 0.f, 1.f);
+	const float NewScale = DeathStartScale * FMath::Lerp(1.f, 0.5f, Alpha);
+
+	SetActorScale3D(FVector(NewScale));
+	FVector Location = GetActorLocation();
+	Location.Z = DeathFeetZ + GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * NewScale;
+	SetActorLocation(Location);
+
+	if (Alpha >= 1.f)
+	{
+		GetWorldTimerManager().ClearTimer(DeathShrinkTimerHandle);
+	}
 }
 
 void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)

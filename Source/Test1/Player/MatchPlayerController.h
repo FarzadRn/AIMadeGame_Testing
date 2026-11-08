@@ -2,8 +2,8 @@
 // AMatchPlayerController: owns the match UI and the menu flow.
 //
 // - Creates the HUD (UMatchHUDWidget) and drives its per-frame update.
-// - Esc toggles the pause menu (UPauseMenuWidget). The Esc binding is created in code (no input
-//   asset). In the editor, Esc also stops Play-In-Editor; see CLAUDE.md for the shortcut change.
+// - Esc toggles the pause menu (UPauseMenuWidget). The binding is created in code (no input asset).
+//   In the editor Esc also stops Play-In-Editor, so "]" is a temporary debug key (removed in Phase 10).
 // - When the match ends: pauses the game and shows the end screen (UEndScreenWidget).
 // - Menus pause the game, show the cursor and hide the crosshair.
 
@@ -31,8 +31,9 @@ public:
 
 	void OpenPauseMenu();
 	void ClosePauseMenu();
+	/** Reloads the current match level (the class pick and talents carry over). */
 	void RestartMatch();
-	void QuitGame();
+	void ReturnToMainMenu();
 
 	UMatchHUDWidget* GetHUDWidget() const { return HUDWidget; }
 

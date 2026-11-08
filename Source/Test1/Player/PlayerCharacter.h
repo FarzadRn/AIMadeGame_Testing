@@ -8,8 +8,9 @@
 //   Walk/sprint speed come from Stat.WalkSpeed / Stat.SprintSpeed and refresh when stats change.
 // - Melee is UMeleeAttackComponent. Ranged attack input is bound but does nothing until Phase 10.
 // - Resources and pickaxe level live on UResourcesComponent. E uses the IInteractable under the crosshair.
-// - UnlockedTags holds mechanics granted by talents (e.g. Mechanic.Melee.SwingArea) and is exposed
-//   through IGameplayTagAssetInterface so components can check them.
+// - UnlockedTags holds the class and everything granted by talents (e.g. Mechanic.Melee.SwingArea),
+//   filled by UMetaProgressionSubsystem at match start, and is exposed through
+//   IGameplayTagAssetInterface so components can check them.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
 
 #pragma once
@@ -50,6 +51,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsSprinting() const { return bIsSprinting; }
+
+	/** Grants a tag for this match (talent unlocks, class). */
+	void AddUnlockedTag(const FGameplayTag& Tag) { if (Tag.IsValid()) { UnlockedTags.AddTag(Tag); } }
 
 	/** True (and the prompt) while the crosshair is on something E can use. Updated 10x per second. */
 	bool GetInteractPrompt(FText& OutPrompt) const;
@@ -105,8 +109,8 @@ protected:
 
 	// --- Progression ---
 
-	/** Mechanics unlocked for this match (filled from talents in Phase 6; tick by hand to test). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (Categories = "Mechanic"))
+	/** Class, mechanics, buildings and weapons unlocked for this match (from talents at match start). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
 	FGameplayTagContainer UnlockedTags;
 
 private:

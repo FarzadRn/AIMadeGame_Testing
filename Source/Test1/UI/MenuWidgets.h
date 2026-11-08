@@ -1,9 +1,10 @@
 // MenuWidgets.h
-// Full-screen menus built in C++ (no WBP assets). Both talk to AMatchPlayerController.
+// In-match menus built in C++ (no WBP assets). Both talk to AMatchPlayerController.
 //
-// - UPauseMenuWidget (Esc): Resume, Restart, Quit.
+// - UPauseMenuWidget (Esc): Resume, Restart, Main menu. Restart and Main menu first ask
+//   "Leave match?": the match's progress is lost, earned talent points are kept.
 // - UEndScreenWidget (match over): Victory/Defeat, time survived, waves cleared, points earned,
-//   Continue. Continue restarts the level until the main menu exists (Phase 6).
+//   Continue (back to the main menu).
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "MenuWidgets.generated.h"
 
 class AMatchPlayerController;
+class UWidgetSwitcher;
 
 UCLASS()
 class TEST1_API UPauseMenuWidget : public UCodeBuiltWidget
@@ -20,18 +22,23 @@ class TEST1_API UPauseMenuWidget : public UCodeBuiltWidget
 
 protected:
 	virtual void BuildLayout() override;
+	virtual void NativeConstruct() override;
 
 private:
+	enum class ELeaveAction : uint8 { Restart, MainMenu };
+
 	AMatchPlayerController* GetMatchController() const;
+	void AskToLeave(ELeaveAction Action);
 
-	UFUNCTION()
-	void HandleResumeClicked();
+	UFUNCTION() void HandleResumeClicked();
+	UFUNCTION() void HandleRestartClicked();
+	UFUNCTION() void HandleMainMenuClicked();
+	UFUNCTION() void HandleConfirmLeaveClicked();
+	UFUNCTION() void HandleCancelLeaveClicked();
 
-	UFUNCTION()
-	void HandleRestartClicked();
+	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PanelSwitcher;
 
-	UFUNCTION()
-	void HandleQuitClicked();
+	ELeaveAction PendingLeaveAction = ELeaveAction::MainMenu;
 };
 
 UCLASS()

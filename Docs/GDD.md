@@ -57,6 +57,7 @@ Strength(t)          = 1.1^(t / 60)            // multiplies enemy health and da
 - Win and lose both show the end screen: result, time survived, waves cleared, points earned.
 - Meta points earned during the match are kept on a loss (they are saved the moment they are earned).
 - After the end screen: return to the main menu. All in-match items, tiers, buildings, buffs and resources are discarded.
+- Leaving a match early (pause menu: Restart or Main menu) first asks "Leave match?": the match's progress is lost and cannot be resumed; talent points already earned are kept.
 
 ## Player
 
@@ -273,6 +274,8 @@ Wave enemies use the same targeting as normal enemies (they do not skip the play
 - Drop amounts do not scale with Strength. They scale with the player's Stat.DropAmount (talents, in-match upgrades), which can be scoped to a drop type or an enemy type.
 - Health and mana drops come later.
 
+**Death:** a dead enemy shrinks to half size in about 0.15 s (staying on the floor), then vanishes after its type's corpse time (data, Default 2 s).
+
 **Performance**
 
 - Up to about 150 alive at once. No expensive per-frame work per enemy.
@@ -310,7 +313,9 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 
 - Buyable when all parent nodes are unlocked and the player has enough points.
 - Typical cost 1 to 3 points; some cost more.
-- `UNDECIDED (phase 6):` respec / refunds. Default: none.
+- No respec or refunds in v1.
+- The class is chosen on the class screen every time Play is pressed (no remembered pick).
+- Talent screen layout: Workshop in the center, Mage to the left, Gunner to the right, Builder up, Melee down; each node placed by its UIPosition, with lines to its parents. Owned: dull green outline. Buyable: gold outline and a Buy button. Parents owned but not enough points: red outline. Locked (a parent not owned) and Mage ("Coming soon"): grey with a yellow X across the card.
 - At match start, apply the effects of every unlocked node in Root, Melee, Builder and the chosen class's branch (Gunner or Mage).
 
 **The 5 v1 nodes**
@@ -345,7 +350,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 **HUD layout (phase 5)**
 
 - Top left: health bar (green), mana bar (light blue) under it, armor as very small text under that. No other stat numbers.
-- Top center: "WAVE n/4", the timer under it (smaller), a brown wave progress bar with a marker per wave (Plants vs Zombies style), and a plain Core health bar under it (no text).
+- Top center: the timer, a brown wave progress bar with a marker per wave (Plants vs Zombies style), and a plain Core health bar under it (no text).
 - Top right: "Wood: n", "Stone: n", "Iron: n" (room for 6 digits).
 - Bottom center: melee form name on the left; ranged weapon (gun or spell) on the right, with the gun's ammo next to its name (spells show none: mana is their ammo).
 - Center: hollow "+" crosshair (hidden in menus), "[E] Pick up Plank" style prompt, pop-ups ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
@@ -360,7 +365,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 | HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
 | Build menu | B | Unlocked buildings with costs; disabled if unaffordable |
 | Crafting menu | E at a table | Next form of melee weapon, armor; next pickaxe level; guns; ammo per gun |
-| Pause menu | Esc | Resume, Quit to menu |
+| Pause menu | Esc | Resume, Restart, Main menu (both ask "Leave match?" first) |
 | End screen | Win or lose | Victory/Defeat, time survived, waves cleared, points earned, Continue |
 
 HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack".
@@ -408,7 +413,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 7. **Building.** Grid, preview, placement, removal, wall, spike trap, crafting table.
 8. **Crafting.** Crafting menu, melee and armor forms, pickaxe levels, per-gun ammo recipes, Mythical drop.
 9. **Turrets.** Turret class (gun turret, flame tower via data), resource generators.
-10. **Pistol and polish.** Ranged attack logic (hitscan, gun data rows), gun selection (1 to 5, mouse wheel), pistol, reload, ammo use, no-ammo-consume chance stat, HUD pop-ups.
+10. **Pistol and polish.** Ranged attack logic (hitscan, gun data rows), gun selection (1 to 5, mouse wheel), pistol, reload, ammo use, no-ammo-consume chance stat, remove the "]" debug pause key (keep Esc). HUD pop-ups were done in phase 5.
 
 **Usage rules**
 

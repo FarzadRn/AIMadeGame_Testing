@@ -18,6 +18,7 @@ public:
 
 protected:
 	virtual void BuildLayout() override;
+	virtual void NativeConstruct() override;
 
 private:
 	UPROPERTY(Transient)

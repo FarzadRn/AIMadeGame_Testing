@@ -121,6 +121,10 @@ struct TEST1_API FEnemyTypeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops")
 	TArray<FEnemyDrop> Drops;
 
+	/** How long the shrunken body stays after death before it vanishes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0", Units = "s"))
+	float CorpseSeconds = 2.f;
+
 	/** 0..1 chance to drop Mythical armor (bosses). The armor itself is granted in Phase 8. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "0", ClampMax = "1"))
 	float MythicalArmorChance = 0.f;

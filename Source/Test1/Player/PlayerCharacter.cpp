@@ -12,7 +12,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
+#include "Engine/GameInstance.h"
 #include "Match/MatchGameMode.h"
+#include "Meta/MetaProgressionSubsystem.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
 
@@ -45,6 +47,12 @@ APlayerCharacter::APlayerCharacter()
 
 void APlayerCharacter::BeginPlay()
 {
+	// Talents first: stat modifiers must be in place before the Stats component fills health to max.
+	if (const UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	{
+		Meta->ApplyTalents(*this);
+	}
+
 	Super::BeginPlay();
 
 	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);

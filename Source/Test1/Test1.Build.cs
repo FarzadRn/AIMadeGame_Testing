@@ -24,7 +24,8 @@ public class Test1 : ModuleRules
 			"GameplayTags",
 			"AIModule",
 			"NavigationSystem",
-			"UMG"
+			"UMG",
+			"DeveloperSettings"
 		});
 
 		// Private: only used inside .cpp files (UI internals).

@@ -5,7 +5,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
-#include "Kismet/KismetSystemLibrary.h"
+#include "Common/MapTravel.h"
 #include "Match/MatchGameMode.h"
 #include "UI/MatchHUDWidget.h"
 #include "UI/MenuWidgets.h"
@@ -72,6 +72,8 @@ void AMatchPlayerController::CreateMenuInput()
 
 	MenuMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Menu_Runtime"));
 	MenuMappingContext->MapKey(PauseAction, EKeys::Escape);
+	// Debug: Esc also stops Play-In-Editor, so "]" opens the menu there. Removed in Phase 10.
+	MenuMappingContext->MapKey(PauseAction, EKeys::RightBracket);
 }
 
 void AMatchPlayerController::SetupInputComponent()
@@ -165,11 +167,10 @@ void AMatchPlayerController::SetMenuMode(bool bMenuOpen)
 
 void AMatchPlayerController::RestartMatch()
 {
-	// Until the main menu exists (Phase 6), "Continue" and "Restart" reload the current level.
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
 
-void AMatchPlayerController::QuitGame()
+void AMatchPlayerController::ReturnToMainMenu()
 {
-	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	MapTravel::OpenMainMenu(this);
 }

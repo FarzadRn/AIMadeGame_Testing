@@ -43,6 +43,16 @@ UProgressBar* UCodeBuiltWidget::MakeBar(const FLinearColor& FillColor)
 	return Bar;
 }
 
+void UCodeBuiltWidget::SetBarFraction(UProgressBar* Bar, float Fraction)
+{
+	if (!Bar)
+	{
+		return;
+	}
+	Bar->SetFillColorAndOpacity(Bar->GetFillColorAndOpacity());
+	Bar->SetPercent(FMath::Clamp(Fraction, 0.f, 0.999f));
+}
+
 UImage* UCodeBuiltWidget::MakeImage(const FLinearColor& Color)
 {
 	UImage* Image = WidgetTree->ConstructWidget<UImage>();

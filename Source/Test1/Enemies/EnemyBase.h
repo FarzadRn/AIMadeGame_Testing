@@ -8,7 +8,8 @@
 // - Attack: TryAttack starts a windup, then hits directly (Melee, if the target is still in range)
 //   or fires the row's projectile (Projectile). Driven by AEnemyAIController.
 // - Death: collision and movement off, drops go straight to the player (any distance, any killer),
-//   bosses roll the Mythical armor chance, then the body is removed after CorpseLifeSeconds.
+//   bosses roll the Mythical armor chance, the body shrinks to half size, then it vanishes after
+//   the row's CorpseSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
 // - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
 // - Wave enemies get the wave overlay material (ApplyWaveOverlay).
@@ -104,8 +105,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
 	FDataTableRowHandle EnemyType;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Enemy", meta = (ClampMin = "0", Units = "s"))
-	float CorpseLifeSeconds = 2.f;
 
 private:
 	void ApplyEnemyType();
@@ -124,8 +123,16 @@ private:
 	UFUNCTION()
 	void HandleDeath(AActor* Killer);
 
+	/** Death look: shrink to half size over a moment, keeping the feet on the floor. */
+	void UpdateDeathShrink();
+
 	float Strength = 1.f;
 	int32 WaveNumber = 0;
+
+	FTimerHandle DeathShrinkTimerHandle;
+	float DeathShrinkElapsed = 0.f;
+	float DeathStartScale = 1.f;
+	float DeathFeetZ = 0.f;
 
 	double NextAttackTime = 0.0;
 	TWeakObjectPtr<AActor> AttackTarget;

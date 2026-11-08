@@ -7,13 +7,16 @@
 void UEnemyHealthBarWidget::BuildLayout()
 {
 	HealthBar = MakeBar(UIColors::Danger);
-	WidgetTree->RootWidget = MakeSized(HealthBar, 160.f, 12.f);
+	WidgetTree->RootWidget = MakeSized(HealthBar, 160.f, 15.f);
 }
 
 void UEnemyHealthBarWidget::SetHealthFraction(float Fraction)
 {
-	if (HealthBar)
-	{
-		HealthBar->SetPercent(FMath::Clamp(Fraction, 0.f, 1.f));
-	}
+	SetBarFraction(HealthBar, Fraction);
+}
+
+void UEnemyHealthBarWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SetBarFraction(HealthBar, HealthBar ? HealthBar->GetPercent() : 1.f);
 }
