@@ -1,11 +1,12 @@
 // ResourcesComponent.h
 // UResourcesComponent: the player's resources (see Docs/GDD.md, Resources and gathering).
 //
-// - Resource numbers keyed by Resource.* tag (Stone, Wood, Iron). No items, slots or carry limits.
+// - Resource numbers keyed by tag: Resource.* (Stone, Wood, Iron) and Ammo.* (one number per ammo
+//   type; each gun uses one type). No items, slots or carry limits.
 //   The UI reads them through GetResourceAmount / OnResourceChanged.
 // - Pickaxe level: a hidden level (0 at start). The matching DT_PickaxeLevels row sets the owner's
 //   base Stat.HarvestDamage and Stat.HarvestYield on UStatsComponent.
-// Later phases add ammo per gun (Phase 4) and the current armor form (Phase 8).
+// Phase 8 adds the current armor form.
 
 #pragma once
 

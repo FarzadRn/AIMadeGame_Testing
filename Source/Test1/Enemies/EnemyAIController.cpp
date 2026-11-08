@@ -1,0 +1,148 @@
+#include "Enemies/EnemyAIController.h"
+
+#include "Enemies/EnemyBase.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/Core.h"
+#include "Match/MatchGameMode.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "Stats/StatsComponent.h"
+#include "TimerManager.h"
+
+void AEnemyAIController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+
+	ControlledEnemy = Cast<AEnemyBase>(InPawn);
+	if (ControlledEnemy.IsValid())
+	{
+		// Random first delay spreads the updates of many enemies across frames.
+		GetWorldTimerManager().SetTimer(UpdateTimerHandle, this, &AEnemyAIController::UpdateBehavior,
+			UpdateIntervalSeconds, true, FMath::FRandRange(0.f, UpdateIntervalSeconds));
+	}
+}
+
+void AEnemyAIController::OnUnPossess()
+{
+	StopUpdating();
+	Super::OnUnPossess();
+}
+
+void AEnemyAIController::StopUpdating()
+{
+	GetWorldTimerManager().ClearTimer(UpdateTimerHandle);
+	CurrentMoveTarget = nullptr;
+}
+
+void AEnemyAIController::UpdateBehavior()
+{
+	AEnemyBase* Enemy = ControlledEnemy.Get();
+	if (!Enemy || Enemy->IsDead())
+	{
+		StopMovement();
+		StopUpdating();
+		return;
+	}
+
+	// Finish the windup in place.
+	if (Enemy->IsAttacking())
+	{
+		return;
+	}
+
+	AActor* Target = ChooseTarget(*Enemy);
+	if (!Target)
+	{
+		if (CurrentMoveTarget.IsValid())
+		{
+			StopMovement();
+			CurrentMoveTarget = nullptr;
+		}
+		return;
+	}
+
+	if (Enemy->IsInAttackRange(*Target))
+	{
+		if (GetMoveStatus() != EPathFollowingStatus::Idle)
+		{
+			StopMovement();
+		}
+		CurrentMoveTarget = nullptr;
+		Enemy->TryAttack(Target);
+		return;
+	}
+
+	// MoveToActor follows a moving goal by itself; only re-issue it when the target changes or the move ended.
+	if (CurrentMoveTarget.Get() != Target || GetMoveStatus() == EPathFollowingStatus::Idle)
+	{
+		MoveToActor(Target);
+		CurrentMoveTarget = Target;
+	}
+}
+
+AActor* AEnemyAIController::ChooseTarget(const AEnemyBase& Enemy)
+{
+	// 1. The player, if close and visible.
+	if (!Enemy.IsWaveEnemy())
+	{
+		APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+		const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
+		if (PlayerStats && !PlayerStats->IsDead()
+			&& FVector::DistSquared(Player->GetActorLocation(), Enemy.GetActorLocation()) <= FMath::Square(Enemy.GetAggroRange())
+			&& LineOfSightTo(Player))
+		{
+			return Player;
+		}
+	}
+
+	// 2. Something of the player's team right next to us.
+	if (AActor* NearbyTarget = FindNearbyPlayerTeamTarget(Enemy))
+	{
+		return NearbyTarget;
+	}
+
+	// 3. The Core.
+	if (const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>())
+	{
+		ACore* Core = MatchGameMode->GetCore();
+		if (Core && !Core->GetStatsComponent()->IsDead())
+		{
+			return Core;
+		}
+	}
+	return nullptr;
+}
+
+AActor* AEnemyAIController::FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy) const
+{
+	// Static and dynamic world objects only: the player (a pawn) is handled by rule 1.
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+
+	TArray<FOverlapResult> Overlaps;
+	const float SearchRadius = Enemy.GetAttackRange() + NearbyTargetExtraRangeCm;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Enemy.GetActorLocation(), FQuat::Identity, ObjectParams,
+		FCollisionShape::MakeSphere(SearchRadius), FCollisionQueryParams(SCENE_QUERY_STAT(EnemyNearbyTarget), false, &Enemy));
+
+	AActor* ClosestTarget = nullptr;
+	float ClosestDistanceSquared = TNumericLimits<float>::Max();
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Candidate = Overlap.GetActor();
+		const UStatsComponent* CandidateStats = Candidate ? Candidate->FindComponentByClass<UStatsComponent>() : nullptr;
+		if (!CandidateStats || !CandidateStats->CanBeDamagedBy(ECombatTeam::Enemy))
+		{
+			continue;
+		}
+
+		const float DistanceSquared = FVector::DistSquared(Candidate->GetActorLocation(), Enemy.GetActorLocation());
+		if (DistanceSquared < ClosestDistanceSquared)
+		{
+			ClosestTarget = Candidate;
+			ClosestDistanceSquared = DistanceSquared;
+		}
+	}
+	return ClosestTarget;
+}

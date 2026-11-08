@@ -312,6 +312,21 @@ void UStatsComponent::ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor
 	}
 }
 
+void UStatsComponent::ApplyDamageEffectRows(const TArray<FDataTableRowHandle>& EffectRows, AActor* EffectInstigator)
+{
+	for (const FDataTableRowHandle& EffectRow : EffectRows)
+	{
+		if (bIsDead)
+		{
+			return;
+		}
+		if (const FDamageOverTimeRow* Effect = EffectRow.IsNull() ? nullptr : EffectRow.GetRow<FDamageOverTimeRow>(TEXT("ApplyDamageEffectRows")))
+		{
+			ApplyDamageEffect(*Effect, EffectInstigator);
+		}
+	}
+}
+
 void UStatsComponent::UpdateDamageEffects()
 {
 	// Copy the damage to deal first: ApplyDamage can kill the owner and clear the array.

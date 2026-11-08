@@ -88,6 +88,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Stats|Damage")
 	ECombatTeam GetTeam() const { return Team; }
 
+	/** For classes that always belong to one team (enemies, the Core). */
+	void SetTeam(ECombatTeam NewTeam) { Team = NewTeam; }
+
 	/** True if an attacker on AttackerTeam may damage this actor, and it is still alive. */
 	UFUNCTION(BlueprintPure, Category = "Stats|Damage")
 	bool CanBeDamagedBy(ECombatTeam AttackerTeam) const;
@@ -98,6 +101,9 @@ public:
 
 	/** Starts (or stacks/refreshes) a damage-over-time effect on this actor. */
 	void ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor* EffectInstigator);
+
+	/** Applies every DamageOverTimeRow in the list (on-hit effects of weapons and enemies). */
+	void ApplyDamageEffectRows(const TArray<FDataTableRowHandle>& EffectRows, AActor* EffectInstigator);
 
 	/**
 	 * Optional C++ hook that replaces the incoming amount before armor (e.g. resource nodes only

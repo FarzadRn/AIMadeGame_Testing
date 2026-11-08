@@ -121,7 +121,7 @@ Resources are plain numbers on the player. No items, no slots, no carry limits.
 | Stone | float | Loose pebbles (pick up by hand); stone nodes (break with pickaxe) |
 | Wood | float | Loose planks (pick up by hand); shelves and chests (break with pickaxe) |
 | Iron | float | Enemy drops only |
-| Ammo | integer, per gun | Enemy drops; crafted at the crafting table |
+| Ammo | integer, per ammo type (Ammo.\* tag, e.g. Ammo.9mm for the pistol) | Enemy drops; crafted at the crafting table |
 
 The UI for these numbers comes later (designer). v1 code only stores them and exposes them for UI.
 
@@ -146,7 +146,7 @@ The UI for these numbers comes later (designer). v1 code only stores them and ex
 **Enemy drops**
 
 - On enemy death, drops are added to the numbers instantly, at any distance. Nothing is left on the ground.
-- `UNDECIDED (phase 4):` with ammo per gun, which gun's ammo does an enemy drop? Default proposal: a random owned gun.
+- Each enemy type has its own drop list (data): what (a resource or an ammo type), chance, and amount range. Ammo drops name the ammo type directly.
 - Default feedback: a small effect from the enemy toward the player and a "+3 Iron" style popup. Effects are assets made by the designer; code exposes the hook.
 
 ## Crafting, weapons and armor
@@ -188,7 +188,7 @@ None → Wood → Stone → Iron        Mythical: drop only
 - Gunner only. Right click shoots the selected gun; 1 to 5 or the mouse wheel select it.
 - v1: Pistol only. Unlocked by the Gunner branch talent, then crafted at the table.
 - Hitscan (line trace). Stats: damage, fire rate, magazine size, reload time, range.
-- Ammo is per gun. Reload draws from that gun's ammo number. Ammo is crafted at the table (Stone + Iron) per gun, and dropped by enemies.
+- Each gun uses one ammo type (Ammo.\* tag in its data row; pistol: Ammo.9mm). Reload draws from that ammo type's number. Ammo is crafted at the table (Stone + Iron) per gun, and dropped by enemies.
 - Stat to support: chance to not consume ammo per shot (added later by talents).
 - A new gun must be a new data row, not new code.
 - `UNDECIDED (phase 8):` can guns be upgraded in-match at the table, or only through talents?
@@ -245,7 +245,8 @@ Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn from 
 
 - The 4th slot is a "Joker" type; in v1 it is the Boss. Design so it can be swapped for other special enemies later.
 - Magic gets unique behavior after v1. In v1 it must be a data variant of Ranged, not a separate class.
-- Base stats (data, Default 1): health, damage, attack speed, attack range, move speed, armor, Iron drop, Ammo drop, Mythical drop chance.
+- Every variant is one Data Table row on the one enemy class: size, health, damage, attack speed, attack range, move speed, armor, aggro range, attack kind (melee or projectile), windup, on-hit effects, drop list, Mythical drop chance. Any number of Boss rows (e.g. wave 1 boss, wave 2 boss, a fast low-health boss).
+- No Core in the level, or none reachable: enemies with no player in aggro range stand still.
 - Health and damage are multiplied by Strength(t) at spawn (see Match flow).
 
 **Targeting** (evaluated a few times per second, not every frame)
@@ -263,9 +264,10 @@ Wave enemies skip rule 1 and go for the Core.
 
 **Drops**
 
-- Every enemy drops Iron and Ammo (amounts in data), auto-collected.
+- Drops are per enemy type (data), auto-collected. Plan: melee enemies drop Iron and Health (later), rarely ammo or mana; gunners drop ammo; mages (later) drop mana.
 - Bosses also roll the Mythical armor chance.
-- `UNDECIDED (phase 4):` do drop amounts scale with Strength?
+- Drop amounts do not scale with Strength. They scale with the player's Stat.DropAmount (talents, in-match upgrades), which can be scoped to a drop type or an enemy type.
+- Health and mana drops come later.
 
 **Performance**
 
@@ -370,7 +372,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 | APlayerCharacter | Movement, sprint, camera, melee and ranged attacks, gun/spell selection, interact, death |
 | UStatsComponent | Stats, modifiers, health, mana, damage taken, team, active damage-over-time effects |
 | UMeleeAttackComponent | Current melee form (Fist → Iron sword), swings, single/arc targeting, on-hit effects |
-| UResourcesComponent | Resource numbers, ammo per gun, current armor form, pickaxe level. No item inventory |
+| UResourcesComponent | Resource numbers, ammo per ammo type, current armor form, pickaxe level. No item inventory |
 | UBuildComponent | Build mode, grid preview, placement, removal |
 | AResourceNode | Rocks, chests, shelves |
 | AEnemyBase, AEnemyAIController | Enemy stats, attacks, targeting, drops |

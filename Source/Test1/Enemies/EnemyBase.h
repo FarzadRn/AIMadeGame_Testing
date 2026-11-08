@@ -1,0 +1,110 @@
+// EnemyBase.h
+// AEnemyBase: the one enemy class. Every type (Melee, Ranged, Magic, Boss variants) is a
+// DT_EnemyTypes row on it (see Docs/GDD.md, Enemies, and Enemies/EnemyTypes.h).
+//
+// - Setup: the EnemyType row sets scale, stats (on UStatsComponent, Team Enemy) and move speed
+//   at BeginPlay. Spawners (Phase 5) may call SetEnemyType / SetStrength / SetWaveNumber before
+//   FinishSpawning; Strength multiplies health and damage.
+// - Attack: TryAttack starts a windup, then hits directly (Melee, if the target is still in range)
+//   or fires the row's projectile (Projectile). Driven by AEnemyAIController.
+// - Death: collision and movement off, drops go straight to the player (any distance, any killer),
+//   bosses roll the Mythical armor chance, then the body is removed after CorpseLifeSeconds.
+// - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "Engine/DataTable.h"
+#include "Enemies/EnemyTypes.h"
+#include "EnemyBase.generated.h"
+
+class APawn;
+class UStatsComponent;
+
+UCLASS(Abstract)
+class TEST1_API AEnemyBase : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AEnemyBase();
+
+	// --- Spawn setup (call before BeginPlay) ---
+
+	void SetEnemyType(const FDataTableRowHandle& NewEnemyType) { EnemyType = NewEnemyType; }
+	void SetStrength(float NewStrength) { Strength = FMath::Max(NewStrength, 0.f); }
+	void SetWaveNumber(int32 NewWaveNumber) { WaveNumber = NewWaveNumber; }
+
+	// --- Queries ---
+
+	const FEnemyTypeRow* GetEnemyType() const;
+
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	UStatsComponent* GetStatsComponent() const { return Stats; }
+
+	/** 0 for normal enemies; the wave number for wave enemies. */
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	int32 GetWaveNumber() const { return WaveNumber; }
+
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	bool IsWaveEnemy() const { return WaveNumber > 0; }
+
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	bool IsDead() const;
+
+	float GetAttackRange() const;
+	float GetAggroRange() const;
+
+	/** Distance from this enemy's capsule to the closest point of the target's collision bounds. */
+	bool IsInAttackRange(const AActor& Target) const;
+
+	/** True while a windup is in progress. */
+	bool IsAttacking() const;
+
+	/** Starts an attack on Target if the cooldown allows. Returns true if one started. */
+	bool TryAttack(AActor* Target);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy")
+	void OnAttackStarted(AActor* Target);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy")
+	void OnDied(AActor* Killer);
+
+	/** Fired once on death with what the player received (empty drops are left out). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy")
+	void OnDropsCollected(APawn* Collector, const TArray<FEnemyDropResult>& Drops);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy")
+	void OnMythicalArmorDropped(APawn* Collector);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStatsComponent> Stats;
+
+	/** DT_EnemyTypes row. Set per Blueprint, or per placed/spawned enemy to use another variant. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
+	FDataTableRowHandle EnemyType;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Enemy", meta = (ClampMin = "0", Units = "s"))
+	float CorpseLifeSeconds = 2.f;
+
+private:
+	void ApplyEnemyType();
+	void ResolveAttack();
+	void FireProjectile(const FEnemyTypeRow& Type, AActor& Target, const struct FDamageInfo& DamageInfo);
+	void GrantDrops(const FEnemyTypeRow& Type);
+
+	UFUNCTION()
+	void HandleDeath(AActor* Killer);
+
+	float Strength = 1.f;
+	int32 WaveNumber = 0;
+
+	double NextAttackTime = 0.0;
+	TWeakObjectPtr<AActor> AttackTarget;
+	FTimerHandle AttackWindupTimerHandle;
+};

@@ -198,18 +198,7 @@ void UMeleeAttackComponent::DamageTarget(UStatsComponent& Target) const
 	DamageInfo.SourceTag = Test1Tags::Weapon_Melee;
 	DamageInfo.Amount = CombatMath::RollOutgoingDamage(ModifiedDamage, CritChance, CritMultiplier, DamageInfo.bIsCrit);
 	Target.ApplyDamage(DamageInfo);
-
-	for (const FDataTableRowHandle& EffectHandle : OnHitEffects)
-	{
-		if (Target.IsDead())
-		{
-			break;
-		}
-		if (const FDamageOverTimeRow* Effect = EffectHandle.IsNull() ? nullptr : EffectHandle.GetRow<FDamageOverTimeRow>(TEXT("MeleeOnHitEffect")))
-		{
-			Target.ApplyDamageEffect(*Effect, GetOwner());
-		}
-	}
+	Target.ApplyDamageEffectRows(OnHitEffects, GetOwner());
 }
 
 float UMeleeAttackComponent::GetSwingIntervalSeconds(const FMeleeFormRow& Form) const

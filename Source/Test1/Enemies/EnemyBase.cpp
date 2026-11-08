@@ -1,0 +1,258 @@
+#include "Enemies/EnemyBase.h"
+
+#include "Test1.h"
+#include "AIController.h"
+#include "Common/CombatMath.h"
+#include "Common/Test1GameplayTags.h"
+#include "Components/CapsuleComponent.h"
+#include "Enemies/EnemyAIController.h"
+#include "Enemies/EnemyProjectile.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Resources/ResourcesComponent.h"
+#include "Stats/StatsComponent.h"
+#include "TimerManager.h"
+
+AEnemyBase::AEnemyBase()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	AIControllerClass = AEnemyAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
+
+	Stats = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
+	Stats->SetTeam(ECombatTeam::Enemy);
+}
+
+void AEnemyBase::BeginPlay()
+{
+	// Stats must be set before the Stats component's BeginPlay fills health to max.
+	ApplyEnemyType();
+	Super::BeginPlay();
+
+	Stats->OnDeath.AddDynamic(this, &AEnemyBase::HandleDeath);
+}
+
+void AEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(AttackWindupTimerHandle);
+	Super::EndPlay(EndPlayReason);
+}
+
+const FEnemyTypeRow* AEnemyBase::GetEnemyType() const
+{
+	return EnemyType.IsNull() ? nullptr : EnemyType.GetRow<FEnemyTypeRow>(TEXT("AEnemyBase"));
+}
+
+void AEnemyBase::ApplyEnemyType()
+{
+	const FEnemyTypeRow* Type = GetEnemyType();
+	if (!Type)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("%s: no valid EnemyType row (set it to a DT_EnemyTypes row)."), *GetName());
+		return;
+	}
+
+	SetActorScale3D(FVector(Type->Scale));
+
+	Stats->SetBaseStatValue(Test1Tags::Stat_MaxHealth, Type->MaxHealth * Strength);
+	Stats->SetBaseStatValue(Test1Tags::Stat_Damage, Type->Damage * Strength);
+	Stats->SetBaseStatValue(Test1Tags::Stat_AttackSpeed, Type->AttacksPerSecond);
+	Stats->SetBaseStatValue(Test1Tags::Stat_AttackRange, Type->AttackRangeCm);
+	Stats->SetBaseStatValue(Test1Tags::Stat_Armor, Type->Armor);
+	Stats->SetBaseStatValue(Test1Tags::Stat_WalkSpeed, Type->MoveSpeed);
+
+	GetCharacterMovement()->MaxWalkSpeed = Stats->GetStatValue(Test1Tags::Stat_WalkSpeed, FGameplayTagContainer::EmptyContainer);
+}
+
+// --- Queries ---
+
+bool AEnemyBase::IsDead() const
+{
+	return Stats->IsDead();
+}
+
+float AEnemyBase::GetAttackRange() const
+{
+	return Stats->GetStatValue(Test1Tags::Stat_AttackRange, FGameplayTagContainer::EmptyContainer);
+}
+
+float AEnemyBase::GetAggroRange() const
+{
+	const FEnemyTypeRow* Type = GetEnemyType();
+	return Type ? Type->AggroRangeCm : 0.f;
+}
+
+bool AEnemyBase::IsInAttackRange(const AActor& Target) const
+{
+	const FBox TargetBounds = Target.GetComponentsBoundingBox();
+	const float DistanceToBounds = FMath::Sqrt(TargetBounds.ComputeSquaredDistanceToPoint(GetActorLocation()));
+	return DistanceToBounds - GetCapsuleComponent()->GetScaledCapsuleRadius() <= GetAttackRange();
+}
+
+bool AEnemyBase::IsAttacking() const
+{
+	return GetWorldTimerManager().IsTimerActive(AttackWindupTimerHandle);
+}
+
+// --- Attack ---
+
+bool AEnemyBase::TryAttack(AActor* Target)
+{
+	const FEnemyTypeRow* Type = GetEnemyType();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!Target || !Type || IsDead() || IsAttacking() || Now < NextAttackTime)
+	{
+		return false;
+	}
+
+	const FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
+	SetActorRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+
+	const float AttacksPerSecond = FMath::Max(Stats->GetStatValue(Test1Tags::Stat_AttackSpeed, FGameplayTagContainer::EmptyContainer), 0.05f);
+	NextAttackTime = Now + 1.0 / AttacksPerSecond;
+	AttackTarget = Target;
+	OnAttackStarted(Target);
+
+	if (Type->AttackWindupSeconds > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(AttackWindupTimerHandle, this, &AEnemyBase::ResolveAttack, Type->AttackWindupSeconds, false);
+	}
+	else
+	{
+		ResolveAttack();
+	}
+	return true;
+}
+
+void AEnemyBase::ResolveAttack()
+{
+	const FEnemyTypeRow* Type = GetEnemyType();
+	AActor* Target = AttackTarget.Get();
+	UStatsComponent* TargetStats = Target ? Target->FindComponentByClass<UStatsComponent>() : nullptr;
+	if (!Type || IsDead() || !TargetStats || !TargetStats->CanBeDamagedBy(Stats->GetTeam()))
+	{
+		return;
+	}
+
+	FDamageInfo DamageInfo;
+	DamageInfo.DamageInstigator = this;
+	DamageInfo.SourceTag = Type->TypeTag;
+	DamageInfo.Amount = CombatMath::RollOutgoingDamage(
+		Stats->GetStatValue(Test1Tags::Stat_Damage, FGameplayTagContainer::EmptyContainer),
+		Stats->GetStatValue(Test1Tags::Stat_CritChance, FGameplayTagContainer::EmptyContainer),
+		Stats->GetStatValue(Test1Tags::Stat_CritMultiplier, FGameplayTagContainer::EmptyContainer),
+		DamageInfo.bIsCrit);
+
+	if (Type->AttackKind == EEnemyAttackKind::Projectile)
+	{
+		FireProjectile(*Type, *Target, DamageInfo);
+	}
+	else if (IsInAttackRange(*Target))
+	{
+		TargetStats->ApplyDamage(DamageInfo);
+		TargetStats->ApplyDamageEffectRows(Type->OnHitEffects, this);
+	}
+}
+
+void AEnemyBase::FireProjectile(const FEnemyTypeRow& Type, AActor& Target, const FDamageInfo& DamageInfo)
+{
+	if (!Type.ProjectileClass)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("%s: projectile attack without a ProjectileClass in its EnemyType row."), *GetName());
+		return;
+	}
+
+	const FVector SpawnLocation = GetPawnViewLocation() + GetActorForwardVector() * GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector AimPoint = Target.GetComponentsBoundingBox().GetCenter();
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	if (AEnemyProjectile* Projectile = GetWorld()->SpawnActor<AEnemyProjectile>(Type.ProjectileClass, SpawnLocation, (AimPoint - SpawnLocation).Rotation(), SpawnParams))
+	{
+		Projectile->Launch(DamageInfo, Stats->GetTeam(), Type.OnHitEffects);
+	}
+}
+
+// --- Death and drops ---
+
+void AEnemyBase::HandleDeath(AActor* Killer)
+{
+	GetWorldTimerManager().ClearTimer(AttackWindupTimerHandle);
+	GetCharacterMovement()->DisableMovement();
+	SetActorEnableCollision(false);
+
+	if (AAIController* AIController = Cast<AAIController>(GetController()))
+	{
+		AIController->StopMovement();
+	}
+
+	if (const FEnemyTypeRow* Type = GetEnemyType())
+	{
+		GrantDrops(*Type);
+	}
+
+	OnDied(Killer);
+	SetLifeSpan(FMath::Max(CorpseLifeSeconds, 0.01f));
+}
+
+void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
+{
+	// Single player: drops always go to the player, whoever got the kill.
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	UResourcesComponent* PlayerResources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
+	if (!PlayerResources)
+	{
+		return;
+	}
+	const UStatsComponent* PlayerStats = Player->FindComponentByClass<UStatsComponent>();
+
+	TArray<FEnemyDropResult> Results;
+	for (const FEnemyDrop& Drop : Type.Drops)
+	{
+		if (!Drop.DropTag.IsValid() || FMath::FRand() >= Drop.Chance)
+		{
+			continue;
+		}
+
+		float Amount = static_cast<float>(FMath::RandRange(Drop.MinAmount, FMath::Max(Drop.MinAmount, Drop.MaxAmount)));
+		if (PlayerStats)
+		{
+			// Talents and upgrades scope Stat.DropAmount by drop tag or enemy type.
+			FGameplayTagContainer DropContext(Drop.DropTag);
+			if (Type.TypeTag.IsValid())
+			{
+				DropContext.AddTag(Type.TypeTag);
+			}
+			Amount = PlayerStats->ApplyModifiers(Test1Tags::Stat_DropAmount, Amount, DropContext);
+		}
+
+		const int32 FinalAmount = FMath::RoundToInt(Amount);
+		if (FinalAmount > 0)
+		{
+			PlayerResources->AddResource(Drop.DropTag, static_cast<float>(FinalAmount));
+			FEnemyDropResult& Result = Results.AddDefaulted_GetRef();
+			Result.DropTag = Drop.DropTag;
+			Result.Amount = FinalAmount;
+		}
+	}
+
+	if (!Results.IsEmpty())
+	{
+		OnDropsCollected(Player, Results);
+	}
+
+	if (Type.MythicalArmorChance > 0.f && FMath::FRand() < Type.MythicalArmorChance)
+	{
+		UE_LOG(LogTest1, Log, TEXT("%s dropped Mythical armor (granted from Phase 8)."), *GetName());
+		OnMythicalArmorDropped(Player);
+	}
+}

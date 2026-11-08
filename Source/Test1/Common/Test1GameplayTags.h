@@ -35,6 +35,7 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_SprintSpeed);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestDamage);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestYield);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_DropAmount);
 
 	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);
@@ -48,6 +49,10 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Stone);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Wood);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Resource_Iron);
+
+	// --- Ammo types (stored like resources; each gun row names the ammo type it uses) ---
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo_9mm);
 
 	// --- Buildings ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building);
