@@ -59,7 +59,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 80+ FPS on RX 6600 XT. Hardware ray tracing and Substrate are disabled; Lumen uses software tracing. Avoid Tick where timers/events work.
 
 ## Content layout (user-created assets)
-`/Game/Levels`, `/Game/Blueprints`, `/Game/Input`, `/Game/Materials`, `/Game/Data`, `/Game/UI`. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
+Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`, `/Game/Match`, `/Game/Enemies`, `/Game/Combat`, `/Game/Items`, `/Game/Resources`, `/Game/Building`, `/Game/Meta` (create a feature folder when first needed). Shared folders: `/Game/Levels`, `/Game/Input`, `/Game/Data` (data tables), `/Game/Materials`, `/Game/UI`. Checklists must name these folders. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
 
 ## Python
 `PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`.

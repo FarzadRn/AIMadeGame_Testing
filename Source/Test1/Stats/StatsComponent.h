@@ -27,6 +27,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChangedSignature, float, C
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnManaChangedSignature, float, CurrentMana, float, MaxMana);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDeathSignature, AActor*, Killer);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStatsChangedSignature);
+DECLARE_DELEGATE_RetVal_OneParam(float, FIncomingDamageFilter, const FDamageInfo& /*DamageInfo*/);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))
 class TEST1_API UStatsComponent : public UActorComponent
@@ -97,6 +98,12 @@ public:
 
 	/** Starts (or stacks/refreshes) a damage-over-time effect on this actor. */
 	void ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor* EffectInstigator);
+
+	/**
+	 * Optional C++ hook that replaces the incoming amount before armor (e.g. resource nodes only
+	 * take pickaxe damage). Returning 0 or less ignores the hit.
+	 */
+	FIncomingDamageFilter IncomingDamageFilter;
 
 	// --- Events ---
 

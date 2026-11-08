@@ -10,6 +10,12 @@ AMatchGameMode::AMatchGameMode()
 	DefaultPawnClass = APlayerCharacter::StaticClass();
 }
 
+void AMatchGameMode::StartPlay()
+{
+	Super::StartPlay();
+	LoosePickupSpawning::SpawnAll(*GetWorld(), LoosePickupSpawns);
+}
+
 void AMatchGameMode::HandlePlayerDeath(APlayerCharacter* DeadPlayer, AActor* Killer)
 {
 	UE_LOG(LogTest1, Warning, TEXT("Defeat: %s was killed by %s."), *GetNameSafe(DeadPlayer), *GetNameSafe(Killer));

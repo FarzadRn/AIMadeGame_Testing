@@ -7,6 +7,7 @@
 // - Stats live on UStatsComponent (starting values from Docs/GDD.md as defaults).
 //   Walk/sprint speed come from Stat.WalkSpeed / Stat.SprintSpeed and refresh when stats change.
 // - Melee is UMeleeAttackComponent. Ranged attack input is bound but does nothing until Phase 10.
+// - Resources and pickaxe level live on UResourcesComponent. E uses the IInteractable under the crosshair.
 // - UnlockedTags holds mechanics granted by talents (e.g. Mechanic.Melee.SwingArea) and is exposed
 //   through IGameplayTagAssetInterface so components can check them.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
@@ -23,6 +24,7 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UMeleeAttackComponent;
+class UResourcesComponent;
 class UStatsComponent;
 struct FInputActionValue;
 
@@ -44,6 +46,9 @@ public:
 	UMeleeAttackComponent* GetMeleeAttackComponent() const { return MeleeAttackComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Player")
+	UResourcesComponent* GetResourcesComponent() const { return ResourcesComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsSprinting() const { return bIsSprinting; }
 
 protected:
@@ -61,6 +66,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UMeleeAttackComponent> MeleeAttackComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UResourcesComponent> ResourcesComponent;
 
 	// --- Input (assets assigned in BP_PlayerCharacter) ---
 
@@ -85,6 +93,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> RangedAttackAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	/** How far from the camera E reaches (loose pickups, later the crafting table). */
+	UPROPERTY(EditDefaultsOnly, Category = "Input", meta = (ClampMin = "0", Units = "cm"))
+	float InteractRangeCm = 250.f;
+
 	// --- Progression ---
 
 	/** Mechanics unlocked for this match (filled from talents in Phase 6; tick by hand to test). */
@@ -99,6 +114,9 @@ private:
 	void HandleMeleeAttackStarted();
 	void HandleMeleeAttackStopped();
 	void HandleRangedAttackStarted();
+
+	/** Traces from the camera and uses the IInteractable under the crosshair, if any. */
+	void HandleInteract();
 
 	/** Applies Stat.WalkSpeed or Stat.SprintSpeed to the movement component. */
 	UFUNCTION()

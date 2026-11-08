@@ -18,6 +18,8 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MeleeArcAngle, "Stat.MeleeArcAngle", "Melee swing arc in degrees. Form base arc plus these modifiers.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_WalkSpeed, "Stat.WalkSpeed", "Walk speed in cm/s.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_SprintSpeed, "Stat.SprintSpeed", "Sprint speed in cm/s.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HarvestDamage, "Stat.HarvestDamage", "Damage per swing to breakable objects (base set by pickaxe level).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HarvestYield, "Stat.HarvestYield", "Multiplier on resources gained from breaking objects (base set by pickaxe level).");
 
 	// --- Weapons (modifier scopes) ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon, "Weapon", "Any weapon. Scope for modifiers that affect all weapons.");

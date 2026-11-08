@@ -208,13 +208,19 @@ bool UStatsComponent::CanBeDamagedBy(ECombatTeam AttackerTeam) const
 
 float UStatsComponent::ApplyDamage(const FDamageInfo& DamageInfo)
 {
-	if (bIsDead || DamageInfo.Amount <= 0.f)
+	if (bIsDead)
+	{
+		return 0.f;
+	}
+
+	const float IncomingDamage = IncomingDamageFilter.IsBound() ? IncomingDamageFilter.Execute(DamageInfo) : DamageInfo.Amount;
+	if (IncomingDamage <= 0.f)
 	{
 		return 0.f;
 	}
 
 	const float Armor = GetStatValue(Test1Tags::Stat_Armor, FGameplayTagContainer::EmptyContainer);
-	const float DamageTaken = FMath::Min(CombatMath::ComputeDamageTaken(DamageInfo.Amount, Armor), CurrentHealth);
+	const float DamageTaken = FMath::Min(CombatMath::ComputeDamageTaken(IncomingDamage, Armor), CurrentHealth);
 	const float MaxHealth = GetMaxHealth();
 
 	CurrentHealth -= DamageTaken;

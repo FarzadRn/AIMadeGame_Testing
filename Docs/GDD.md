@@ -136,6 +136,9 @@ The UI for these numbers comes later (designer). v1 code only stores them and ex
 
 - Shelves, chests and stone nodes have health. They are harvested by melee swings (left click).
 - Pickaxe level is a hidden stat, not an item. It is upgraded at the crafting table and sets harvest speed and yield.
+- Harvesting uses the same key as melee but is a separate tool: a hit on a breakable object deals the pickaxe's harvest damage (Stat.HarvestDamage) and ignores the melee weapon. Only melee swings harvest (not turrets, enemies or damage over time). Yield on break = object amount × Stat.HarvestYield. Both stats get their base from the pickaxe level row, so talents can raise them.
+- Loose pickups ignore pickaxe level and melee form: they always give their full amount.
+- Loose pickups spread over the whole navmesh (spawn list on the match game mode).
 - Pickaxe level 0: can only pick up loose planks and pebbles; cannot damage breakable objects. Level 1 and above can.
 - Breaking grants resources automatically (added straight to the numbers; nothing to pick up).
 - Map resources are finite per match. They do not respawn.

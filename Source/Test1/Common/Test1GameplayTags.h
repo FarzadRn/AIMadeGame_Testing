@@ -33,6 +33,8 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MeleeArcAngle);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_WalkSpeed);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_SprintSpeed);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestDamage);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestYield);
 
 	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);

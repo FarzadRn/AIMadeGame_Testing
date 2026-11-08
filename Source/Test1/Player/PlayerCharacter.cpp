@@ -3,6 +3,7 @@
 #include "Test1.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/MeleeAttackComponent.h"
+#include "Common/Interactable.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
@@ -12,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
 #include "Match/MatchGameMode.h"
+#include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
 
 APlayerCharacter::APlayerCharacter()
@@ -28,6 +30,7 @@ APlayerCharacter::APlayerCharacter()
 
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
+	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
 
 	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
@@ -109,6 +112,10 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	{
 		EnhancedInput->BindAction(RangedAttackAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleRangedAttackStarted);
 	}
+	if (InteractAction)
+	{
+		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleInteract);
+	}
 }
 
 void APlayerCharacter::HandleMoveInput(const FInputActionValue& Value)
@@ -151,6 +158,27 @@ void APlayerCharacter::HandleMeleeAttackStopped()
 void APlayerCharacter::HandleRangedAttackStarted()
 {
 	// Ranged attacks (guns, spells) are implemented in Phase 10.
+}
+
+void APlayerCharacter::HandleInteract()
+{
+	FVector EyeLocation;
+	FRotator EyeRotation;
+	GetActorEyesViewPoint(EyeLocation, EyeRotation);
+
+	FHitResult Hit;
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(Interact), false, this);
+	const FVector TraceEnd = EyeLocation + EyeRotation.Vector() * InteractRangeCm;
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, EyeLocation, TraceEnd, ECC_Visibility, QueryParams))
+	{
+		return;
+	}
+
+	IInteractable* Interactable = Cast<IInteractable>(Hit.GetActor());
+	if (Interactable && Interactable->CanInteract(this))
+	{
+		Interactable->Interact(this);
+	}
 }
 
 // --- Stats and death ---
