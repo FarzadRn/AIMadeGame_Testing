@@ -24,4 +24,7 @@ class TEST1_API IInteractable
 public:
 	virtual bool CanInteract(const APawn* Interactor) const { return true; }
 	virtual void Interact(APawn* Interactor) = 0;
+
+	/** Text after "[E]" on the HUD while the player aims at this, e.g. "Pick up Plank". */
+	virtual FText GetInteractPrompt(const APawn* Interactor) const { return NSLOCTEXT("Test1", "DefaultInteractPrompt", "Interact"); }
 };

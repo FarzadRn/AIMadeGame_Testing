@@ -2,6 +2,7 @@
 
 #include "Test1.h"
 #include "Common/CombatMath.h"
+#include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
@@ -15,8 +16,8 @@ namespace
 #if !UE_BUILD_SHIPPING
 	TAutoConsoleVariable<bool> CVarShowDamageNumbers(
 		TEXT("Test1.ShowDamageNumbers"),
-		true,
-		TEXT("Print every damage event on screen (development builds only)."));
+		false,
+		TEXT("Print every damage event as debug text (development builds only). The HUD shows real damage numbers."));
 #endif
 }
 
@@ -239,6 +240,11 @@ float UStatsComponent::ApplyDamage(const FDamageInfo& DamageInfo)
 #endif
 
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	if (UGameEventsSubsystem* GameEvents = GetWorld() ? GetWorld()->GetSubsystem<UGameEventsSubsystem>() : nullptr)
+	{
+		GameEvents->OnDamageDealt.Broadcast(this, DamageInfo, DamageTaken);
+	}
 
 	if (CurrentHealth <= 0.f)
 	{

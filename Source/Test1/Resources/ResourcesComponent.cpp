@@ -34,7 +34,7 @@ void UResourcesComponent::AddResource(FGameplayTag ResourceTag, float Amount)
 
 	float& Current = ResourceAmounts.FindOrAdd(ResourceTag);
 	Current += Amount;
-	OnResourceChanged.Broadcast(ResourceTag, Current);
+	OnResourceChanged.Broadcast(ResourceTag, Current, Amount);
 }
 
 bool UResourcesComponent::HasEnoughResource(FGameplayTag ResourceTag, float Amount) const
@@ -51,7 +51,7 @@ bool UResourcesComponent::SpendResource(FGameplayTag ResourceTag, float Amount)
 
 	float& Current = ResourceAmounts.FindChecked(ResourceTag);
 	Current -= Amount;
-	OnResourceChanged.Broadcast(ResourceTag, Current);
+	OnResourceChanged.Broadcast(ResourceTag, Current, -Amount);
 	return true;
 }
 

@@ -63,3 +63,6 @@ Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`,
 
 ## Python
 `PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`.
+
+## Testing notes
+In Play-In-Editor, Esc stops PIE by default. To test the pause menu, change Editor Preferences > Keyboard Shortcuts > Play World > Stop to another key (e.g. Shift+Esc), or test in Standalone. `slomo 10` speeds up a match.

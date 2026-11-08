@@ -3,7 +3,7 @@
 // Runs on a timer a few times per second (staggered per enemy), never every frame.
 //
 // Target choice each update (see Docs/GDD.md, Enemies, Targeting):
-//   1. The player, if within aggro range and visible (normal enemies only; wave enemies skip it).
+//   1. The player, if within aggro range and visible (normal and wave enemies alike).
 //   2. A Player-team target with health within short range (buildings later, the Core).
 //   3. The Core.
 // In attack range: stop and attack. Otherwise: move toward the target.
@@ -37,6 +37,12 @@ private:
 	void UpdateBehavior();
 	AActor* ChooseTarget(const AEnemyBase& Enemy);
 	AActor* FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy) const;
+
+	/** Pawns: follow them. Static targets: walk to the navmesh beside them. */
+	void MoveTowards(AActor& Target);
+
+	/** How far from a large target's surface to look for walkable ground. */
+	const FVector LargeTargetNavSearchExtent = FVector(300.f, 300.f, 500.f);
 	void StopUpdating();
 
 	TWeakObjectPtr<AEnemyBase> ControlledEnemy;

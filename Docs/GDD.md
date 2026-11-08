@@ -41,7 +41,11 @@ Strength(t)          = 1.1^(t / 60)            // multiplies enemy health and da
 - Normal spawning is continuous (spawn timer recomputed from the current rate), not in batches.
 - Strength is evaluated once, at the enemy's spawn time. The enemy keeps it for life. Applies to normal and wave enemies.
 - Reference numbers: about 10 normal spawns in minutes 0 to 3, about 54 in minutes 12 to 14, about 560 normal spawns total plus 200 wave enemies.
-- `UNDECIDED (phase 5):` cap on enemies alive at once. Default proposal: 150; spawns wait while the cap is full.
+- Cap on enemies alive at once: 150 (data); spawns wait while the cap is full. Queued wave enemies spawn before normal ones.
+- Each wave also gets one extra Boss (on top of 20 × n), chosen per wave from data (wave 1 → Boss_Wave1 row, etc.).
+- Waves and normal spawning use the same enemy mix by weight (Melee 60, Ranged 25, Magic 15).
+- All match numbers live in a Data Asset (DA_MatchSettings), one per difficulty or test setup.
+- Spawn locations: no placed spawn points. At match start the code samples the walkable area and keeps its outer band (farthest from the map's center); enemies spawn there, at least 20 m from the player and out of the player's view when possible.
 
 **Waves**
 
@@ -234,7 +238,7 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 
 ## Enemies
 
-Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn from spawn point actors placed by the designer, attack the player, buildings and the Core, and drop Iron and Ammo.
+Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn around the edges of the map (see Match flow), attack the player, buildings and the Core, and drop Iron and Ammo.
 
 | Type | Attack | Default spawn share (normal spawning) |
 | --- | --- | --- |
@@ -255,7 +259,7 @@ Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn from 
 2. Otherwise move toward the Core.
 3. A building blocks the path, or is within short range: attack that building.
 
-Wave enemies skip rule 1 and go for the Core.
+Wave enemies use the same targeting as normal enemies (they do not skip the player). Code change lands in phase 5.
 
 **Wave enemies**
 
@@ -336,7 +340,18 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 
 ## UI screens
 
-UMG. Logic in C++ base widget classes; the designer builds the WBP\_ layouts from a checklist (bound widget names and types). Functional placeholder look.
+UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Functional placeholder look. A Blueprint child can restyle a widget later.
+
+**HUD layout (phase 5)**
+
+- Top left: health bar (green), mana bar (light blue) under it, armor as very small text under that. No other stat numbers.
+- Top center: "WAVE n/4", the timer under it (smaller), a brown wave progress bar with a marker per wave (Plants vs Zombies style), and a plain Core health bar under it (no text).
+- Top right: "Wood: n", "Stone: n", "Iron: n" (room for 6 digits).
+- Bottom center: melee form name on the left; ranged weapon (gun or spell) on the right, with the gun's ammo next to its name (spells show none: mana is their ammo).
+- Center: hollow "+" crosshair (hidden in menus), "[E] Pick up Plank" style prompt, pop-ups ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
+- Floating text that rises and fades: resource gains "+n" (wood brown, stone grey, iron silver, ammo yellow, Mythical armor purple) and damage the player deals (red, bare number).
+- Bosses: a health bar above them that always faces the camera. No health bars on normal enemies.
+- Red pulsing screen edges below 25% health.
 
 | Screen | When | Content |
 | --- | --- | --- |
@@ -376,7 +391,7 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 | UBuildComponent | Build mode, grid preview, placement, removal |
 | AResourceNode | Rocks, chests, shelves |
 | AEnemyBase, AEnemyAIController | Enemy stats, attacks, targeting, drops |
-| AEnemySpawnPoint | Spawn location, placed by designer |
+| UEnemySpawnerComponent, UMatchSettings | Edge spawn spots, normal spawning, wave queue, cap, wave clear tracking; all match numbers |
 | AMatchGameMode | Timer, normal spawning, waves, enemy cap, win/lose |
 | ACore | Core health, wave clear tracking, meta point grant |
 | ABuildingBase + children | Crafting table, wall, spike trap, turret (gun and flame via data), resource generator |

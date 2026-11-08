@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/Core.h"
 #include "Match/MatchGameMode.h"
+#include "NavigationSystem.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
@@ -76,15 +77,37 @@ void AEnemyAIController::UpdateBehavior()
 	// MoveToActor follows a moving goal by itself; only re-issue it when the target changes or the move ended.
 	if (CurrentMoveTarget.Get() != Target || GetMoveStatus() == EPathFollowingStatus::Idle)
 	{
-		MoveToActor(Target);
+		MoveTowards(*Target);
 		CurrentMoveTarget = Target;
+	}
+}
+
+void AEnemyAIController::MoveTowards(AActor& Target)
+{
+	if (Target.IsA<APawn>())
+	{
+		MoveToActor(&Target);
+		return;
+	}
+
+	// Large targets (the Core, buildings) cut a hole in the navmesh, so their center is unreachable.
+	// Walk to the reachable spot next to the side of the target that faces us instead.
+	const FVector ClosestPointOnTarget = Target.GetComponentsBoundingBox().GetClosestPointTo(GetPawn()->GetActorLocation());
+	const UNavigationSystemV1* NavigationSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation GoalOnNavmesh;
+	if (NavigationSystem && NavigationSystem->ProjectPointToNavigation(ClosestPointOnTarget, GoalOnNavmesh, LargeTargetNavSearchExtent))
+	{
+		MoveToLocation(GoalOnNavmesh.Location);
+	}
+	else
+	{
+		MoveToActor(&Target);
 	}
 }
 
 AActor* AEnemyAIController::ChooseTarget(const AEnemyBase& Enemy)
 {
-	// 1. The player, if close and visible.
-	if (!Enemy.IsWaveEnemy())
+	// 1. The player, if close and visible (wave enemies too).
 	{
 		APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 		const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;

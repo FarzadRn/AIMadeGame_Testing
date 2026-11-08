@@ -17,7 +17,7 @@
 
 class UDataTable;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnResourceChangedSignature, FGameplayTag, ResourceTag, float, NewAmount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnResourceChangedSignature, FGameplayTag, ResourceTag, float, NewAmount, float, Delta);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPickaxeLevelChangedSignature, int32, NewLevel);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))

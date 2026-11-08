@@ -26,3 +26,13 @@ void ACore::BeginPlay()
 		MatchGameMode->RegisterCore(this);
 	}
 }
+
+bool ACore::GrantWaveClearPoint()
+{
+	if (PointsEarned >= MaxPointsPerMatch)
+	{
+		return false;
+	}
+	++PointsEarned;
+	return true;
+}

@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsSprinting() const { return bIsSprinting; }
 
+	/** True (and the prompt) while the crosshair is on something E can use. Updated 10x per second. */
+	bool GetInteractPrompt(FText& OutPrompt) const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void NotifyControllerChanged() override;
@@ -115,8 +118,17 @@ private:
 	void HandleMeleeAttackStopped();
 	void HandleRangedAttackStarted();
 
-	/** Traces from the camera and uses the IInteractable under the crosshair, if any. */
+	/** Uses the IInteractable under the crosshair, if any. */
 	void HandleInteract();
+
+	/** Traces from the camera; returns the actor under the crosshair if it is a usable IInteractable. */
+	AActor* FindInteractable() const;
+
+	/** Timer: remembers what the crosshair is on, for the HUD prompt. */
+	void UpdateInteractFocus();
+
+	TWeakObjectPtr<AActor> FocusedInteractable;
+	FTimerHandle InteractFocusTimerHandle;
 
 	/** Applies Stat.WalkSpeed or Stat.SprintSpeed to the movement component. */
 	UFUNCTION()

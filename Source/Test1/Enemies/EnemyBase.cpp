@@ -3,6 +3,10 @@
 #include "Test1.h"
 #include "AIController.h"
 #include "Common/CombatMath.h"
+#include "Common/GameEventsSubsystem.h"
+#include "Components/MeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "UI/EnemyHealthBarWidget.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/CapsuleComponent.h"
 #include "Enemies/EnemyAIController.h"
@@ -29,6 +33,19 @@ AEnemyBase::AEnemyBase()
 	Stats->SetTeam(ECombatTeam::Enemy);
 }
 
+void AEnemyBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	// Meshes added in Blueprint affect navigation by default; on a moving enemy that makes a hole
+	// around its own feet, so it can never find a path.
+	TInlineComponentArray<UPrimitiveComponent*> Primitives(this);
+	for (UPrimitiveComponent* Primitive : Primitives)
+	{
+		Primitive->SetCanEverAffectNavigation(false);
+	}
+}
+
 void AEnemyBase::BeginPlay()
 {
 	// Stats must be set before the Stats component's BeginPlay fills health to max.
@@ -36,6 +53,51 @@ void AEnemyBase::BeginPlay()
 	Super::BeginPlay();
 
 	Stats->OnDeath.AddDynamic(this, &AEnemyBase::HandleDeath);
+	CreateHealthBar();
+}
+
+void AEnemyBase::CreateHealthBar()
+{
+	const FEnemyTypeRow* Type = GetEnemyType();
+	if (!Type || !Type->bShowHealthBar)
+	{
+		return;
+	}
+
+	// Screen space: always faces the camera and keeps a readable size at any distance.
+	HealthBarComponent = NewObject<UWidgetComponent>(this, TEXT("HealthBar"));
+	HealthBarComponent->SetupAttachment(GetRootComponent());
+	HealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarComponent->SetWidgetClass(UEnemyHealthBarWidget::StaticClass());
+	HealthBarComponent->SetDrawSize(FVector2D(160.f, 12.f));
+	HealthBarComponent->SetRelativeLocation(FVector(0.f, 0.f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 30.f));
+	HealthBarComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HealthBarComponent->RegisterComponent();
+	HealthBarComponent->InitWidget();
+
+	Stats->OnHealthChanged.AddDynamic(this, &AEnemyBase::UpdateHealthBar);
+	UpdateHealthBar(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
+}
+
+void AEnemyBase::UpdateHealthBar(float CurrentHealth, float MaxHealth)
+{
+	if (UEnemyHealthBarWidget* HealthBar = HealthBarComponent ? Cast<UEnemyHealthBarWidget>(HealthBarComponent->GetUserWidgetObject()) : nullptr)
+	{
+		HealthBar->SetHealthFraction(MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f);
+	}
+}
+
+void AEnemyBase::ApplyWaveOverlay(UMaterialInterface* OverlayMaterial)
+{
+	if (!OverlayMaterial)
+	{
+		return;
+	}
+	TInlineComponentArray<UMeshComponent*> MeshComponents(this);
+	for (UMeshComponent* MeshComponent : MeshComponents)
+	{
+		MeshComponent->SetOverlayMaterial(OverlayMaterial);
+	}
 }
 
 void AEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -195,11 +257,17 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 		AIController->StopMovement();
 	}
 
+	if (HealthBarComponent)
+	{
+		HealthBarComponent->SetVisibility(false);
+	}
+
 	if (const FEnemyTypeRow* Type = GetEnemyType())
 	{
 		GrantDrops(*Type);
 	}
 
+	OnEnemyDied.Broadcast(this);
 	OnDied(Killer);
 	SetLifeSpan(FMath::Max(CorpseLifeSeconds, 0.01f));
 }
@@ -254,5 +322,9 @@ void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 	{
 		UE_LOG(LogTest1, Log, TEXT("%s dropped Mythical armor (granted from Phase 8)."), *GetName());
 		OnMythicalArmorDropped(Player);
+		if (UGameEventsSubsystem* GameEvents = GetWorld()->GetSubsystem<UGameEventsSubsystem>())
+		{
+			GameEvents->OnMythicalArmorDropped.Broadcast(Player);
+		}
 	}
 }

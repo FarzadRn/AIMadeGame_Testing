@@ -71,6 +71,10 @@ struct TEST1_API FEnemyTypeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity", meta = (ClampMin = "0.1"))
 	float Scale = 1.f;
 
+	/** Show a health bar above this enemy, facing the camera (bosses). Keep off for common enemies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
+	bool bShowHealthBar = false;
+
 	// --- Stats (multiplied by Strength at spawn: health and damage only) ---
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "1"))

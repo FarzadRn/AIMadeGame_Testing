@@ -10,6 +10,8 @@
 // - Death: collision and movement off, drops go straight to the player (any distance, any killer),
 //   bosses roll the Mythical armor chance, then the body is removed after CorpseLifeSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
+// - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
+// - Wave enemies get the wave overlay material (ApplyWaveOverlay).
 
 #pragma once
 
@@ -20,7 +22,11 @@
 #include "EnemyBase.generated.h"
 
 class APawn;
+class UMaterialInterface;
 class UStatsComponent;
+class UWidgetComponent;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnEnemyDiedNative, AEnemyBase* /*Enemy*/);
 
 UCLASS(Abstract)
 class TEST1_API AEnemyBase : public ACharacter
@@ -36,9 +42,16 @@ public:
 	void SetStrength(float NewStrength) { Strength = FMath::Max(NewStrength, 0.f); }
 	void SetWaveNumber(int32 NewWaveNumber) { WaveNumber = NewWaveNumber; }
 
+	/** Puts the wave glow on every mesh of this enemy (call after spawning). */
+	void ApplyWaveOverlay(UMaterialInterface* OverlayMaterial);
+
+	/** Fired once when this enemy dies (the spawner counts enemies and waves with it). */
+	FOnEnemyDiedNative OnEnemyDied;
+
 	// --- Queries ---
 
 	const FEnemyTypeRow* GetEnemyType() const;
+	const FDataTableRowHandle& GetEnemyTypeHandle() const { return EnemyType; }
 
 	UFUNCTION(BlueprintPure, Category = "Enemy")
 	UStatsComponent* GetStatsComponent() const { return Stats; }
@@ -66,6 +79,8 @@ public:
 	bool TryAttack(AActor* Target);
 
 protected:
+	/** Keeps every mesh on the enemy from cutting holes in the navmesh it walks on. */
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -94,6 +109,14 @@ protected:
 
 private:
 	void ApplyEnemyType();
+	void CreateHealthBar();
+
+	UFUNCTION()
+	void UpdateHealthBar(float CurrentHealth, float MaxHealth);
+
+	/** Only created for rows with bShowHealthBar. */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidgetComponent> HealthBarComponent;
 	void ResolveAttack();
 	void FireProjectile(const FEnemyTypeRow& Type, AActor& Target, const struct FDamageInfo& DamageInfo);
 	void GrantDrops(const FEnemyTypeRow& Type);

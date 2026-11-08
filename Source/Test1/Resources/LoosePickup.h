@@ -29,8 +29,13 @@ public:
 
 	// IInteractable
 	virtual void Interact(APawn* Interactor) override;
+	virtual FText GetInteractPrompt(const APawn* Interactor) const override;
 
 protected:
+	/** Optional prompt override. Empty: "Pick up <melee form>" if it would upgrade, else "Pick up <resource>". */
+	UPROPERTY(EditDefaultsOnly, Category = "Pickup")
+	FText InteractPrompt;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
@@ -45,6 +50,6 @@ protected:
 	FDataTableRowHandle MeleeFormIfWeaker;
 
 private:
-	/** True if the pickup replaced the interactor's melee form. */
-	bool TryUpgradeMeleeForm(APawn& Interactor) const;
+	/** The form this pickup would grant the interactor, or null if it would give its resource. */
+	const struct FMeleeFormRow* GetUpgradeFormFor(const APawn& Interactor) const;
 };

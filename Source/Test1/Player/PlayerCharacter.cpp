@@ -50,6 +50,8 @@ void APlayerCharacter::BeginPlay()
 	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
 	RefreshMovementSpeed();
+
+	GetWorldTimerManager().SetTimer(InteractFocusTimerHandle, this, &APlayerCharacter::UpdateInteractFocus, 0.1f, true);
 }
 
 void APlayerCharacter::GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const
@@ -162,6 +164,14 @@ void APlayerCharacter::HandleRangedAttackStarted()
 
 void APlayerCharacter::HandleInteract()
 {
+	if (IInteractable* Interactable = Cast<IInteractable>(FindInteractable()))
+	{
+		Interactable->Interact(this);
+	}
+}
+
+AActor* APlayerCharacter::FindInteractable() const
+{
 	FVector EyeLocation;
 	FRotator EyeRotation;
 	GetActorEyesViewPoint(EyeLocation, EyeRotation);
@@ -171,14 +181,27 @@ void APlayerCharacter::HandleInteract()
 	const FVector TraceEnd = EyeLocation + EyeRotation.Vector() * InteractRangeCm;
 	if (!GetWorld()->LineTraceSingleByChannel(Hit, EyeLocation, TraceEnd, ECC_Visibility, QueryParams))
 	{
-		return;
+		return nullptr;
 	}
 
-	IInteractable* Interactable = Cast<IInteractable>(Hit.GetActor());
-	if (Interactable && Interactable->CanInteract(this))
+	const IInteractable* Interactable = Cast<IInteractable>(Hit.GetActor());
+	return (Interactable && Interactable->CanInteract(this)) ? Hit.GetActor() : nullptr;
+}
+
+void APlayerCharacter::UpdateInteractFocus()
+{
+	FocusedInteractable = FindInteractable();
+}
+
+bool APlayerCharacter::GetInteractPrompt(FText& OutPrompt) const
+{
+	const IInteractable* Interactable = Cast<IInteractable>(FocusedInteractable.Get());
+	if (!Interactable)
 	{
-		Interactable->Interact(this);
+		return false;
 	}
+	OutPrompt = Interactable->GetInteractPrompt(this);
+	return true;
 }
 
 // --- Stats and death ---
