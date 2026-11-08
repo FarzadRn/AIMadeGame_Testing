@@ -3,7 +3,7 @@
 Unreal Engine **5.8.4** C++ project. The user is the **game designer** (knows C++, reviews code, does asset/Blueprint work). Claude is the **game developer** (writes C++ and config).
 
 ## Design doc
-The game design lives in **`Docs/GDD.md`** (Dwarven Ruins Survival). It is the source of truth for features, numbers, class map and build phases. Read only the sections relevant to the current phase.
+The game design lives in **`Docs/GDD.md`** (Dwarven Ruins Survival). It is the source of truth for features, numbers, class map and build phases. Read only the sections relevant to the current phase. Claude maintains this file: whenever the designer decides or changes something, update the GDD in the same turn. The designer no longer edits it.
 
 ## Hard rules
 - **Only this folder (`Test1`) may be changed.** Never write outside it (engine install is read-only).

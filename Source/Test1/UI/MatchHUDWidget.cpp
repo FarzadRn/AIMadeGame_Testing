@@ -1,5 +1,7 @@
 #include "UI/MatchHUDWidget.h"
 
+#include "Building/BuildComponent.h"
+#include "UI/BuildWindowWidget.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Combat/MeleeAttackComponent.h"
@@ -54,6 +56,7 @@ void UMatchHUDWidget::BuildLayout()
 	BuildResources(*Root);
 	BuildCenter(*Root);
 	BuildEquipment(*Root);
+	BuildBuildMode(*Root);
 	BuildFloatingTextPool(*Root);
 }
 
@@ -162,6 +165,18 @@ void UMatchHUDWidget::BuildEquipment(UCanvasPanel& Root)
 	Row->AddChildToHorizontalBox(MakeSized(RangedText, 280.f, 32.f));
 }
 
+void UMatchHUDWidget::BuildBuildMode(UCanvasPanel& Root)
+{
+	// Hugs the right edge, so it never hides what the player is aiming at.
+	BuildWindow = CreateWidget<UBuildWindowWidget>(this, UBuildWindowWidget::StaticClass());
+	BuildWindow->SetVisibility(ESlateVisibility::Collapsed);
+	AddToCanvas(&Root, BuildWindow, FAnchors(1.f, 0.5f), FVector2D(1.f, 0.5f), FVector2D(-8.f, 0.f));
+
+	BuildHintText = MakeText(TEXT("Left click: place    R: rotate    Wheel: change    Right click: leave"), 13);
+	BuildHintText->SetVisibility(ESlateVisibility::Collapsed);
+	AddToCanvas(&Root, BuildHintText, FAnchors(0.5f, 1.f), FVector2D(0.5f, 1.f), FVector2D(0.f, -62.f));
+}
+
 void UMatchHUDWidget::BuildLowHealthEdges(UCanvasPanel& Root)
 {
 	LowHealthCanvas = WidgetTree->ConstructWidget<UCanvasPanel>();
@@ -242,6 +257,8 @@ void UMatchHUDWidget::TryBindPlayer()
 	Stats->OnStatsChanged.AddDynamic(this, &UMatchHUDWidget::HandleStatsChanged);
 	Player->GetResourcesComponent()->OnResourceChanged.AddDynamic(this, &UMatchHUDWidget::HandleResourceChanged);
 	Player->GetMeleeAttackComponent()->OnMeleeFormChanged.AddDynamic(this, &UMatchHUDWidget::HandleMeleeFormChanged);
+	Player->GetBuildComponent()->OnBuildModeChanged.AddDynamic(this, &UMatchHUDWidget::HandleBuildModeChanged);
+	Player->GetBuildComponent()->OnBuildSelectionChanged.AddDynamic(this, &UMatchHUDWidget::RefreshBuildWindow);
 
 	HandleHealthChanged(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
 	HandleManaChanged(Stats->GetCurrentMana(), Stats->GetMaxMana());
@@ -304,6 +321,7 @@ void UMatchHUDWidget::HandleStatsChanged()
 void UMatchHUDWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta)
 {
 	RefreshResources();
+	RefreshBuildWindow();
 
 	if (Delta >= 1.f)
 	{
@@ -318,6 +336,23 @@ void UMatchHUDWidget::HandleMeleeFormChanged()
 	const APlayerCharacter* Player = BoundPlayer.Get();
 	const FMeleeFormRow* Form = Player ? Player->GetMeleeAttackComponent()->GetCurrentForm() : nullptr;
 	MeleeText->SetText(Form && !Form->DisplayName.IsEmpty() ? Form->DisplayName : FText::FromString(TEXT("Fist")));
+}
+
+void UMatchHUDWidget::HandleBuildModeChanged(bool bInBuildMode)
+{
+	const ESlateVisibility BuildUIVisibility = bInBuildMode ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	BuildWindow->SetVisibility(BuildUIVisibility);
+	BuildHintText->SetVisibility(BuildUIVisibility);
+	RefreshBuildWindow();
+}
+
+void UMatchHUDWidget::RefreshBuildWindow()
+{
+	const APlayerCharacter* Player = BoundPlayer.Get();
+	if (Player && Player->GetBuildComponent()->IsInBuildMode())
+	{
+		BuildWindow->Refresh(*Player->GetBuildComponent(), *Player->GetResourcesComponent());
+	}
 }
 
 void UMatchHUDWidget::HandleWaveStarted(int32 WaveNumber)

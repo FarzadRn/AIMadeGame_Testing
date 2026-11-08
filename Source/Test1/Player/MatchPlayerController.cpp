@@ -1,6 +1,8 @@
 #include "Player/MatchPlayerController.h"
 
+#include "Building/BuildComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Player/PlayerCharacter.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -94,6 +96,14 @@ void AMatchPlayerController::TogglePauseMenu()
 	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
 	if (MatchGameMode && MatchGameMode->IsMatchOver())
 	{
+		return;
+	}
+
+	// In build mode, Esc only leaves build mode.
+	const APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(GetPawn());
+	if (PlayerCharacter && PlayerCharacter->GetBuildComponent()->IsInBuildMode())
+	{
+		PlayerCharacter->GetBuildComponent()->ExitBuildMode();
 		return;
 	}
 

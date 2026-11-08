@@ -3,6 +3,20 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/WidgetComponent.h"
+
+UWidgetComponent* UEnemyHealthBarWidget::AttachTo(AActor& Owner)
+{
+	UWidgetComponent* Component = NewObject<UWidgetComponent>(&Owner, TEXT("HealthBar"));
+	Component->SetupAttachment(Owner.GetRootComponent());
+	Component->SetWidgetSpace(EWidgetSpace::Screen);
+	Component->SetWidgetClass(UEnemyHealthBarWidget::StaticClass());
+	Component->SetDrawSize(FVector2D(160.f, 15.f));
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->RegisterComponent();
+	Component->InitWidget();
+	return Component;
+}
 
 void UEnemyHealthBarWidget::BuildLayout()
 {

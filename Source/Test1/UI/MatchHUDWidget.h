@@ -9,6 +9,7 @@
 // - Center: hollow "+" crosshair, "[E] ..." interact prompt, pop-up messages
 //   ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
 // - Bottom center: melee form on the left, ranged weapon and its ammo on the right (Phase 10).
+// - Build mode only: UBuildWindowWidget at the right edge and a one-line control hint.
 // - Floating text: resource gains ("+5", colored per resource) and damage numbers (red) that rise
 //   and fade. Red screen edges pulse below 25% health.
 //
@@ -24,6 +25,7 @@
 
 class ACore;
 class APlayerCharacter;
+class UBuildWindowWidget;
 class UCanvasPanel;
 class UMatchSettings;
 class UStatsComponent;
@@ -64,6 +66,7 @@ private:
 	void BuildResources(UCanvasPanel& Root);
 	void BuildCenter(UCanvasPanel& Root);
 	void BuildEquipment(UCanvasPanel& Root);
+	void BuildBuildMode(UCanvasPanel& Root);
 	void BuildLowHealthEdges(UCanvasPanel& Root);
 	void BuildFloatingTextPool(UCanvasPanel& Root);
 	void BuildWaveMarkers(const UMatchSettings& Settings);
@@ -86,6 +89,12 @@ private:
 
 	UFUNCTION()
 	void HandleMeleeFormChanged();
+
+	UFUNCTION()
+	void HandleBuildModeChanged(bool bInBuildMode);
+
+	UFUNCTION()
+	void RefreshBuildWindow();
 
 	UFUNCTION()
 	void HandleWaveStarted(int32 WaveNumber);
@@ -127,6 +136,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MessageText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MeleeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedText;
+	UPROPERTY(Transient) TObjectPtr<UBuildWindowWidget> BuildWindow;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> BuildHintText;
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> LowHealthCanvas;
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> FloatingTextCanvas;
 	UPROPERTY(Transient) TArray<TObjectPtr<UImage>> WaveMarkers;

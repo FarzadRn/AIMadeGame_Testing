@@ -71,15 +71,8 @@ void AEnemyBase::CreateHealthBar()
 	}
 
 	// Screen space: always faces the camera and keeps a readable size at any distance.
-	HealthBarComponent = NewObject<UWidgetComponent>(this, TEXT("HealthBar"));
-	HealthBarComponent->SetupAttachment(GetRootComponent());
-	HealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
-	HealthBarComponent->SetWidgetClass(UEnemyHealthBarWidget::StaticClass());
-	HealthBarComponent->SetDrawSize(FVector2D(160.f, 15.f));
+	HealthBarComponent = UEnemyHealthBarWidget::AttachTo(*this);
 	HealthBarComponent->SetRelativeLocation(FVector(0.f, 0.f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 30.f));
-	HealthBarComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	HealthBarComponent->RegisterComponent();
-	HealthBarComponent->InitWidget();
 
 	Stats->OnHealthChanged.AddDynamic(this, &AEnemyBase::UpdateHealthBar);
 	UpdateHealthBar(Stats->GetCurrentHealth(), Stats->GetMaxHealth());

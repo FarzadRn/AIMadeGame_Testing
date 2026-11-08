@@ -33,6 +33,10 @@ void UStatsComponent::BeginPlay()
 	CurrentHealth = GetMaxHealth();
 	CurrentMana = GetMaxMana();
 	RestartManaRegenTimerIfNeeded();
+
+	// Listeners that bound before BeginPlay (e.g. the HUD) saw 0; tell them the starting values.
+	OnHealthChanged.Broadcast(CurrentHealth, CurrentHealth);
+	OnManaChanged.Broadcast(CurrentMana, CurrentMana);
 }
 
 void UStatsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

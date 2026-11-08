@@ -90,9 +90,10 @@ Own C++ character (APlayerCharacter, derived from ACharacter). Do **not** use th
 | Left mouse | Melee attack; also harvests breakable objects |
 | Right mouse | Ranged attack: Gunner shoots the selected gun, Mage casts the selected spell |
 | 1 to 5 | Gunner: select gun. Mage: select spell (5 equipped spells) |
-| Mouse wheel | Gunner: cycle owned guns |
-| R | Reload selected gun |
+| Mouse wheel | Gunner: cycle owned guns. In build mode: pick the building |
+| R | Reload selected gun. In build mode: rotate 90 degrees |
 | B | Build mode |
+| X | Remove the building under the crosshair |
 | E | Interact: pick up loose objects, use crafting table |
 | Esc | Pause |
 
@@ -204,21 +205,30 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 
 **Placement**
 
-- B enters build mode: pick a building; a translucent preview follows the camera.
-- Preview valid/invalid state (Default green/red): invalid when overlapping, on a steep slope, on the Core, or resources are insufficient.
-- Left click places, R rotates 90 degrees, right click or Esc cancels.
-- Grid cell: 100 cm. Footprints: 1x1 or 2x2 (per building, in data).
-- Remove: look at a building + key; refund 50% of cost.
+- B enters build mode: the build window appears and a translucent preview follows the crosshair. The game keeps running. B, right click or Esc leaves build mode.
+- Mouse wheel picks the building (see Build window). Unaffordable buildings can still be selected; their preview is red.
+- Preview valid/invalid state (Default green/red): invalid when overlapping, on a steep slope (max 30 degrees), on the Core, or resources are insufficient. Build range: 8 m from the camera.
+- Left click places, a tap of R rotates 90 degrees.
+- The preview moves in grid steps, never freely. Grid cell: 100 cm (one value in data). Footprints are whole cells per building, in data; a footprint's edges sit on grid lines, and rotating a 2x1 makes it 1x2.
+- Remove: X while aiming at a building, in or out of build mode; refund 50% of cost, rounded down.
 - Navigation updates when buildings are placed or destroyed (dynamic navmesh obstacles).
-- No repair in v1.
+- No repair in v1. A building shows a small camera-facing health bar only while damaged.
+
+**Build window** (right-middle of the screen, hugging the right edge so it never hides enemies or buildings; only in build mode)
+
+- Three stacked squares, each showing a building's icon. The middle square is the selected building; the top square is the previous building and the bottom square is the next one. The list wraps around.
+- Mouse wheel up selects the next building (the bottom one moves to the middle). Mouse wheel down selects the previous one (the top one moves to the middle).
+- Top and bottom squares and their text are 0.8x the scale of the middle square.
+- Selected building: four lines of text to the right of its square (name, Wood cost, Stone cost, Iron cost) and its description to the left of the square. Previous and next buildings show only their name.
+- Icon: generated automatically from the building's 3D mesh at match start (flat colors). A building row can set its own icon texture instead.
 
 **Buildings in v1**
 
 | Building | Behavior | Unlocked by |
 | --- | --- | --- |
-| Crafting table | Opens crafting menu | Workshop talent |
-| Wall | Blocks enemies; high health | Workshop talent (see UNDECIDED) |
-| Spike trap | Damage per second to enemies standing on it | Workshop talent (see UNDECIDED) |
+| Crafting table | Opens crafting menu. 2x2, 5 Wood, 200 health | Workshop talent |
+| Wall | Blocks enemies; high health. 2x1, 5 Stone, 500 health | Workshop talent |
+| Spike trap | 10 damage per second to enemies standing on it; enemies walk over it and do not target it. 1x1, 5 Wood + 3 Stone, 150 health | Workshop talent |
 | Gun turret | Shoots nearest enemy in range | Builder branch unlock |
 | Flame tower | Fire cone, damage over time | Builder branch, later node |
 | Stone generator | +X Stone per second | Builder branch, later node |
@@ -226,7 +236,7 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 
 - Gun turret and flame tower are **one turret class** with different attack data.
 - Talent upgrades for turrets (damage, area, multishot, ricochet) are modifiers scoped by GameplayTag to a building type and apply to every building of that type.
-- `UNDECIDED (phase 7):` are wall and spike trap free with Workshop, or separate talent nodes?
+- Wall and spike trap come free with the Workshop talent; they are not separate talent nodes.
 - All costs, health, damage, ranges: data.
 
 **After v1 (do not build yet): power and darkness**
@@ -363,7 +373,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 | Main menu | Launch, after a match | Play (choose Gunner or Mage; Mage locked in v1), Talent tree, Quit; unspent points |
 | Talent tree | From main menu | v1: a simple list per branch (no drawn lines); locked / buyable / owned state; cost; buy on click |
 | HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
-| Build menu | B | Unlocked buildings with costs; disabled if unaffordable |
+| Build window | B | Previous, selected and next unlocked building, picked with the mouse wheel (see Building) |
 | Crafting menu | E at a table | Next form of melee weapon, armor; next pickaxe level; guns; ammo per gun |
 | Pause menu | Esc | Resume, Restart, Main menu (both ask "Leave match?" first) |
 | End screen | Win or lose | Victory/Defeat, time survived, waves cleared, points earned, Continue |

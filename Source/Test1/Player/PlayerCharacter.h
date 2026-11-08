@@ -8,6 +8,7 @@
 //   Walk/sprint speed come from Stat.WalkSpeed / Stat.SprintSpeed and refresh when stats change.
 // - Melee is UMeleeAttackComponent. Ranged attack input is bound but does nothing until Phase 10.
 // - Resources and pickaxe level live on UResourcesComponent. E uses the IInteractable under the crosshair.
+// - Build mode is UBuildComponent. While it's on, left click places and right click leaves it.
 // - UnlockedTags holds the class and everything granted by talents (e.g. Mechanic.Melee.SwingArea),
 //   filled by UMetaProgressionSubsystem at match start, and is exposed through
 //   IGameplayTagAssetInterface so components can check them.
@@ -21,6 +22,7 @@
 #include "GameplayTagContainer.h"
 #include "PlayerCharacter.generated.h"
 
+class UBuildComponent;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -50,6 +52,9 @@ public:
 	UResourcesComponent* GetResourcesComponent() const { return ResourcesComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Player")
+	UBuildComponent* GetBuildComponent() const { return BuildComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsSprinting() const { return bIsSprinting; }
 
 	/** Grants a tag for this match (talent unlocks, class). */
@@ -77,6 +82,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UResourcesComponent> ResourcesComponent;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBuildComponent> BuildComponent;
+
 	// --- Input (assets assigned in BP_PlayerCharacter) ---
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
@@ -103,6 +111,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> InteractAction;
 
+	/** B: enter or leave build mode. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> BuildAction;
+
+	/** R: rotate the building preview (reload comes in Phase 10). */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> RotateAction;
+
+	/** X: remove the building under the crosshair. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> RemoveAction;
+
+	/** Mouse wheel (Axis1D): pick the building in build mode (guns in Phase 10). */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> CycleAction;
+
 	/** How far from the camera E reaches (loose pickups, later the crafting table). */
 	UPROPERTY(EditDefaultsOnly, Category = "Input", meta = (ClampMin = "0", Units = "cm"))
 	float InteractRangeCm = 250.f;
@@ -121,6 +145,11 @@ private:
 	void HandleMeleeAttackStarted();
 	void HandleMeleeAttackStopped();
 	void HandleRangedAttackStarted();
+
+	void HandleBuildPressed();
+	void HandleRotatePressed();
+	void HandleRemovePressed();
+	void HandleCycleInput(const FInputActionValue& Value);
 
 	/** Uses the IInteractable under the crosshair, if any. */
 	void HandleInteract();

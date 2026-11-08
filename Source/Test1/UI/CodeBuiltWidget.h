@@ -57,10 +57,7 @@ protected:
 	UTextBlock* MakeText(const FString& InitialText, int32 FontSize, const FLinearColor& Color = UIColors::Text);
 	UProgressBar* MakeBar(const FLinearColor& FillColor);
 
-	/**
-	 * Sets a bar's fill (0..1) and re-applies its fill color. A bar that sat at exactly 100% since
-	 * creation was drawn untinted (white), so the color is pushed again and the fill stops just short of 1.
-	 */
+	/** Sets a bar's fill, clamped to 0..1. */
 	static void SetBarFraction(UProgressBar* Bar, float Fraction);
 	UImage* MakeImage(const FLinearColor& Color);
 	USizeBox* MakeSized(UWidget* Content, float Width, float Height);

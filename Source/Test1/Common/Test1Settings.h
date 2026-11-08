@@ -9,6 +9,7 @@
 #include "Test1Settings.generated.h"
 
 class UDataTable;
+class UMaterialInterface;
 class UWorld;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Test1"))
@@ -22,6 +23,18 @@ public:
 	/** DT_TalentNodes (row struct TalentNodeRow). */
 	UPROPERTY(Config, EditAnywhere, Category = "Talents", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.TalentNodeRow"))
 	TSoftObjectPtr<UDataTable> TalentTable;
+
+	/** DT_Buildings (row struct BuildingRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Building", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.BuildingRow"))
+	TSoftObjectPtr<UDataTable> BuildingTable;
+
+	/** M_BuildPreview: translucent, with a vector parameter named Color that the code sets green or red. */
+	UPROPERTY(Config, EditAnywhere, Category = "Building")
+	TSoftObjectPtr<UMaterialInterface> BuildPreviewMaterial;
+
+	/** Buildings snap to a floor grid of this cell size. */
+	UPROPERTY(Config, EditAnywhere, Category = "Building", meta = (ClampMin = "10", Units = "cm"))
+	float BuildGridCellCm = 100.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Maps")
 	TSoftObjectPtr<UWorld> MainMenuMap;

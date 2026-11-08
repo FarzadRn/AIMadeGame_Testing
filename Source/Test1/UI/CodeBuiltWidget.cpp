@@ -39,6 +39,11 @@ UProgressBar* UCodeBuiltWidget::MakeBar(const FLinearColor& FillColor)
 {
 	UProgressBar* Bar = WidgetTree->ConstructWidget<UProgressBar>();
 	Bar->SetFillColorAndOpacity(FillColor);
+
+	// Dark, see-through background so an empty part of a bar reads as empty, not as a grey fill.
+	FProgressBarStyle Style = Bar->GetWidgetStyle();
+	Style.BackgroundImage.TintColor = FSlateColor(FLinearColor(0.05f, 0.05f, 0.05f, 0.6f));
+	Bar->SetWidgetStyle(Style);
 	Bar->SetPercent(1.f);
 	return Bar;
 }
@@ -49,8 +54,7 @@ void UCodeBuiltWidget::SetBarFraction(UProgressBar* Bar, float Fraction)
 	{
 		return;
 	}
-	Bar->SetFillColorAndOpacity(Bar->GetFillColorAndOpacity());
-	Bar->SetPercent(FMath::Clamp(Fraction, 0.f, 0.999f));
+	Bar->SetPercent(FMath::Clamp(Fraction, 0.f, 1.f));
 }
 
 UImage* UCodeBuiltWidget::MakeImage(const FLinearColor& Color)

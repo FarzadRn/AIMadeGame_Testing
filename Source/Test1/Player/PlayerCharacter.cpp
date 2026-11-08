@@ -1,7 +1,10 @@
 #include "Player/PlayerCharacter.h"
 
 #include "Test1.h"
+#include "Building/BuildComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Player/MatchPlayerController.h"
+#include "UI/MatchHUDWidget.h"
 #include "Combat/MeleeAttackComponent.h"
 #include "Common/Interactable.h"
 #include "Common/Test1GameplayTags.h"
@@ -33,6 +36,7 @@ APlayerCharacter::APlayerCharacter()
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
 	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
+	BuildComponent = CreateDefaultSubobject<UBuildComponent>(TEXT("Build"));
 
 	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
@@ -126,6 +130,22 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	{
 		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleInteract);
 	}
+	if (BuildAction)
+	{
+		EnhancedInput->BindAction(BuildAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleBuildPressed);
+	}
+	if (RotateAction)
+	{
+		EnhancedInput->BindAction(RotateAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleRotatePressed);
+	}
+	if (RemoveAction)
+	{
+		EnhancedInput->BindAction(RemoveAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleRemovePressed);
+	}
+	if (CycleAction)
+	{
+		EnhancedInput->BindAction(CycleAction, ETriggerEvent::Triggered, this, &APlayerCharacter::HandleCycleInput);
+	}
 }
 
 void APlayerCharacter::HandleMoveInput(const FInputActionValue& Value)
@@ -157,6 +177,11 @@ void APlayerCharacter::HandleSprintStopped()
 
 void APlayerCharacter::HandleMeleeAttackStarted()
 {
+	if (BuildComponent->IsInBuildMode())
+	{
+		BuildComponent->TryPlaceSelected();
+		return;
+	}
 	MeleeAttackComponent->StartAttacking();
 }
 
@@ -167,7 +192,50 @@ void APlayerCharacter::HandleMeleeAttackStopped()
 
 void APlayerCharacter::HandleRangedAttackStarted()
 {
+	if (BuildComponent->IsInBuildMode())
+	{
+		BuildComponent->ExitBuildMode();
+		return;
+	}
 	// Ranged attacks (guns, spells) are implemented in Phase 10.
+}
+
+void APlayerCharacter::HandleBuildPressed()
+{
+	if (BuildComponent->IsInBuildMode())
+	{
+		BuildComponent->ExitBuildMode();
+		return;
+	}
+
+	MeleeAttackComponent->StopAttacking();
+	if (!BuildComponent->EnterBuildMode())
+	{
+		const AMatchPlayerController* MatchController = Cast<AMatchPlayerController>(Controller);
+		if (MatchController && MatchController->GetHUDWidget())
+		{
+			MatchController->GetHUDWidget()->ShowMessage(TEXT("No buildings unlocked"));
+		}
+	}
+}
+
+void APlayerCharacter::HandleRotatePressed()
+{
+	BuildComponent->RotatePreview();
+}
+
+void APlayerCharacter::HandleRemovePressed()
+{
+	BuildComponent->RemoveAimedBuilding();
+}
+
+void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
+{
+	const float WheelDelta = Value.Get<float>();
+	if (!FMath::IsNearlyZero(WheelDelta))
+	{
+		BuildComponent->CycleSelection(WheelDelta > 0.f ? 1 : -1);
+	}
 }
 
 void APlayerCharacter::HandleInteract()
@@ -223,6 +291,7 @@ void APlayerCharacter::RefreshMovementSpeed()
 void APlayerCharacter::HandleDeath(AActor* Killer)
 {
 	MeleeAttackComponent->StopAttacking();
+	BuildComponent->ExitBuildMode();
 	GetCharacterMovement()->DisableMovement();
 
 	if (APlayerController* PlayerController = Cast<APlayerController>(Controller))

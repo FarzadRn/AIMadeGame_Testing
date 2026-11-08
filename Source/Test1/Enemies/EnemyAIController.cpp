@@ -1,5 +1,6 @@
 #include "Enemies/EnemyAIController.h"
 
+#include "Building/BuildingBase.h"
 #include "Enemies/EnemyBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -80,6 +81,21 @@ void AEnemyAIController::UpdateBehavior()
 		MoveTowards(*Target);
 		CurrentMoveTarget = Target;
 	}
+	CheckPathBlocked(*Enemy, *Target);
+}
+
+void AEnemyAIController::CheckPathBlocked(const AEnemyBase& Enemy, const AActor& Target)
+{
+	if (BlockingBuilding.IsValid() || !Target.IsA<ACore>())
+	{
+		return;
+	}
+	const UPathFollowingComponent* PathFollowing = GetPathFollowingComponent();
+	const FNavPathSharedPtr Path = PathFollowing ? PathFollowing->GetPath() : nullptr;
+	if (Path.IsValid() && Path->IsPartial())
+	{
+		BlockingBuilding = FindNearbyPlayerTeamTarget(Enemy, BlockedSearchRadiusCm);
+	}
 }
 
 void AEnemyAIController::MoveTowards(AActor& Target)
@@ -119,8 +135,14 @@ AActor* AEnemyAIController::ChooseTarget(const AEnemyBase& Enemy)
 		}
 	}
 
+	// A building that walls off the Core comes before anything else but the player.
+	if (AActor* Blocking = BlockingBuilding.Get())
+	{
+		return Blocking;
+	}
+
 	// 2. Something of the player's team right next to us.
-	if (AActor* NearbyTarget = FindNearbyPlayerTeamTarget(Enemy))
+	if (AActor* NearbyTarget = FindNearbyPlayerTeamTarget(Enemy, Enemy.GetAttackRange() + NearbyTargetExtraRangeCm))
 	{
 		return NearbyTarget;
 	}
@@ -137,7 +159,7 @@ AActor* AEnemyAIController::ChooseTarget(const AEnemyBase& Enemy)
 	return nullptr;
 }
 
-AActor* AEnemyAIController::FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy) const
+AActor* AEnemyAIController::FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy, float SearchRadius) const
 {
 	// Static and dynamic world objects only: the player (a pawn) is handled by rule 1.
 	FCollisionObjectQueryParams ObjectParams;
@@ -145,7 +167,6 @@ AActor* AEnemyAIController::FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy) 
 	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
 
 	TArray<FOverlapResult> Overlaps;
-	const float SearchRadius = Enemy.GetAttackRange() + NearbyTargetExtraRangeCm;
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Enemy.GetActorLocation(), FQuat::Identity, ObjectParams,
 		FCollisionShape::MakeSphere(SearchRadius), FCollisionQueryParams(SCENE_QUERY_STAT(EnemyNearbyTarget), false, &Enemy));
 
@@ -156,6 +177,12 @@ AActor* AEnemyAIController::FindNearbyPlayerTeamTarget(const AEnemyBase& Enemy) 
 		AActor* Candidate = Overlap.GetActor();
 		const UStatsComponent* CandidateStats = Candidate ? Candidate->FindComponentByClass<UStatsComponent>() : nullptr;
 		if (!CandidateStats || !CandidateStats->CanBeDamagedBy(ECombatTeam::Enemy))
+		{
+			continue;
+		}
+
+		const ABuildingBase* Building = Cast<ABuildingBase>(Candidate);
+		if (Building && !Building->IsEnemyTarget())
 		{
 			continue;
 		}

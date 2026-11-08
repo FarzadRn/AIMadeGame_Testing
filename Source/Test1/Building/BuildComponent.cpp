@@ -1,0 +1,389 @@
+#include "Building/BuildComponent.h"
+
+#include "Test1.h"
+#include "Building/BuildPreviewActor.h"
+#include "Building/BuildingBase.h"
+#include "Building/BuildingIconStudio.h"
+#include "Building/BuildingTypes.h"
+#include "Common/Test1Settings.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DataTable.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameplayTagAssetInterface.h"
+#include "Resources/LoosePickup.h"
+#include "Resources/ResourcesComponent.h"
+#include "Stats/StatsComponent.h"
+
+namespace
+{
+	const FLinearColor ValidPreviewColor(0.1f, 1.f, 0.2f);
+	const FLinearColor InvalidPreviewColor(1.f, 0.08f, 0.05f);
+
+	constexpr float FloorSearchUpCm = 200.f;
+	constexpr float FloorSearchDownCm = 500.f;
+	/** The overlap test floats this far above the floor and stays this far inside the footprint. */
+	constexpr float FootprintLiftCm = 5.f;
+	constexpr float FootprintInsetCm = 2.f;
+
+	/** Even cell counts center on a grid line, odd ones on a cell's middle, so edges sit on grid lines. */
+	double SnapToGrid(double Value, int32 CellCount, double CellSize)
+	{
+		return CellCount % 2 == 0
+			? FMath::RoundToDouble(Value / CellSize) * CellSize
+			: (FMath::FloorToDouble(Value / CellSize) + 0.5) * CellSize;
+	}
+}
+
+UBuildComponent::UBuildComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+}
+
+void UBuildComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	FindAvailableBuildings();
+}
+
+void UBuildComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (PreviewActor)
+	{
+		PreviewActor->Destroy();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void UBuildComponent::FindAvailableBuildings()
+{
+	BuildingTable = UTest1Settings::Get().BuildingTable.LoadSynchronous();
+	if (!BuildingTable)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("No building table found (Project Settings > Test1); nothing can be built."));
+		return;
+	}
+
+	const IGameplayTagAssetInterface* TagOwner = Cast<IGameplayTagAssetInterface>(GetOwner());
+	for (const FName& RowName : BuildingTable->GetRowNames())
+	{
+		const FBuildingRow* Row = BuildingTable->FindRow<FBuildingRow>(RowName, TEXT("FindAvailableBuildings"));
+		if (!Row || !Row->BuildingClass || !TagOwner || !TagOwner->HasMatchingGameplayTag(Row->BuildingTag))
+		{
+			continue;
+		}
+
+		AvailableRows.Add(RowName);
+		if (Row->IconOverride)
+		{
+			Icons.Add(RowName, Row->IconOverride);
+		}
+		else if (UTextureRenderTarget2D* GeneratedIcon = ABuildingIconStudio::RenderIcon(*GetWorld(), *Row->BuildingClass.GetDefaultObject()))
+		{
+			Icons.Add(RowName, GeneratedIcon);
+		}
+	}
+}
+
+// --- Selection ---
+
+FName UBuildComponent::GetRowNameAt(int32 Offset) const
+{
+	if (AvailableRows.IsEmpty())
+	{
+		return NAME_None;
+	}
+	const int32 Count = AvailableRows.Num();
+	return AvailableRows[((SelectedIndex + Offset) % Count + Count) % Count];
+}
+
+const FBuildingRow* UBuildComponent::GetBuildingAt(int32 Offset) const
+{
+	const FName RowName = GetRowNameAt(Offset);
+	return RowName.IsNone() ? nullptr : BuildingTable->FindRow<FBuildingRow>(RowName, TEXT("GetBuildingAt"));
+}
+
+UTexture* UBuildComponent::GetIconAt(int32 Offset) const
+{
+	const TObjectPtr<UTexture>* Icon = Icons.Find(GetRowNameAt(Offset));
+	return Icon ? Icon->Get() : nullptr;
+}
+
+const ABuildingBase* UBuildComponent::GetSelectedDefaults() const
+{
+	const FBuildingRow* Row = GetBuildingAt(0);
+	return Row && Row->BuildingClass ? Row->BuildingClass.GetDefaultObject() : nullptr;
+}
+
+UResourcesComponent* UBuildComponent::GetOwnerResources() const
+{
+	return GetOwner() ? GetOwner()->FindComponentByClass<UResourcesComponent>() : nullptr;
+}
+
+void UBuildComponent::CycleSelection(int32 Direction)
+{
+	if (!bInBuildMode || AvailableRows.IsEmpty())
+	{
+		return;
+	}
+	const int32 Count = AvailableRows.Num();
+	SelectedIndex = ((SelectedIndex + Direction) % Count + Count) % Count;
+	ApplySelectionToPreview();
+	OnBuildSelectionChanged.Broadcast();
+}
+
+void UBuildComponent::RotatePreview()
+{
+	if (bInBuildMode)
+	{
+		YawSteps = (YawSteps + 1) % 4;
+	}
+}
+
+// --- Build mode ---
+
+bool UBuildComponent::EnterBuildMode()
+{
+	if (bInBuildMode)
+	{
+		return true;
+	}
+	if (AvailableRows.IsEmpty())
+	{
+		return false;
+	}
+
+	if (!PreviewActor)
+	{
+		PreviewActor = GetWorld()->SpawnActor<ABuildPreviewActor>();
+	}
+	bInBuildMode = true;
+	ApplySelectionToPreview();
+	SetComponentTickEnabled(true);
+	OnBuildModeChanged.Broadcast(true);
+	return true;
+}
+
+void UBuildComponent::ExitBuildMode()
+{
+	if (!bInBuildMode)
+	{
+		return;
+	}
+	bInBuildMode = false;
+	bPlacementValid = false;
+	SetComponentTickEnabled(false);
+	if (PreviewActor)
+	{
+		PreviewActor->SetActorHiddenInGame(true);
+	}
+	OnBuildModeChanged.Broadcast(false);
+}
+
+void UBuildComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	UpdatePreview();
+}
+
+void UBuildComponent::ApplySelectionToPreview()
+{
+	const ABuildingBase* Defaults = GetSelectedDefaults();
+	if (PreviewActor && Defaults)
+	{
+		const UStaticMeshComponent* SourceMesh = Defaults->GetMeshComponent();
+		PreviewActor->SetPreviewMesh(SourceMesh->GetStaticMesh(), SourceMesh->GetRelativeScale3D());
+	}
+}
+
+void UBuildComponent::UpdatePreview()
+{
+	bPlacementValid = false;
+
+	const FBuildingRow* Row = GetBuildingAt(0);
+	const ABuildingBase* Defaults = GetSelectedDefaults();
+	if (!Row || !Defaults || !PreviewActor)
+	{
+		return;
+	}
+
+	FVector FloorCenter;
+	FVector FloorNormal;
+	if (!FindFloorSpot(*Row, FloorCenter, FloorNormal))
+	{
+		PreviewActor->SetActorHiddenInGame(true);
+		return;
+	}
+
+	const FRotator Rotation(0.f, YawSteps * 90.f, 0.f);
+	PlacementTransform = FTransform(Rotation, FloorCenter + Rotation.RotateVector(Defaults->GetPivotOffset()));
+	PreviewActor->SetActorHiddenInGame(false);
+	PreviewActor->SetActorLocationAndRotation(PlacementTransform.GetLocation(), Rotation);
+
+	const float SlopeDegrees = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FloorNormal.GetSafeNormal().Z, -1.0, 1.0)));
+	bPlacementValid = SlopeDegrees <= MaxSlopeDegrees
+		&& CanAfford(*Row)
+		&& IsFootprintClear(*Row, *Defaults, FloorCenter, SlopeDegrees);
+
+	PreviewActor->SetPreviewColor(bPlacementValid ? ValidPreviewColor : InvalidPreviewColor);
+}
+
+FIntPoint UBuildComponent::GetRotatedFootprint(const FBuildingRow& Row) const
+{
+	return YawSteps % 2 == 0 ? Row.Footprint : FIntPoint(Row.Footprint.Y, Row.Footprint.X);
+}
+
+bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCenter, FVector& OutFloorNormal) const
+{
+	const AActor* Owner = GetOwner();
+	FVector EyeLocation;
+	FRotator EyeRotation;
+	Owner->GetActorEyesViewPoint(EyeLocation, EyeRotation);
+
+	// Only level geometry: the aim passes through pawns, buildings and pickups to the floor behind them.
+	const FCollisionObjectQueryParams FloorQuery(ECC_WorldStatic);
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BuildPlacement), false, Owner);
+
+	FHitResult AimHit;
+	const FVector AimEnd = EyeLocation + EyeRotation.Vector() * BuildRangeCm;
+	const bool bAimHit = GetWorld()->LineTraceSingleByObjectType(AimHit, EyeLocation, AimEnd, FloorQuery, QueryParams);
+	const FVector AimPoint = bAimHit ? AimHit.ImpactPoint : AimEnd;
+
+	const FIntPoint Cells = GetRotatedFootprint(Row);
+	const double CellSize = UTest1Settings::Get().BuildGridCellCm;
+	const FVector SnappedPoint(SnapToGrid(AimPoint.X, Cells.X, CellSize), SnapToGrid(AimPoint.Y, Cells.Y, CellSize), AimPoint.Z);
+
+	FHitResult FloorHit;
+	const FVector TraceStart = SnappedPoint + FVector(0.f, 0.f, FloorSearchUpCm);
+	const FVector TraceEnd = SnappedPoint - FVector(0.f, 0.f, FloorSearchDownCm);
+	if (!GetWorld()->LineTraceSingleByObjectType(FloorHit, TraceStart, TraceEnd, FloorQuery, QueryParams))
+	{
+		return false;
+	}
+
+	OutFloorCenter = FloorHit.ImpactPoint;
+	OutFloorNormal = FloorHit.ImpactNormal;
+
+	// Standing on something with health (the Core, a resource node) never counts as floor.
+	const AActor* FloorActor = FloorHit.GetActor();
+	if (FloorActor && FloorActor->FindComponentByClass<UStatsComponent>())
+	{
+		OutFloorNormal = FVector::ForwardVector;
+	}
+	return true;
+}
+
+bool UBuildComponent::IsFootprintClear(const FBuildingRow& Row, const ABuildingBase& Defaults, const FVector& FloorCenter, float SlopeDegrees) const
+{
+	const FIntPoint Cells = GetRotatedFootprint(Row);
+	const float CellSize = UTest1Settings::Get().BuildGridCellCm;
+	const float HalfX = Cells.X * CellSize * 0.5f - FootprintInsetCm;
+	const float HalfY = Cells.Y * CellSize * 0.5f - FootprintInsetCm;
+	const float HalfHeight = FMath::Max(Defaults.GetMeshHeight() * 0.5f, 10.f);
+
+	// Lift above sloped floor, so the floor itself doesn't count as an overlap.
+	const float Lift = FootprintLiftCm + FMath::Max(HalfX, HalfY) * FMath::Tan(FMath::DegreesToRadians(SlopeDegrees));
+	const FVector BoxCenter = FloorCenter + FVector(0.f, 0.f, Lift + HalfHeight);
+
+	FCollisionObjectQueryParams ObjectQuery;
+	ObjectQuery.AddObjectTypesToQuery(ECC_WorldStatic);
+	ObjectQuery.AddObjectTypesToQuery(ECC_WorldDynamic);
+	ObjectQuery.AddObjectTypesToQuery(ECC_Pawn);
+
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, BoxCenter, FQuat::Identity, ObjectQuery,
+		FCollisionShape::MakeBox(FVector(HalfX, HalfY, HalfHeight)), FCollisionQueryParams(SCENE_QUERY_STAT(BuildFootprint), false));
+
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		const AActor* OverlappedActor = Overlap.GetActor();
+		// Loose pickups are small and don't block building.
+		if (OverlappedActor && !OverlappedActor->IsA<ALoosePickup>())
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool UBuildComponent::CanAfford(const FBuildingRow& Row) const
+{
+	const UResourcesComponent* Resources = GetOwnerResources();
+	if (!Resources)
+	{
+		return false;
+	}
+	for (const FResourceCost& Cost : Row.Costs)
+	{
+		if (!Resources->HasEnoughResource(Cost.ResourceTag, Cost.Amount))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// --- Placing and removing ---
+
+void UBuildComponent::TryPlaceSelected()
+{
+	const FBuildingRow* Row = GetBuildingAt(0);
+	UResourcesComponent* Resources = GetOwnerResources();
+	if (!bInBuildMode || !bPlacementValid || !Row || !Resources || !CanAfford(*Row))
+	{
+		return;
+	}
+
+	for (const FResourceCost& Cost : Row->Costs)
+	{
+		Resources->SpendResource(Cost.ResourceTag, Cost.Amount);
+	}
+
+	FDataTableRowHandle RowHandle;
+	RowHandle.DataTable = BuildingTable;
+	RowHandle.RowName = GetRowNameAt(0);
+
+	ABuildingBase* Building = GetWorld()->SpawnActorDeferred<ABuildingBase>(Row->BuildingClass, PlacementTransform, GetOwner(), nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Building)
+	{
+		Building->SetBuildingRow(RowHandle);
+		Building->FinishSpawning(PlacementTransform);
+	}
+}
+
+void UBuildComponent::RemoveAimedBuilding()
+{
+	const AActor* Owner = GetOwner();
+	FVector EyeLocation;
+	FRotator EyeRotation;
+	Owner->GetActorEyesViewPoint(EyeLocation, EyeRotation);
+
+	FHitResult Hit;
+	const FVector TraceEnd = EyeLocation + EyeRotation.Vector() * BuildRangeCm;
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BuildRemove), false, Owner);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, EyeLocation, TraceEnd, ECC_Visibility, QueryParams))
+	{
+		return;
+	}
+
+	ABuildingBase* Building = Cast<ABuildingBase>(Hit.GetActor());
+	if (!Building)
+	{
+		return;
+	}
+
+	UResourcesComponent* Resources = GetOwnerResources();
+	const FBuildingRow* Row = Building->GetBuildingData();
+	if (Resources && Row)
+	{
+		for (const FResourceCost& Cost : Row->Costs)
+		{
+			Resources->AddResource(Cost.ResourceTag, FMath::FloorToFloat(Cost.Amount * RemoveRefundFraction));
+		}
+	}
+	Building->Destroy();
+}
