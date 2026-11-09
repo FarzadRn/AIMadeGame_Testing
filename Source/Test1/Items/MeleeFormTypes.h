@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Resources/ResourceCost.h"
 #include "MeleeFormTypes.generated.h"
 
 USTRUCT(BlueprintType)
@@ -42,4 +43,11 @@ struct FMeleeFormRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "1", ClampMax = "360", Units = "deg"))
 	float ArcAngleDegrees = 90.f;
+
+	/** Can be made at the crafting table (the swords). Fist and Plank can't. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting")
+	bool bCraftable = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting", meta = (EditCondition = "bCraftable"))
+	TArray<FResourceCost> CraftCosts;
 };

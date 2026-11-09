@@ -2,12 +2,13 @@
 // FPickaxeLevelRow: one row per pickaxe level in DT_PickaxeLevels (see Docs/GDD.md, Pickaxe).
 // The pickaxe is a hidden level, not an item. The current level's row sets the player's base
 // Stat.HarvestDamage and Stat.HarvestYield, so talents can modify both like any other stat.
-// Crafting costs per level are added in Phase 8.
+// CraftCosts is the crafting table's price to reach the level.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Resources/ResourceCost.h"
 #include "PickaxeTypes.generated.h"
 
 USTRUCT(BlueprintType)
@@ -29,4 +30,8 @@ struct TEST1_API FPickaxeLevelRow : public FTableRowBase
 	/** Multiplier on a breakable object's resource amount. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickaxe", meta = (ClampMin = "0"))
 	float HarvestYield = 0.f;
+
+	/** Price at the crafting table to reach this level. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting")
+	TArray<FResourceCost> CraftCosts;
 };

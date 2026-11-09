@@ -5,7 +5,9 @@
 // - Esc toggles the pause menu (UPauseMenuWidget). The binding is created in code (no input asset).
 //   In the editor Esc also stops Play-In-Editor, so "]" is a temporary debug key (removed in Phase 10).
 // - When the match ends: pauses the game and shows the end screen (UEndScreenWidget).
-// - Menus pause the game, show the cursor and hide the crosshair.
+// - Pause menu and end screen stop time completely; the crafting menu slows it to 0.2x and closes
+//   on E, Esc, taking damage or its table being destroyed.
+// - Menus show the cursor and hide the crosshair.
 
 #pragma once
 
@@ -13,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "MatchPlayerController.generated.h"
 
+class UCraftingMenuWidget;
 class UEndScreenWidget;
 class UInputAction;
 class UInputMappingContext;
@@ -31,6 +34,11 @@ public:
 
 	void OpenPauseMenu();
 	void ClosePauseMenu();
+	/** Slows time and shows the crafting menu for this table. */
+	void OpenCraftingMenu(AActor& CraftingTable);
+	void CloseCraftingMenu();
+	bool IsCraftingMenuOpen() const { return bCraftingMenuOpen; }
+
 	/** Reloads the current match level (the class pick and talents carry over). */
 	void RestartMatch();
 	void ReturnToMainMenu();
@@ -44,7 +52,17 @@ protected:
 private:
 	void CreateMenuInput();
 	void TogglePauseMenu();
+	/** Pause menu and end screen: stops time and applies menu input. */
 	void SetMenuMode(bool bMenuOpen);
+
+	/** Cursor, crosshair and input mode for any menu, without touching time. */
+	void ApplyMenuInput(bool bMenuOpen);
+
+	UFUNCTION()
+	void HandleHealthChangedWhileCrafting(float CurrentHealth, float MaxHealth);
+
+	UFUNCTION()
+	void HandleCraftingTableDestroyed(AActor* DestroyedActor);
 
 	UFUNCTION()
 	void HandleMatchEnded(bool bVictory);
@@ -57,6 +75,13 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UEndScreenWidget> EndScreenWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCraftingMenuWidget> CraftingMenuWidget;
+
+	bool bCraftingMenuOpen = false;
+	float HealthWhileCrafting = 0.f;
+	TWeakObjectPtr<AActor> OpenCraftingTable;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> PauseAction;

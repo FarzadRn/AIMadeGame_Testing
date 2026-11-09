@@ -47,6 +47,15 @@ void AEnemyAIController::UpdateBehavior()
 		return;
 	}
 
+	// Test cheat: Test1.PauseTime.
+	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
+	if (MatchGameMode && MatchGameMode->AreEnemiesFrozen())
+	{
+		StopMovement();
+		CurrentMoveTarget = nullptr;
+		return;
+	}
+
 	// Finish the windup in place.
 	if (Enemy->IsAttacking())
 	{

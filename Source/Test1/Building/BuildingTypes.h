@@ -8,22 +8,11 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
+#include "Resources/ResourceCost.h"
 #include "BuildingTypes.generated.h"
 
 class ABuildingBase;
 class UTexture2D;
-
-USTRUCT(BlueprintType)
-struct TEST1_API FResourceCost
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cost", meta = (Categories = "Resource"))
-	FGameplayTag ResourceTag;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cost", meta = (ClampMin = "0"))
-	int32 Amount = 1;
-};
 
 USTRUCT(BlueprintType)
 struct TEST1_API FBuildingRow : public FTableRowBase

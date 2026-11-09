@@ -53,6 +53,10 @@ public:
 	/** The level's Core, or null if none was placed. */
 	ACore* GetCore() const { return Core.Get(); }
 
+	/** Test cheat: stops enemies, projectiles, spawning and the match clock. The player keeps acting. */
+	void SetEnemiesFrozen(bool bFrozen);
+	bool AreEnemiesFrozen() const { return bEnemiesFrozen; }
+
 	// --- Queries for UI ---
 
 	UFUNCTION(BlueprintPure, Category = "Match")
@@ -117,6 +121,9 @@ private:
 	EMatchState MatchState = EMatchState::InProgress;
 	double MatchStartTime = 0.0;
 	float FinalMatchSeconds = 0.f;
+	bool bEnemiesFrozen = false;
+	double FrozenAtWorldSeconds = 0.0;
+	float FrozenAtMatchSeconds = 0.f;
 	int32 WavesStarted = 0;
 	int32 WavesCleared = 0;
 	FTimerHandle UpdateTimerHandle;

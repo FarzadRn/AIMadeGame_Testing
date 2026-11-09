@@ -1,0 +1,393 @@
+#include "Items/CraftingComponent.h"
+
+#include "Test1.h"
+#include "Combat/MeleeAttackComponent.h"
+#include "Common/Test1Settings.h"
+#include "Engine/DataTable.h"
+#include "GameplayTagAssetInterface.h"
+#include "Items/ArmorFormTypes.h"
+#include "Items/GunTypes.h"
+#include "Items/MeleeFormTypes.h"
+#include "Resources/PickaxeTypes.h"
+#include "Resources/ResourcesComponent.h"
+#include "Stats/StatsComponent.h"
+
+namespace
+{
+	FText Text(const FString& String)
+	{
+		return FText::FromString(String);
+	}
+
+	/** "Ammo.9mm" -> "9mm". */
+	FString LastTagPart(const FGameplayTag& Tag)
+	{
+		FString Name = Tag.GetTagName().ToString();
+		int32 LastDot = INDEX_NONE;
+		if (Name.FindLastChar(TEXT('.'), LastDot))
+		{
+			Name.RightChopInline(LastDot + 1);
+		}
+		return Name;
+	}
+
+	const UDataTable* ArmorTable()
+	{
+		return UTest1Settings::Get().ArmorFormTable.LoadSynchronous();
+	}
+
+	const UDataTable* GunTable()
+	{
+		return UTest1Settings::Get().GunTable.LoadSynchronous();
+	}
+
+	const UDataTable* GunUpgradeTable()
+	{
+		return UTest1Settings::Get().GunUpgradeTable.LoadSynchronous();
+	}
+
+	/** The lowest-tier craftable row above CurrentTier, with its row name. */
+	template <typename RowType>
+	const RowType* FindNextCraftable(const UDataTable* Table, int32 CurrentTier, FName& OutRowName)
+	{
+		const RowType* Best = nullptr;
+		if (Table)
+		{
+			Table->ForeachRow<RowType>(TEXT("FindNextCraftable"), [&](const FName& RowName, const RowType& Row)
+			{
+				if (Row.bCraftable && Row.Tier > CurrentTier && (!Best || Row.Tier < Best->Tier))
+				{
+					Best = &Row;
+					OutRowName = RowName;
+				}
+			});
+		}
+		return Best;
+	}
+
+	FCraftOption MakeMaxedOption(ECraftOptionType Type, const FString& Category)
+	{
+		FCraftOption Option;
+		Option.Type = Type;
+		Option.Category = Text(Category);
+		Option.Name = Text(TEXT("Maxed"));
+		Option.bMaxed = true;
+		return Option;
+	}
+}
+
+UCraftingComponent::UCraftingComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+}
+
+UMeleeAttackComponent* UCraftingComponent::GetMelee() const
+{
+	return GetOwner() ? GetOwner()->FindComponentByClass<UMeleeAttackComponent>() : nullptr;
+}
+
+UResourcesComponent* UCraftingComponent::GetResources() const
+{
+	return GetOwner() ? GetOwner()->FindComponentByClass<UResourcesComponent>() : nullptr;
+}
+
+bool UCraftingComponent::OwnsGun(const FGameplayTag& GunTag) const
+{
+	return OwnedGuns.HasTagExact(GunTag);
+}
+
+bool UCraftingComponent::HasUnlocked(const FGameplayTag& Tag) const
+{
+	const IGameplayTagAssetInterface* TagOwner = Cast<IGameplayTagAssetInterface>(GetOwner());
+	return TagOwner && TagOwner->HasMatchingGameplayTag(Tag);
+}
+
+// --- Options ---
+
+TArray<FCraftOption> UCraftingComponent::GetCraftOptions() const
+{
+	TArray<FCraftOption> Options;
+	AddMeleeOption(Options);
+	AddArmorOption(Options);
+	AddPickaxeOption(Options);
+	AddGunOptions(Options);
+	return Options;
+}
+
+void UCraftingComponent::AddMeleeOption(TArray<FCraftOption>& Options) const
+{
+	const UMeleeAttackComponent* Melee = GetMelee();
+	if (!Melee)
+	{
+		return;
+	}
+
+	const FMeleeFormRow* Current = Melee->GetCurrentForm();
+	const FString Category = FString::Printf(TEXT("Melee: %s"), Current ? *Current->DisplayName.ToString() : TEXT("Fist"));
+
+	FName NextRowName;
+	const FMeleeFormRow* Next = FindNextCraftable<FMeleeFormRow>(Melee->GetMeleeFormHandle().DataTable, Current ? Current->Tier : 0, NextRowName);
+	if (!Next)
+	{
+		Options.Add(MakeMaxedOption(ECraftOptionType::MeleeForm, Category));
+		return;
+	}
+
+	FCraftOption& Option = Options.AddDefaulted_GetRef();
+	Option.Type = ECraftOptionType::MeleeForm;
+	Option.RowName = NextRowName;
+	Option.Category = Text(Category);
+	Option.Name = Next->DisplayName;
+	Option.Detail = Text(FString::Printf(TEXT("Damage %.0f to %.0f"), Current ? Current->BaseDamage : 0.f, Next->BaseDamage));
+	Option.Costs = Next->CraftCosts;
+}
+
+void UCraftingComponent::AddArmorOption(TArray<FCraftOption>& Options) const
+{
+	const UResourcesComponent* Resources = GetResources();
+	if (!Resources)
+	{
+		return;
+	}
+
+	const FString CurrentName = Resources->GetArmorTier() > 0 ? Resources->GetArmorName().ToString() : TEXT("None");
+	const FString Category = FString::Printf(TEXT("Armor: %s"), *CurrentName);
+
+	FName NextRowName;
+	const FArmorFormRow* Next = FindNextCraftable<FArmorFormRow>(ArmorTable(), Resources->GetArmorTier(), NextRowName);
+	if (!Next)
+	{
+		Options.Add(MakeMaxedOption(ECraftOptionType::ArmorForm, Category));
+		return;
+	}
+
+	FCraftOption& Option = Options.AddDefaulted_GetRef();
+	Option.Type = ECraftOptionType::ArmorForm;
+	Option.RowName = NextRowName;
+	Option.Category = Text(Category);
+	Option.Name = Next->DisplayName;
+	Option.Detail = Text(FString::Printf(TEXT("Armor %.0f to %.0f"), Resources->GetArmorPoints(), Next->ArmorPoints));
+	Option.Costs = Next->CraftCosts;
+}
+
+void UCraftingComponent::AddPickaxeOption(TArray<FCraftOption>& Options) const
+{
+	const UResourcesComponent* Resources = GetResources();
+	if (!Resources)
+	{
+		return;
+	}
+
+	const FPickaxeLevelRow* Current = Resources->FindPickaxeLevel(Resources->GetPickaxeLevel());
+	const FString CurrentName = Current && !Current->DisplayName.IsEmpty() ? Current->DisplayName.ToString() : TEXT("None");
+	const FString Category = FString::Printf(TEXT("Pickaxe: %s"), *CurrentName);
+
+	const FPickaxeLevelRow* Next = Resources->FindPickaxeLevel(Resources->GetPickaxeLevel() + 1);
+	if (!Next)
+	{
+		Options.Add(MakeMaxedOption(ECraftOptionType::PickaxeLevel, Category));
+		return;
+	}
+
+	FCraftOption& Option = Options.AddDefaulted_GetRef();
+	Option.Type = ECraftOptionType::PickaxeLevel;
+	Option.Category = Text(Category);
+	Option.Name = Next->DisplayName.IsEmpty() ? Text(FString::Printf(TEXT("Level %d"), Next->Level)) : Next->DisplayName;
+	Option.Detail = Text(FString::Printf(TEXT("Harvest %.0f, yield %.0f"), Next->HarvestDamage, Next->HarvestYield));
+	Option.Costs = Next->CraftCosts;
+}
+
+void UCraftingComponent::AddGunOptions(TArray<FCraftOption>& Options) const
+{
+	const UDataTable* Table = GunTable();
+	const UResourcesComponent* Resources = GetResources();
+	if (!Table || !Resources)
+	{
+		return;
+	}
+
+	Table->ForeachRow<FGunRow>(TEXT("AddGunOptions"), [&](const FName& RowName, const FGunRow& Gun)
+	{
+		if (!HasUnlocked(Gun.GunTag))
+		{
+			return;
+		}
+
+		FCraftOption& Option = Options.AddDefaulted_GetRef();
+		Option.RowName = RowName;
+		if (OwnsGun(Gun.GunTag))
+		{
+			const FString AmmoName = LastTagPart(Gun.AmmoTag);
+			Option.Type = ECraftOptionType::Ammo;
+			Option.Category = Text(FString::Printf(TEXT("Ammo: %s (have %d)"), *AmmoName, FMath::FloorToInt(Resources->GetResourceAmount(Gun.AmmoTag))));
+			Option.Name = Text(FString::Printf(TEXT("+%d %s"), Gun.MagazineSize, *AmmoName));
+			Option.Detail = Text(FString::Printf(TEXT("One %s magazine"), *Gun.DisplayName.ToString()));
+			Option.Costs = Gun.MagazineCraftCosts;
+		}
+		else
+		{
+			Option.Type = ECraftOptionType::Gun;
+			Option.Category = Text(TEXT("Guns"));
+			Option.Name = Gun.DisplayName;
+			Option.Detail = Text(FString::Printf(TEXT("Damage %.0f, magazine %d"), Gun.Damage, Gun.MagazineSize));
+			Option.Costs = Gun.CraftCosts;
+		}
+	});
+}
+
+TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
+{
+	TArray<FCraftOption> Options;
+	const UDataTable* Table = GunUpgradeTable();
+	if (!Table)
+	{
+		return Options;
+	}
+
+	Table->ForeachRow<FGunUpgradeRow>(TEXT("GetUpgradeOptions"), [&](const FName& RowName, const FGunUpgradeRow& Upgrade)
+	{
+		if (!OwnsGun(Upgrade.GunTag))
+		{
+			return;
+		}
+
+		const int32* Bought = UpgradePurchases.Find(RowName);
+		const int32 BoughtCount = Bought ? *Bought : 0;
+
+		FCraftOption& Option = Options.AddDefaulted_GetRef();
+		Option.Type = ECraftOptionType::GunUpgrade;
+		Option.RowName = RowName;
+		Option.Category = Text(FString::Printf(TEXT("%s (%d/%d)"), *LastTagPart(Upgrade.GunTag), BoughtCount, Upgrade.MaxPurchases));
+		Option.Name = Upgrade.DisplayName;
+		Option.Detail = Upgrade.Description;
+		Option.Costs = Upgrade.Costs;
+		Option.bMaxed = BoughtCount >= Upgrade.MaxPurchases;
+	});
+	return Options;
+}
+
+// --- Crafting ---
+
+bool UCraftingComponent::Craft(const FCraftOption& Option)
+{
+	UResourcesComponent* Resources = GetResources();
+	if (Option.bMaxed || !Resources || !Resources->SpendAll(Option.Costs))
+	{
+		return false;
+	}
+
+	const bool bApplied = ApplyOption(Option);
+	OnCraftingChanged.Broadcast();
+	return bApplied;
+}
+
+bool UCraftingComponent::ApplyOption(const FCraftOption& Option)
+{
+	UResourcesComponent* Resources = GetResources();
+	switch (Option.Type)
+	{
+	case ECraftOptionType::MeleeForm:
+		if (UMeleeAttackComponent* Melee = GetMelee())
+		{
+			FDataTableRowHandle Form;
+			Form.DataTable = Melee->GetMeleeFormHandle().DataTable;
+			Form.RowName = Option.RowName;
+			Melee->SetMeleeForm(Form);
+			return true;
+		}
+		return false;
+
+	case ECraftOptionType::ArmorForm:
+		if (const FArmorFormRow* Armor = ArmorTable() ? ArmorTable()->FindRow<FArmorFormRow>(Option.RowName, TEXT("Craft armor")) : nullptr)
+		{
+			Resources->SetArmorForm(*Armor);
+			return true;
+		}
+		return false;
+
+	case ECraftOptionType::PickaxeLevel:
+		Resources->SetPickaxeLevel(Resources->GetPickaxeLevel() + 1);
+		return true;
+
+	case ECraftOptionType::Gun:
+	case ECraftOptionType::Ammo:
+		if (const FGunRow* Gun = GunTable() ? GunTable()->FindRow<FGunRow>(Option.RowName, TEXT("Craft gun")) : nullptr)
+		{
+			if (Option.Type == ECraftOptionType::Gun)
+			{
+				OwnedGuns.AddTag(Gun->GunTag);
+			}
+			else
+			{
+				Resources->AddResource(Gun->AmmoTag, static_cast<float>(Gun->MagazineSize));
+			}
+			return true;
+		}
+		return false;
+
+	case ECraftOptionType::GunUpgrade:
+		ApplyGunUpgrade(Option.RowName);
+		return true;
+	}
+	return false;
+}
+
+void UCraftingComponent::ApplyGunUpgrade(FName RowName)
+{
+	const FGunUpgradeRow* Upgrade = GunUpgradeTable() ? GunUpgradeTable()->FindRow<FGunUpgradeRow>(RowName, TEXT("Craft upgrade")) : nullptr;
+	UStatsComponent* OwnerStats = GetOwner() ? GetOwner()->FindComponentByClass<UStatsComponent>() : nullptr;
+	if (!Upgrade || !OwnerStats)
+	{
+		return;
+	}
+
+	++UpgradePurchases.FindOrAdd(RowName);
+	for (const FStatModifier& Modifier : Upgrade->Modifiers)
+	{
+		OwnerStats->AddModifier(Modifier);
+	}
+}
+
+void UCraftingComponent::GrantMythicalArmor()
+{
+	UResourcesComponent* Resources = GetResources();
+	const UDataTable* Table = ArmorTable();
+	if (!Resources || !Table)
+	{
+		return;
+	}
+
+	const FArmorFormRow* Mythical = nullptr;
+	Table->ForeachRow<FArmorFormRow>(TEXT("GrantMythicalArmor"), [&Mythical](const FName&, const FArmorFormRow& Row)
+	{
+		if (!Row.bCraftable && (!Mythical || Row.Tier > Mythical->Tier))
+		{
+			Mythical = &Row;
+		}
+	});
+
+	if (!Mythical)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Mythical armor dropped, but DT_ArmorForms has no non-craftable row."));
+		return;
+	}
+	Resources->SetArmorForm(*Mythical);
+	OnCraftingChanged.Broadcast();
+}
+
+const FGunRow* UCraftingComponent::GetOwnedGun() const
+{
+	const UDataTable* Table = GunTable();
+	const FGunRow* Found = nullptr;
+	if (Table)
+	{
+		Table->ForeachRow<FGunRow>(TEXT("GetOwnedGun"), [&](const FName&, const FGunRow& Gun)
+		{
+			if (!Found && OwnsGun(Gun.GunTag))
+			{
+				Found = &Gun;
+			}
+		});
+	}
+	return Found;
+}

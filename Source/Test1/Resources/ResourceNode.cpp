@@ -24,7 +24,7 @@ void AResourceNode::BeginPlay()
 	Stats->OnDeath.AddDynamic(this, &AResourceNode::HandleBroken);
 }
 
-float AResourceNode::FilterIncomingDamage(const FDamageInfo& DamageInfo) const
+float AResourceNode::FilterIncomingDamage(const FDamageInfo& DamageInfo)
 {
 	if (DamageInfo.SourceTag != Test1Tags::Weapon_Melee || !DamageInfo.DamageInstigator)
 	{
@@ -38,7 +38,12 @@ float AResourceNode::FilterIncomingDamage(const FDamageInfo& DamageInfo) const
 		return 0.f;
 	}
 
-	return HarvesterStats->GetStatValue(Test1Tags::Stat_HarvestDamage, FGameplayTagContainer::EmptyContainer);
+	const float HarvestDamage = HarvesterStats->GetStatValue(Test1Tags::Stat_HarvestDamage, FGameplayTagContainer::EmptyContainer);
+	if (HarvestDamage > 0.f)
+	{
+		OnHarvestHit(DamageInfo.DamageInstigator);
+	}
+	return HarvestDamage;
 }
 
 void AResourceNode::HandleBroken(AActor* Harvester)

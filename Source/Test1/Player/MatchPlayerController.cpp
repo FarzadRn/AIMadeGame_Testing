@@ -9,6 +9,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Common/MapTravel.h"
 #include "Match/MatchGameMode.h"
+#include "Stats/StatsComponent.h"
+#include "UI/CraftingMenuWidget.h"
 #include "UI/MatchHUDWidget.h"
 #include "UI/MenuWidgets.h"
 
@@ -16,6 +18,7 @@ namespace
 {
 	constexpr int32 MenuMappingPriority = 10;
 	constexpr int32 MenuZOrder = 10;
+	constexpr float CraftingTimeDilation = 0.2f;
 }
 
 AMatchPlayerController::AMatchPlayerController()
@@ -93,6 +96,13 @@ void AMatchPlayerController::SetupInputComponent()
 
 void AMatchPlayerController::TogglePauseMenu()
 {
+	// With the crafting menu open, Esc only closes it.
+	if (bCraftingMenuOpen)
+	{
+		CloseCraftingMenu();
+		return;
+	}
+
 	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
 	if (MatchGameMode && MatchGameMode->IsMatchOver())
 	{
@@ -138,6 +148,8 @@ void AMatchPlayerController::ClosePauseMenu()
 
 void AMatchPlayerController::HandleMatchEnded(bool bVictory)
 {
+	CloseCraftingMenu();
+
 	if (PauseMenuWidget)
 	{
 		PauseMenuWidget->RemoveFromParent();
@@ -153,9 +165,86 @@ void AMatchPlayerController::HandleMatchEnded(bool bVictory)
 	SetMenuMode(true);
 }
 
+void AMatchPlayerController::OpenCraftingMenu(AActor& CraftingTable)
+{
+	APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(GetPawn());
+	if (bCraftingMenuOpen || !PlayerCharacter)
+	{
+		return;
+	}
+	bCraftingMenuOpen = true;
+
+	if (!CraftingMenuWidget)
+	{
+		CraftingMenuWidget = CreateWidget<UCraftingMenuWidget>(this, UCraftingMenuWidget::StaticClass());
+	}
+	CraftingMenuWidget->AddToViewport(MenuZOrder);
+
+	PlayerCharacter->SetInputBlockedByMenu(true);
+	SetIgnoreMoveInput(true);
+	SetIgnoreLookInput(true);
+	ApplyMenuInput(true);
+	UGameplayStatics::SetGlobalTimeDilation(this, CraftingTimeDilation);
+
+	HealthWhileCrafting = PlayerCharacter->GetStatsComponent()->GetCurrentHealth();
+	PlayerCharacter->GetStatsComponent()->OnHealthChanged.AddUniqueDynamic(this, &AMatchPlayerController::HandleHealthChangedWhileCrafting);
+	OpenCraftingTable = &CraftingTable;
+	CraftingTable.OnDestroyed.AddUniqueDynamic(this, &AMatchPlayerController::HandleCraftingTableDestroyed);
+}
+
+void AMatchPlayerController::CloseCraftingMenu()
+{
+	if (!bCraftingMenuOpen)
+	{
+		return;
+	}
+	bCraftingMenuOpen = false;
+
+	if (CraftingMenuWidget)
+	{
+		CraftingMenuWidget->RemoveFromParent();
+	}
+
+	SetIgnoreMoveInput(false);
+	SetIgnoreLookInput(false);
+	ApplyMenuInput(false);
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+
+	if (APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(GetPawn()))
+	{
+		PlayerCharacter->SetInputBlockedByMenu(false);
+		PlayerCharacter->GetStatsComponent()->OnHealthChanged.RemoveDynamic(this, &AMatchPlayerController::HandleHealthChangedWhileCrafting);
+	}
+	if (AActor* CraftingTable = OpenCraftingTable.Get())
+	{
+		CraftingTable->OnDestroyed.RemoveDynamic(this, &AMatchPlayerController::HandleCraftingTableDestroyed);
+	}
+	OpenCraftingTable = nullptr;
+}
+
+void AMatchPlayerController::HandleHealthChangedWhileCrafting(float CurrentHealth, float MaxHealth)
+{
+	const bool bTookDamage = CurrentHealth < HealthWhileCrafting;
+	HealthWhileCrafting = CurrentHealth;
+	if (bTookDamage)
+	{
+		CloseCraftingMenu();
+	}
+}
+
+void AMatchPlayerController::HandleCraftingTableDestroyed(AActor* DestroyedActor)
+{
+	CloseCraftingMenu();
+}
+
 void AMatchPlayerController::SetMenuMode(bool bMenuOpen)
 {
 	SetPause(bMenuOpen);
+	ApplyMenuInput(bMenuOpen);
+}
+
+void AMatchPlayerController::ApplyMenuInput(bool bMenuOpen)
+{
 	SetShowMouseCursor(bMenuOpen);
 	if (HUDWidget)
 	{

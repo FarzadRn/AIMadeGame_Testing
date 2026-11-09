@@ -2,6 +2,7 @@
 
 #include "Test1.h"
 #include "Building/BuildComponent.h"
+#include "Items/CraftingComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Player/MatchPlayerController.h"
 #include "UI/MatchHUDWidget.h"
@@ -37,6 +38,7 @@ APlayerCharacter::APlayerCharacter()
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
 	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
 	BuildComponent = CreateDefaultSubobject<UBuildComponent>(TEXT("Build"));
+	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
 
 	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
@@ -175,8 +177,27 @@ void APlayerCharacter::HandleSprintStopped()
 	RefreshMovementSpeed();
 }
 
+void APlayerCharacter::SetInputBlockedByMenu(bool bBlocked)
+{
+	bInputBlockedByMenu = bBlocked;
+	if (bBlocked)
+	{
+		MeleeAttackComponent->StopAttacking();
+		BuildComponent->ExitBuildMode();
+	}
+}
+
+bool APlayerCharacter::CanJumpInternal_Implementation() const
+{
+	return !bInputBlockedByMenu && Super::CanJumpInternal_Implementation();
+}
+
 void APlayerCharacter::HandleMeleeAttackStarted()
 {
+	if (bInputBlockedByMenu)
+	{
+		return;
+	}
 	if (BuildComponent->IsInBuildMode())
 	{
 		BuildComponent->TryPlaceSelected();
@@ -192,6 +213,10 @@ void APlayerCharacter::HandleMeleeAttackStopped()
 
 void APlayerCharacter::HandleRangedAttackStarted()
 {
+	if (bInputBlockedByMenu)
+	{
+		return;
+	}
 	if (BuildComponent->IsInBuildMode())
 	{
 		BuildComponent->ExitBuildMode();
@@ -202,6 +227,10 @@ void APlayerCharacter::HandleRangedAttackStarted()
 
 void APlayerCharacter::HandleBuildPressed()
 {
+	if (bInputBlockedByMenu)
+	{
+		return;
+	}
 	if (BuildComponent->IsInBuildMode())
 	{
 		BuildComponent->ExitBuildMode();
@@ -226,7 +255,10 @@ void APlayerCharacter::HandleRotatePressed()
 
 void APlayerCharacter::HandleRemovePressed()
 {
-	BuildComponent->RemoveAimedBuilding();
+	if (!bInputBlockedByMenu)
+	{
+		BuildComponent->RemoveAimedBuilding();
+	}
 }
 
 void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
@@ -234,12 +266,22 @@ void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
 	const float WheelDelta = Value.Get<float>();
 	if (!FMath::IsNearlyZero(WheelDelta))
 	{
-		BuildComponent->CycleSelection(WheelDelta > 0.f ? 1 : -1);
+		// Wheel up goes to the previous building (the top square), wheel down to the next.
+		BuildComponent->CycleSelection(WheelDelta > 0.f ? -1 : 1);
 	}
 }
 
 void APlayerCharacter::HandleInteract()
 {
+	if (bInputBlockedByMenu)
+	{
+		if (AMatchPlayerController* MatchController = Cast<AMatchPlayerController>(Controller))
+		{
+			MatchController->CloseCraftingMenu();
+		}
+		return;
+	}
+
 	if (IInteractable* Interactable = Cast<IInteractable>(FindInteractable()))
 	{
 		Interactable->Interact(this);

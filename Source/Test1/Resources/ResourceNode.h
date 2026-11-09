@@ -31,6 +31,10 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	/** A swing that counts hit this node. Use it for the harvest tool visual and hit effects. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Resources")
+	void OnHarvestHit(AActor* Harvester);
+
 	/** Called right before the node is destroyed. Use it for break effects and sounds. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Resources")
 	void OnHarvested(AActor* Harvester, float AmountGranted);
@@ -53,7 +57,7 @@ protected:
 	int32 MinPickaxeLevel = 1;
 
 private:
-	float FilterIncomingDamage(const FDamageInfo& DamageInfo) const;
+	float FilterIncomingDamage(const FDamageInfo& DamageInfo);
 
 	UFUNCTION()
 	void HandleBroken(AActor* Harvester);

@@ -90,6 +90,10 @@ private:
 	UFUNCTION()
 	void HandleMeleeFormChanged();
 
+	/** Bottom center, right side: the owned gun and the ammo held for it. */
+	UFUNCTION()
+	void RefreshRangedSlot();
+
 	UFUNCTION()
 	void HandleBuildModeChanged(bool bInBuildMode);
 
@@ -117,8 +121,6 @@ private:
 	void UpdateFloatingTexts(float DeltaSeconds);
 	void SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
 		const FVector2D& Position, int32 FontSize, float Lifetime, float RisePixels);
-
-	static FLinearColor GetGainColor(const FGameplayTag& ResourceTag);
 
 	// --- Widgets (owned by the widget tree) ---
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> HealthBar;

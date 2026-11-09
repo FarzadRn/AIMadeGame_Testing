@@ -24,6 +24,7 @@
 
 class UBuildComponent;
 class UCameraComponent;
+class UCraftingComponent;
 class UInputAction;
 class UInputMappingContext;
 class UMeleeAttackComponent;
@@ -57,6 +58,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsSprinting() const { return bIsSprinting; }
 
+	UFUNCTION(BlueprintPure, Category = "Player")
+	UCraftingComponent* GetCraftingComponent() const { return CraftingComponent; }
+
+	/** While a menu is open in slowed time: no attacks, jumps or build actions; E closes the menu. */
+	void SetInputBlockedByMenu(bool bBlocked);
+
 	/** Grants a tag for this match (talent unlocks, class). */
 	void AddUnlockedTag(const FGameplayTag& Tag) { if (Tag.IsValid()) { UnlockedTags.AddTag(Tag); } }
 
@@ -65,6 +72,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual bool CanJumpInternal_Implementation() const override;
 	virtual void NotifyControllerChanged() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -84,6 +92,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UBuildComponent> BuildComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCraftingComponent> CraftingComponent;
 
 	// --- Input (assets assigned in BP_PlayerCharacter) ---
 
@@ -171,4 +182,5 @@ private:
 	void HandleDeath(AActor* Killer);
 
 	bool bIsSprinting = false;
+	bool bInputBlockedByMenu = false;
 };

@@ -53,10 +53,16 @@ UWidget* UBuildWindowWidget::MakeSquare(float Size, const FLinearColor& OutlineC
 {
 	OutIcon = MakeImage(EmptyIconColor);
 
+	// A dark backing, so the icon's transparent background doesn't show the outline color.
+	UBorder* Backing = WidgetTree->ConstructWidget<UBorder>();
+	Backing->SetBrushColor(EmptyIconColor);
+	Backing->SetPadding(FMargin(4.f));
+	Backing->AddChild(OutIcon);
+
 	UBorder* Outline = WidgetTree->ConstructWidget<UBorder>();
 	Outline->SetBrushColor(OutlineColor);
 	Outline->SetPadding(FMargin(2.f));
-	Outline->AddChild(OutIcon);
+	Outline->AddChild(Backing);
 	return MakeSized(Outline, Size, Size);
 }
 

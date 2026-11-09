@@ -1,7 +1,10 @@
 #include "Building/BuildingIconStudio.h"
 
+#include "Test1.h"
 #include "Building/BuildingBase.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Engine/Texture2D.h"
+#include "TextureResource.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -42,7 +45,7 @@ ABuildingIconStudio::ABuildingIconStudio()
 	SceneCapture->FOVAngle = CaptureFieldOfView;
 }
 
-UTextureRenderTarget2D* ABuildingIconStudio::RenderIcon(UWorld& World, const ABuildingBase& BuildingDefaults)
+UTexture2D* ABuildingIconStudio::RenderIcon(UWorld& World, const ABuildingBase& BuildingDefaults)
 {
 	const UStaticMeshComponent* SourceMesh = BuildingDefaults.GetMeshComponent();
 	UStaticMesh* StaticMesh = SourceMesh->GetStaticMesh();
@@ -51,12 +54,18 @@ UTextureRenderTarget2D* ABuildingIconStudio::RenderIcon(UWorld& World, const ABu
 		return nullptr;
 	}
 
-	UTextureRenderTarget2D* Icon = UKismetRenderingLibrary::CreateRenderTarget2D(&World, IconResolution, IconResolution, RTF_RGBA8);
+	UTextureRenderTarget2D* RenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(&World, IconResolution, IconResolution, RTF_RGBA8);
+	UTexture2D* NewIcon = UTexture2D::CreateTransient(IconResolution, IconResolution, PF_B8G8R8A8);
 	ABuildingIconStudio* Studio = World.SpawnActor<ABuildingIconStudio>(StudioLocation, FRotator::ZeroRotator);
-	if (!Icon || !Studio)
+	if (!RenderTarget || !NewIcon || !Studio)
 	{
 		return nullptr;
 	}
+
+	// The capture holds plain linear color values.
+	NewIcon->SRGB = false;
+	NewIcon->UpdateResource();
+	Studio->Icon = NewIcon;
 
 	Studio->Mesh->SetStaticMesh(StaticMesh);
 	Studio->Mesh->SetRelativeScale3D(SourceMesh->GetRelativeScale3D());
@@ -70,16 +79,44 @@ UTextureRenderTarget2D* ABuildingIconStudio::RenderIcon(UWorld& World, const ABu
 	const float Distance = Bounds.SphereRadius / FMath::Sin(FMath::DegreesToRadians(CaptureFieldOfView * 0.5f));
 	const FVector CameraLocation = Bounds.Origin + ViewDirection * Distance;
 	Studio->SceneCapture->SetWorldLocationAndRotation(CameraLocation, (-ViewDirection).Rotation());
-	Studio->SceneCapture->TextureTarget = Icon;
+	Studio->SceneCapture->TextureTarget = RenderTarget;
 	Studio->SceneCapture->ShowOnlyComponents.Add(Studio->Mesh);
 
 	// Next tick, so the renderer knows about the new mesh.
-	Studio->GetWorldTimerManager().SetTimerForNextTick(Studio, &ABuildingIconStudio::Capture);
+	Studio->GetWorldTimerManager().SetTimerForNextTick(Studio, &ABuildingIconStudio::CaptureIntoIcon);
 	Studio->SetLifeSpan(StudioLifeSeconds);
-	return Icon;
+	return NewIcon;
 }
 
-void ABuildingIconStudio::Capture()
+void ABuildingIconStudio::CaptureIntoIcon()
 {
 	SceneCapture->CaptureScene();
+
+	FTextureRenderTargetResource* RenderTargetResource = SceneCapture->TextureTarget->GameThread_GetRenderTargetResource();
+	TArray<FColor> Pixels;
+	if (!RenderTargetResource || !RenderTargetResource->ReadPixels(Pixels) || Pixels.Num() != IconResolution * IconResolution)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Building icon: could not read the capture of %s."), *GetNameSafe(Mesh->GetStaticMesh()));
+		return;
+	}
+
+	// A base color capture leaves alpha at 0 everywhere, which would draw as fully transparent.
+	// Everything the mesh covers becomes opaque; the black background stays transparent.
+	int32 CoveredPixels = 0;
+	for (FColor& Pixel : Pixels)
+	{
+		const bool bCovered = Pixel.R > 0 || Pixel.G > 0 || Pixel.B > 0;
+		Pixel.A = bCovered ? 255 : 0;
+		CoveredPixels += bCovered ? 1 : 0;
+	}
+	if (CoveredPixels == 0)
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Building icon: the capture of %s came out empty."), *GetNameSafe(Mesh->GetStaticMesh()));
+	}
+
+	FTexture2DMipMap& TopMip = Icon->GetPlatformData()->Mips[0];
+	void* MipData = TopMip.BulkData.Lock(LOCK_READ_WRITE);
+	FMemory::Memcpy(MipData, Pixels.GetData(), Pixels.Num() * sizeof(FColor));
+	TopMip.BulkData.Unlock();
+	Icon->UpdateResource();
 }

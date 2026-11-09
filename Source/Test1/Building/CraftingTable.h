@@ -1,6 +1,6 @@
 // CraftingTable.h
 // ACraftingTable: the building E opens the crafting menu at (see Docs/GDD.md, Crafting).
-// Phase 7: the prompt works and using it shows a message; Phase 8 opens the real menu.
+// AMatchPlayerController runs the menu; UCraftingComponent decides what can be made.
 
 #pragma once
 

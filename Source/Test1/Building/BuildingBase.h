@@ -49,6 +49,12 @@ public:
 	/** Mesh height in cm, with its scale. */
 	float GetMeshHeight() const;
 
+	/**
+	 * Footprint in cells along the building's own X and Y. The row only sets the sizes: a 2x1's
+	 * long side follows the mesh's long side, whichever axis the mesh was modeled along.
+	 */
+	FIntPoint GetLocalFootprint(const FBuildingRow& Row) const;
+
 protected:
 	virtual void BeginPlay() override;
 

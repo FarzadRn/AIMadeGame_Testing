@@ -24,6 +24,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Talents", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.TalentNodeRow"))
 	TSoftObjectPtr<UDataTable> TalentTable;
 
+	/** DT_ArmorForms (row struct ArmorFormRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Crafting", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.ArmorFormRow"))
+	TSoftObjectPtr<UDataTable> ArmorFormTable;
+
+	/** DT_Guns (row struct GunRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Crafting", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.GunRow"))
+	TSoftObjectPtr<UDataTable> GunTable;
+
+	/** DT_GunUpgrades (row struct GunUpgradeRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Crafting", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.GunUpgradeRow"))
+	TSoftObjectPtr<UDataTable> GunUpgradeTable;
+
 	/** DT_Buildings (row struct BuildingRow). */
 	UPROPERTY(Config, EditAnywhere, Category = "Building", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.BuildingRow"))
 	TSoftObjectPtr<UDataTable> BuildingTable;

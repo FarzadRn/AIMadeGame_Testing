@@ -87,8 +87,20 @@ void UEnemySpawnerComponent::StartWave(int32 WaveNumber)
 
 // --- Spawning ---
 
+void UEnemySpawnerComponent::ResumeSpawning(double FrozenSeconds)
+{
+	bPaused = false;
+	MatchStartTime += FrozenSeconds;
+	NextNormalSpawnTime += FrozenSeconds;
+}
+
 void UEnemySpawnerComponent::UpdateSpawning()
 {
+	if (bPaused)
+	{
+		return;
+	}
+
 	const int32 MaxAlive = Settings->MaxAliveEnemies;
 
 	// Wave enemies first, spread out over time.

@@ -42,6 +42,10 @@ public:
 	/** Stops everything (match over). */
 	void StopAll();
 
+	/** Test cheat: holds all spawning, then carries on as if FrozenSeconds never passed. */
+	void PauseSpawning() { bPaused = true; }
+	void ResumeSpawning(double FrozenSeconds);
+
 	int32 GetAliveCount() const { return AliveCount; }
 
 	/** Living spawned enemies plus wave enemies still waiting to spawn. */
@@ -85,6 +89,7 @@ private:
 
 	int32 AliveCount = 0;
 	bool bNormalSpawning = false;
+	bool bPaused = false;
 	double MatchStartTime = 0.0;
 	double NextNormalSpawnTime = 0.0;
 	float WaveSpawnBudget = 0.f;

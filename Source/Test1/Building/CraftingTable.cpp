@@ -2,14 +2,12 @@
 
 #include "GameFramework/Pawn.h"
 #include "Player/MatchPlayerController.h"
-#include "UI/MatchHUDWidget.h"
 
 void ACraftingTable::Interact(APawn* Interactor)
 {
-	const AMatchPlayerController* Controller = Interactor ? Cast<AMatchPlayerController>(Interactor->GetController()) : nullptr;
-	if (Controller && Controller->GetHUDWidget())
+	if (AMatchPlayerController* Controller = Interactor ? Cast<AMatchPlayerController>(Interactor->GetController()) : nullptr)
 	{
-		Controller->GetHUDWidget()->ShowMessage(TEXT("Crafting menu comes in Phase 8"));
+		Controller->OpenCraftingMenu(*this);
 	}
 }
 

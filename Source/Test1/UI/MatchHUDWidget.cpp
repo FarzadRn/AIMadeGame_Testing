@@ -1,6 +1,8 @@
 #include "UI/MatchHUDWidget.h"
 
 #include "Building/BuildComponent.h"
+#include "Items/CraftingComponent.h"
+#include "Items/GunTypes.h"
 #include "UI/BuildWindowWidget.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -259,6 +261,7 @@ void UMatchHUDWidget::TryBindPlayer()
 	Player->GetMeleeAttackComponent()->OnMeleeFormChanged.AddDynamic(this, &UMatchHUDWidget::HandleMeleeFormChanged);
 	Player->GetBuildComponent()->OnBuildModeChanged.AddDynamic(this, &UMatchHUDWidget::HandleBuildModeChanged);
 	Player->GetBuildComponent()->OnBuildSelectionChanged.AddDynamic(this, &UMatchHUDWidget::RefreshBuildWindow);
+	Player->GetCraftingComponent()->OnCraftingChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 
 	HandleHealthChanged(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
 	HandleManaChanged(Stats->GetCurrentMana(), Stats->GetMaxMana());
@@ -322,12 +325,13 @@ void UMatchHUDWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewA
 {
 	RefreshResources();
 	RefreshBuildWindow();
+	RefreshRangedSlot();
 
 	if (Delta >= 1.f)
 	{
 		// Scattered to the right of the crosshair, rising and fading.
 		const FVector2D Position(FMath::FRandRange(40.f, 120.f), FMath::FRandRange(-20.f, 30.f));
-		SpawnFloatingText(TEXT("+") + FormatWholeNumber(Delta), GetGainColor(ResourceTag), FAnchors(0.5f), Position, 24, 1.4f, 90.f);
+		SpawnFloatingText(TEXT("+") + FormatWholeNumber(Delta), GetResourceColor(ResourceTag), FAnchors(0.5f), Position, 24, 1.4f, 90.f);
 	}
 }
 
@@ -336,6 +340,17 @@ void UMatchHUDWidget::HandleMeleeFormChanged()
 	const APlayerCharacter* Player = BoundPlayer.Get();
 	const FMeleeFormRow* Form = Player ? Player->GetMeleeAttackComponent()->GetCurrentForm() : nullptr;
 	MeleeText->SetText(Form && !Form->DisplayName.IsEmpty() ? Form->DisplayName : FText::FromString(TEXT("Fist")));
+}
+
+void UMatchHUDWidget::RefreshRangedSlot()
+{
+	const APlayerCharacter* Player = BoundPlayer.Get();
+	const FGunRow* Gun = Player ? Player->GetCraftingComponent()->GetOwnedGun() : nullptr;
+	if (Gun)
+	{
+		const float AmmoHeld = Player->GetResourcesComponent()->GetResourceAmount(Gun->AmmoTag);
+		RangedText->SetText(FText::FromString(FString::Printf(TEXT("%s  %s"), *Gun->DisplayName.ToString(), *FormatWholeNumber(AmmoHeld))));
+	}
 }
 
 void UMatchHUDWidget::HandleBuildModeChanged(bool bInBuildMode)
@@ -586,23 +601,3 @@ void UMatchHUDWidget::UpdateFloatingTexts(float DeltaSeconds)
 	}
 }
 
-FLinearColor UMatchHUDWidget::GetGainColor(const FGameplayTag& ResourceTag)
-{
-	if (ResourceTag.MatchesTag(Test1Tags::Resource_Wood))
-	{
-		return UIColors::Wood;
-	}
-	if (ResourceTag.MatchesTag(Test1Tags::Resource_Stone))
-	{
-		return UIColors::Stone;
-	}
-	if (ResourceTag.MatchesTag(Test1Tags::Resource_Iron))
-	{
-		return UIColors::Iron;
-	}
-	if (ResourceTag.MatchesTag(Test1Tags::Ammo))
-	{
-		return UIColors::Ammo;
-	}
-	return UIColors::Text;
-}

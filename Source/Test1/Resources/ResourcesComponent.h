@@ -2,20 +2,24 @@
 // UResourcesComponent: the player's resources (see Docs/GDD.md, Resources and gathering).
 //
 // - Resource numbers keyed by tag: Resource.* (Stone, Wood, Iron) and Ammo.* (one number per ammo
-//   type; each gun uses one type). No items, slots or carry limits.
+//   type; each gun uses one type). No items or slots. Ammo stops at 999,999; the rest is lost.
+// - The current armor form, applied as one Stat.Armor modifier on UStatsComponent.
 //   The UI reads them through GetResourceAmount / OnResourceChanged.
 // - Pickaxe level: a hidden level (0 at start). The matching DT_PickaxeLevels row sets the owner's
 //   base Stat.HarvestDamage and Stat.HarvestYield on UStatsComponent.
-// Phase 8 adds the current armor form.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "GameplayTagContainer.h"
+#include "Resources/ResourceCost.h"
+#include "Stats/StatTypes.h"
 #include "ResourcesComponent.generated.h"
 
 class UDataTable;
+struct FArmorFormRow;
+struct FPickaxeLevelRow;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnResourceChangedSignature, FGameplayTag, ResourceTag, float, NewAmount, float, Delta);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPickaxeLevelChangedSignature, int32, NewLevel);
@@ -43,8 +47,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Resources")
 	bool SpendResource(FGameplayTag ResourceTag, float Amount);
 
+	bool CanAfford(const TArray<FResourceCost>& Costs) const;
+
+	/** Pays the whole list if affordable. Returns false (and changes nothing) otherwise. */
+	bool SpendAll(const TArray<FResourceCost>& Costs);
+
 	UPROPERTY(BlueprintAssignable, Category = "Resources")
 	FOnResourceChangedSignature OnResourceChanged;
+
+	// --- Armor ---
+
+	/** Replaces the current armor form: swaps its Stat.Armor modifier on the owner. */
+	void SetArmorForm(const FArmorFormRow& Form);
+
+	/** 0 means no armor. */
+	int32 GetArmorTier() const { return ArmorTier; }
+	FText GetArmorName() const { return ArmorName; }
+	float GetArmorPoints() const { return ArmorPoints; }
 
 	// --- Pickaxe ---
 
@@ -53,6 +72,11 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Resources|Pickaxe")
 	void SetPickaxeLevel(int32 NewLevel);
+
+	const UDataTable* GetPickaxeLevelsTable() const { return PickaxeLevelsTable; }
+
+	/** The row for a pickaxe level, or null if there is none. */
+	const FPickaxeLevelRow* FindPickaxeLevel(int32 Level) const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Resources|Pickaxe")
 	FOnPickaxeLevelChangedSignature OnPickaxeLevelChanged;
@@ -74,4 +98,9 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Resources")
 	TMap<FGameplayTag, float> ResourceAmounts;
+
+	int32 ArmorTier = 0;
+	float ArmorPoints = 0.f;
+	FText ArmorName;
+	FStatModifierHandle ArmorModifierHandle;
 };

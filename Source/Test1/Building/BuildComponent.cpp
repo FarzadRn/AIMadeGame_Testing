@@ -10,7 +10,6 @@
 #include "Engine/DataTable.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/Texture2D.h"
-#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameplayTagAssetInterface.h"
 #include "Resources/LoosePickup.h"
@@ -81,7 +80,7 @@ void UBuildComponent::FindAvailableBuildings()
 		{
 			Icons.Add(RowName, Row->IconOverride);
 		}
-		else if (UTextureRenderTarget2D* GeneratedIcon = ABuildingIconStudio::RenderIcon(*GetWorld(), *Row->BuildingClass.GetDefaultObject()))
+		else if (UTexture2D* GeneratedIcon = ABuildingIconStudio::RenderIcon(*GetWorld(), *Row->BuildingClass.GetDefaultObject()))
 		{
 			Icons.Add(RowName, GeneratedIcon);
 		}
@@ -233,7 +232,9 @@ void UBuildComponent::UpdatePreview()
 
 FIntPoint UBuildComponent::GetRotatedFootprint(const FBuildingRow& Row) const
 {
-	return YawSteps % 2 == 0 ? Row.Footprint : FIntPoint(Row.Footprint.Y, Row.Footprint.X);
+	const ABuildingBase* Defaults = Row.BuildingClass ? Row.BuildingClass.GetDefaultObject() : nullptr;
+	const FIntPoint LocalFootprint = Defaults ? Defaults->GetLocalFootprint(Row) : Row.Footprint;
+	return YawSteps % 2 == 0 ? LocalFootprint : FIntPoint(LocalFootprint.Y, LocalFootprint.X);
 }
 
 bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCenter, FVector& OutFloorNormal) const
@@ -312,18 +313,7 @@ bool UBuildComponent::IsFootprintClear(const FBuildingRow& Row, const ABuildingB
 bool UBuildComponent::CanAfford(const FBuildingRow& Row) const
 {
 	const UResourcesComponent* Resources = GetOwnerResources();
-	if (!Resources)
-	{
-		return false;
-	}
-	for (const FResourceCost& Cost : Row.Costs)
-	{
-		if (!Resources->HasEnoughResource(Cost.ResourceTag, Cost.Amount))
-		{
-			return false;
-		}
-	}
-	return true;
+	return Resources && Resources->CanAfford(Row.Costs);
 }
 
 // --- Placing and removing ---
@@ -332,14 +322,9 @@ void UBuildComponent::TryPlaceSelected()
 {
 	const FBuildingRow* Row = GetBuildingAt(0);
 	UResourcesComponent* Resources = GetOwnerResources();
-	if (!bInBuildMode || !bPlacementValid || !Row || !Resources || !CanAfford(*Row))
+	if (!bInBuildMode || !bPlacementValid || !Row || !Resources || !Resources->SpendAll(Row->Costs))
 	{
 		return;
-	}
-
-	for (const FResourceCost& Cost : Row->Costs)
-	{
-		Resources->SpendResource(Cost.ResourceTag, Cost.Amount);
 	}
 
 	FDataTableRowHandle RowHandle;

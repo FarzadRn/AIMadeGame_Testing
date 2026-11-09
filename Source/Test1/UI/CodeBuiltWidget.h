@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "GameplayTagContainer.h"
 #include "Layout/Margin.h"
 #include "Widgets/Layout/Anchors.h"
 #include "CodeBuiltWidget.generated.h"
@@ -47,6 +48,9 @@ class TEST1_API UCodeBuiltWidget : public UUserWidget
 
 public:
 	virtual bool Initialize() override;
+
+	/** The UI color of a resource or ammo type. */
+	static FLinearColor GetResourceColor(const FGameplayTag& ResourceTag);
 
 protected:
 	/** Build the widget tree here (WidgetTree->RootWidget must be set). */

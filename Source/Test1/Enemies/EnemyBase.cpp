@@ -2,6 +2,8 @@
 
 #include "Test1.h"
 #include "AIController.h"
+#include "Items/CraftingComponent.h"
+#include "Match/MatchGameMode.h"
 #include "Common/CombatMath.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Components/MeshComponent.h"
@@ -202,6 +204,13 @@ void AEnemyBase::ResolveAttack()
 		return;
 	}
 
+	// Test cheat: a windup that ends during Test1.PauseTime doesn't land.
+	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
+	if (MatchGameMode && MatchGameMode->AreEnemiesFrozen())
+	{
+		return;
+	}
+
 	FDamageInfo DamageInfo;
 	DamageInfo.DamageInstigator = this;
 	DamageInfo.SourceTag = Type->TypeTag;
@@ -344,7 +353,11 @@ void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 
 	if (Type.MythicalArmorChance > 0.f && FMath::FRand() < Type.MythicalArmorChance)
 	{
-		UE_LOG(LogTest1, Log, TEXT("%s dropped Mythical armor (granted from Phase 8)."), *GetName());
+		UE_LOG(LogTest1, Log, TEXT("%s dropped Mythical armor."), *GetName());
+		if (UCraftingComponent* PlayerCrafting = Player->FindComponentByClass<UCraftingComponent>())
+		{
+			PlayerCrafting->GrantMythicalArmor();
+		}
 		OnMythicalArmorDropped(Player);
 		if (UGameEventsSubsystem* GameEvents = GetWorld()->GetSubsystem<UGameEventsSubsystem>())
 		{

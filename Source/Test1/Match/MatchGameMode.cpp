@@ -1,6 +1,9 @@
 #include "Match/MatchGameMode.h"
 
 #include "Test1.h"
+#include "Enemies/EnemyBase.h"
+#include "Enemies/EnemyProjectile.h"
+#include "EngineUtils.h"
 #include "Match/Core.h"
 #include "Match/EnemySpawnerComponent.h"
 #include "Match/MatchSettings.h"
@@ -47,7 +50,45 @@ void AMatchGameMode::StartPlay()
 
 float AMatchGameMode::GetMatchSeconds() const
 {
-	return IsMatchOver() ? FinalMatchSeconds : static_cast<float>(GetWorld()->GetTimeSeconds() - MatchStartTime);
+	if (IsMatchOver())
+	{
+		return FinalMatchSeconds;
+	}
+	return bEnemiesFrozen ? FrozenAtMatchSeconds : static_cast<float>(GetWorld()->GetTimeSeconds() - MatchStartTime);
+}
+
+void AMatchGameMode::SetEnemiesFrozen(bool bFrozen)
+{
+	if (bEnemiesFrozen == bFrozen || IsMatchOver())
+	{
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bFrozen)
+	{
+		FrozenAtMatchSeconds = GetMatchSeconds();
+		FrozenAtWorldSeconds = Now;
+		EnemySpawner->PauseSpawning();
+	}
+	else
+	{
+		// The clock skips the frozen time, as if it never passed.
+		const double FrozenSeconds = Now - FrozenAtWorldSeconds;
+		MatchStartTime += FrozenSeconds;
+		EnemySpawner->ResumeSpawning(FrozenSeconds);
+	}
+	bEnemiesFrozen = bFrozen;
+
+	const float ActorTimeDilation = bFrozen ? 0.f : 1.f;
+	for (TActorIterator<AEnemyBase> Enemy(GetWorld()); Enemy; ++Enemy)
+	{
+		Enemy->CustomTimeDilation = ActorTimeDilation;
+	}
+	for (TActorIterator<AEnemyProjectile> Projectile(GetWorld()); Projectile; ++Projectile)
+	{
+		Projectile->CustomTimeDilation = ActorTimeDilation;
+	}
 }
 
 int32 AMatchGameMode::GetEnemiesRemaining() const
@@ -64,7 +105,7 @@ int32 AMatchGameMode::GetPointsEarned() const
 
 void AMatchGameMode::UpdateMatch()
 {
-	if (IsMatchOver())
+	if (IsMatchOver() || bEnemiesFrozen)
 	{
 		return;
 	}

@@ -59,10 +59,10 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 80+ FPS on RX 6600 XT. Hardware ray tracing and Substrate are disabled; Lumen uses software tracing. Avoid Tick where timers/events work.
 
 ## Content layout (user-created assets)
-Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`, `/Game/Match`, `/Game/Enemies`, `/Game/Combat`, `/Game/Items`, `/Game/Resources`, `/Game/Building`, `/Game/Meta` (create a feature folder when first needed). Shared folders: `/Game/Levels`, `/Game/Input`, `/Game/Data` (data tables), `/Game/Materials`, `/Game/UI`. Checklists must name these folders. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
+Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`, `/Game/Match`, `/Game/Enemies`, `/Game/Combat`, `/Game/Items`, `/Game/Resources`, `/Game/Buildings`, `/Game/Meta` (create a feature folder when first needed). Shared folders: `/Game/Levels`, `/Game/Input`, `/Game/Data` (data tables), `/Game/Materials`, `/Game/UI`. Checklists must name these folders. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
 
 ## Python
 `PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`.
 
 ## Testing notes
-In Play-In-Editor, Esc stops PIE, so `]` is a temporary debug key that also opens the pause menu (remove it in Phase 10). `slomo 10` speeds up a match.
+In Play-In-Editor, Esc stops PIE, so `]` is a temporary debug key that also opens the pause menu (remove it in Phase 10). `slomo 10` speeds up a match. Cheats (development builds): `Test1.Wood n`, `Test1.Stone n`, `Test1.Iron n`, `Test1.Resource n` (all three), `Test1.PauseTime` (freezes enemies, spawning and the match clock, not the player), `Test1.AddTalentPoints n`, `Test1.ResetSave`. Data table values can be read with a Python commandlet (`UnrealEditor-Cmd -run=pythonscript`), even with the editor open.

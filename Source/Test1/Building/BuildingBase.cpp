@@ -86,10 +86,24 @@ float ABuildingBase::GetMeshHeight() const
 	return StaticMesh ? StaticMesh->GetBounds().BoxExtent.Z * 2.f * Mesh->GetRelativeScale3D().Z : 100.f;
 }
 
+FIntPoint ABuildingBase::GetLocalFootprint(const FBuildingRow& Row) const
+{
+	const UStaticMesh* StaticMesh = Mesh->GetStaticMesh();
+	if (!StaticMesh || Row.Footprint.X == Row.Footprint.Y)
+	{
+		return Row.Footprint;
+	}
+
+	const FVector Extent = StaticMesh->GetBounds().BoxExtent * Mesh->GetRelativeScale3D().GetAbs();
+	const bool bMeshLongerAlongX = Extent.X > Extent.Y;
+	const bool bFootprintLongerAlongX = Row.Footprint.X > Row.Footprint.Y;
+	return bMeshLongerAlongX == bFootprintLongerAlongX ? Row.Footprint : FIntPoint(Row.Footprint.Y, Row.Footprint.X);
+}
+
 void ABuildingBase::FitBoxToFootprint(UBoxComponent& Box, float Height) const
 {
 	const FBuildingRow* Data = GetBuildingData();
-	const FIntPoint Footprint = Data ? Data->Footprint : FIntPoint(1, 1);
+	const FIntPoint Footprint = Data ? GetLocalFootprint(*Data) : FIntPoint(1, 1);
 	const float CellSize = UTest1Settings::Get().BuildGridCellCm;
 
 	Box.SetBoxExtent(FVector(Footprint.X * CellSize * 0.5f, Footprint.Y * CellSize * 0.5f, Height * 0.5f));

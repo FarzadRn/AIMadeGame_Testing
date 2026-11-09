@@ -162,8 +162,11 @@ Upgrades change the player's current form automatically; there is nothing to equ
 **Crafting table**
 
 - A building placed in build mode. Cost: Wood.
-- E at the table opens the crafting menu.
-- Multiple tables allowed.
+- E at the table opens the crafting menu. Multiple tables allowed.
+- While the menu is open, time runs at 0.2x (the general menu, Esc, pauses completely). The player can't move, look or attack.
+- E or Esc closes it. It also closes when the player takes damage or the table is destroyed.
+- The menu has two tabs: Craft (next melee form, next armor, next pickaxe level, guns, ammo) and Upgrades (gun upgrades).
+- Each click crafts one. The next upgrade is the next craftable form above the current one, so a found plank isn't required to craft a Wooden sword.
 
 **Melee weapon** (one melee weapon; each upgrade replaces the current form)
 
@@ -183,7 +186,7 @@ None → Wood → Stone → Iron        Mythical: drop only
 ```
 
 - Each form adds armor points.
-- Mythical: not craftable. Dropped by Bosses with a random chance (Default 5%). Best armor. Lasts only for the match.
+- Mythical: not craftable. Dropped by Bosses with a random chance (Default 5%). Best armor: it always replaces the current armor, and nothing upgrades it. Lasts only for the match.
 
 **Pickaxe**
 
@@ -194,10 +197,45 @@ None → Wood → Stone → Iron        Mythical: drop only
 - Gunner only. Right click shoots the selected gun; 1 to 5 or the mouse wheel select it.
 - v1: Pistol only. Unlocked by the Gunner branch talent, then crafted at the table.
 - Hitscan (line trace). Stats: damage, fire rate, magazine size, reload time, range.
+- Pistol: 15 damage per shot, magazine 16.
 - Each gun uses one ammo type (Ammo.\* tag in its data row; pistol: Ammo.9mm). Reload draws from that ammo type's number. Ammo is crafted at the table (Stone + Iron) per gun, and dropped by enemies.
+- One ammo craft makes one magazine of that gun (pistol: 16 x 9mm per click). Ammo held per type stops at 999,999; anything over that is lost.
 - Stat to support: chance to not consume ammo per shot (added later by talents).
+- Later: bullets may pierce and hit 2, 3, 4 or more enemies, from talents or crafting table upgrades. Keep the hitscan code (phase 10) open to this.
 - A new gun must be a new data row, not new code.
-- `UNDECIDED (phase 8):` can guns be upgraded in-match at the table, or only through talents?
+- Guns are upgraded in the crafting table's Upgrades tab, as data rows (stat modifiers scoped to the gun). These upgrades last only for the match. Talents can also improve guns, permanently.
+
+**Current values** (designer's tuning; the data tables are the source, this is a copy for reference)
+
+| Melee form | Damage | Swings/s | Range (cm) | Arc | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Fist | 10 | 1 | 150 | 45 | not craftable |
+| Plank | 15 | 1 | 200 | 60 | not craftable |
+| Wooden sword | 20 | 0.9 | 210 | 90 | 10 Wood |
+| Stone sword | 30 | 0.8 | 210 | 95 | 5 Wood, 10 Stone |
+| Iron sword | 45 | 0.7 | 210 | 100 | 5 Wood, 5 Stone, 10 Iron |
+
+| Pickaxe level | Harvest damage | Yield | Cost |
+| --- | --- | --- | --- |
+| 0 (none) | 0 | 0 | start |
+| 1 Wooden | 2 | 1 | 5 Wood |
+| 2 Stone | 3 | 2 | 10 Wood, 5 Stone |
+| 3 Iron | 5 | 4 | 5 Wood, 5 Stone, 10 Iron |
+
+| Armor | Points | Cost |
+| --- | --- | --- |
+| Wood | 10 | 10 Wood |
+| Stone | 25 | 5 Wood, 15 Stone |
+| Iron | 50 | 5 Wood, 15 Iron |
+| Mythical | 100 | boss drop only |
+
+| Gun | Damage | Shots/s | Magazine | Reload (s) | Range (cm) | Cost | Magazine cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pistol | 15 | 2 | 16 | 1.5 | 4000 | 5 Wood, 2 Iron | 2 Stone, 2 Iron |
+
+| Gun upgrade | Effect | Cost | Max per match |
+| --- | --- | --- | --- |
+| Metalic shell (pistol) | +20% pistol damage | 5 Iron | 3 |
 
 ## Building
 
@@ -209,7 +247,7 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 - Mouse wheel picks the building (see Build window). Unaffordable buildings can still be selected; their preview is red.
 - Preview valid/invalid state (Default green/red): invalid when overlapping, on a steep slope (max 30 degrees), on the Core, or resources are insufficient. Build range: 8 m from the camera.
 - Left click places, a tap of R rotates 90 degrees.
-- The preview moves in grid steps, never freely. Grid cell: 100 cm (one value in data). Footprints are whole cells per building, in data; a footprint's edges sit on grid lines, and rotating a 2x1 makes it 1x2.
+- The preview moves in grid steps, never freely. Grid cell: 100 cm (one value in data). Footprints are whole cells per building, in data; a footprint's edges sit on grid lines, and rotating a 2x1 makes it 1x2. A 2x1's long side follows the mesh's long side, whichever axis the mesh was modeled along.
 - Remove: X while aiming at a building, in or out of build mode; refund 50% of cost, rounded down.
 - Navigation updates when buildings are placed or destroyed (dynamic navmesh obstacles).
 - No repair in v1. A building shows a small camera-facing health bar only while damaged.
@@ -217,7 +255,7 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 **Build window** (right-middle of the screen, hugging the right edge so it never hides enemies or buildings; only in build mode)
 
 - Three stacked squares, each showing a building's icon. The middle square is the selected building; the top square is the previous building and the bottom square is the next one. The list wraps around.
-- Mouse wheel up selects the next building (the bottom one moves to the middle). Mouse wheel down selects the previous one (the top one moves to the middle).
+- Mouse wheel up selects the previous building (the top one moves to the middle). Mouse wheel down selects the next one (the bottom one moves to the middle).
 - Top and bottom squares and their text are 0.8x the scale of the middle square.
 - Selected building: four lines of text to the right of its square (name, Wood cost, Stone cost, Iron cost) and its description to the left of the square. Previous and next buildings show only their name.
 - Icon: generated automatically from the building's 3D mesh at match start (flat colors). A building row can set its own icon texture instead.
@@ -374,7 +412,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 | Talent tree | From main menu | v1: a simple list per branch (no drawn lines); locked / buyable / owned state; cost; buy on click |
 | HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
 | Build window | B | Previous, selected and next unlocked building, picked with the mouse wheel (see Building) |
-| Crafting menu | E at a table | Next form of melee weapon, armor; next pickaxe level; guns; ammo per gun |
+| Crafting menu | E at a table | Craft tab: next form of melee weapon, armor; next pickaxe level; guns; ammo per gun. Upgrades tab: gun upgrades for this match. Card outline: gold if affordable, red if not, dull green if maxed |
 | Pause menu | Esc | Resume, Restart, Main menu (both ask "Leave match?" first) |
 | End screen | Win or lose | Victory/Defeat, time survived, waves cleared, points earned, Continue |
 

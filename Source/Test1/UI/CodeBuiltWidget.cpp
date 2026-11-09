@@ -1,6 +1,7 @@
 #include "UI/CodeBuiltWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Common/Test1GameplayTags.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -19,6 +20,27 @@ bool UCodeBuiltWidget::Initialize()
 		BuildLayout();
 	}
 	return bFirstInitialize;
+}
+
+FLinearColor UCodeBuiltWidget::GetResourceColor(const FGameplayTag& ResourceTag)
+{
+	if (ResourceTag.MatchesTag(Test1Tags::Resource_Wood))
+	{
+		return UIColors::Wood;
+	}
+	if (ResourceTag.MatchesTag(Test1Tags::Resource_Stone))
+	{
+		return UIColors::Stone;
+	}
+	if (ResourceTag.MatchesTag(Test1Tags::Resource_Iron))
+	{
+		return UIColors::Iron;
+	}
+	if (ResourceTag.MatchesTag(Test1Tags::Ammo))
+	{
+		return UIColors::Ammo;
+	}
+	return UIColors::Text;
 }
 
 UTextBlock* UCodeBuiltWidget::MakeText(const FString& InitialText, int32 FontSize, const FLinearColor& Color)
