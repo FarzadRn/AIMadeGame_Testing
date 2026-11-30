@@ -48,6 +48,7 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_FlameTower, "Building.FlameTower", "Turret with a fire cone attack.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_StoneGenerator, "Building.StoneGenerator", "Produces Stone over time.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_WoodGenerator, "Building.WoodGenerator", "Produces Wood over time.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_DefenseWorkshop, "Building.DefenseWorkshop", "Sells match upgrades for defensive structures.");
 
 	// --- Player classes ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class, "Class", "Player class chosen before a match.");

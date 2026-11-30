@@ -3,8 +3,9 @@
 //
 // - A mesh plus a UStatsComponent on the Player team; health and armor come from its DT_Buildings
 //   row. Health 0 destroys it, with no other penalty. A small health bar shows once it's damaged.
-// - NavObstacle cuts its footprint out of the navmesh while it exists, so enemies path around it.
-//   Children that enemies walk over (the spike trap) turn this off.
+// - The mesh's collision cuts a hole in the navmesh while it exists, so enemies path around it; the
+//   touched tiles rebuild when it's placed or destroyed. Children that enemies walk over (the spike
+//   trap) turn this off.
 // - The mesh can have any pivot: GetPivotOffset tells the placer where to put the actor so the
 //   mesh's bottom center sits on the footprint's center.
 
@@ -40,6 +41,9 @@ public:
 
 	UStaticMeshComponent* GetMeshComponent() const { return Mesh; }
 
+	/** Everything spent on this building (removing it refunds a share of this). */
+	virtual TArray<FResourceCost> GetRefundCosts() const;
+
 	/** False for things enemies ignore and walk over (the spike trap). */
 	virtual bool IsEnemyTarget() const { return true; }
 
@@ -70,9 +74,6 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStatsComponent> Stats;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UBoxComponent> NavObstacle;
 
 	/** DT_Buildings row. Set by the placer; set by hand only for a building placed in the level. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Building", meta = (RowType = "/Script/Test1.BuildingRow"))

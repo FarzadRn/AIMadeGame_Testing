@@ -2,10 +2,14 @@
 
 #include "Test1.h"
 #include "Combat/MeleeAttackComponent.h"
+#include "Common/Test1GameplayTags.h"
 #include "Common/Test1Settings.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagAssetInterface.h"
+#include "Building/BuildComponent.h"
 #include "Items/ArmorFormTypes.h"
+#include "Items/DefenseUpgradeTypes.h"
+#include "Player/PlayerCharacter.h"
 #include "Items/GunTypes.h"
 #include "Items/MeleeFormTypes.h"
 #include "Resources/PickaxeTypes.h"
@@ -19,17 +23,6 @@ namespace
 		return FText::FromString(String);
 	}
 
-	/** "Ammo.9mm" -> "9mm". */
-	FString LastTagPart(const FGameplayTag& Tag)
-	{
-		FString Name = Tag.GetTagName().ToString();
-		int32 LastDot = INDEX_NONE;
-		if (Name.FindLastChar(TEXT('.'), LastDot))
-		{
-			Name.RightChopInline(LastDot + 1);
-		}
-		return Name;
-	}
 
 	const UDataTable* ArmorTable()
 	{
@@ -217,7 +210,7 @@ void UCraftingComponent::AddGunOptions(TArray<FCraftOption>& Options) const
 		Option.RowName = RowName;
 		if (OwnsGun(Gun.GunTag))
 		{
-			const FString AmmoName = LastTagPart(Gun.AmmoTag);
+			const FString AmmoName = Test1Tags::GetShortName(Gun.AmmoTag);
 			Option.Type = ECraftOptionType::Ammo;
 			Option.Category = Text(FString::Printf(TEXT("Ammo: %s (have %d)"), *AmmoName, FMath::FloorToInt(Resources->GetResourceAmount(Gun.AmmoTag))));
 			Option.Name = Text(FString::Printf(TEXT("+%d %s"), Gun.MagazineSize, *AmmoName));
@@ -257,7 +250,7 @@ TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
 		FCraftOption& Option = Options.AddDefaulted_GetRef();
 		Option.Type = ECraftOptionType::GunUpgrade;
 		Option.RowName = RowName;
-		Option.Category = Text(FString::Printf(TEXT("%s (%d/%d)"), *LastTagPart(Upgrade.GunTag), BoughtCount, Upgrade.MaxPurchases));
+		Option.Category = Text(FString::Printf(TEXT("%s (%d/%d)"), *Test1Tags::GetShortName(Upgrade.GunTag), BoughtCount, Upgrade.MaxPurchases));
 		Option.Name = Upgrade.DisplayName;
 		Option.Detail = Upgrade.Description;
 		Option.Costs = Upgrade.Costs;
@@ -328,6 +321,10 @@ bool UCraftingComponent::ApplyOption(const FCraftOption& Option)
 	case ECraftOptionType::GunUpgrade:
 		ApplyGunUpgrade(Option.RowName);
 		return true;
+
+	case ECraftOptionType::DefenseUpgrade:
+		ApplyDefenseUpgrade(Option.RowName);
+		return true;
 	}
 	return false;
 }
@@ -345,6 +342,69 @@ void UCraftingComponent::ApplyGunUpgrade(FName RowName)
 	for (const FStatModifier& Modifier : Upgrade->Modifiers)
 	{
 		OwnerStats->AddModifier(Modifier);
+	}
+}
+
+TArray<FCraftOption> UCraftingComponent::GetDefenseUpgradeOptions() const
+{
+	TArray<FCraftOption> Options;
+	const UDataTable* Table = UTest1Settings::Get().DefenseUpgradeTable.LoadSynchronous();
+	if (!Table)
+	{
+		return Options;
+	}
+
+	Table->ForeachRow<FDefenseUpgradeRow>(TEXT("GetDefenseUpgradeOptions"), [&](const FName& RowName, const FDefenseUpgradeRow& Upgrade)
+	{
+		if (Upgrade.RequiredTag.IsValid() && !HasUnlocked(Upgrade.RequiredTag))
+		{
+			return;
+		}
+
+		const int32* Bought = DefensePurchases.Find(RowName);
+		const int32 BoughtCount = Bought ? *Bought : 0;
+
+		FCraftOption& Option = Options.AddDefaulted_GetRef();
+		Option.Type = ECraftOptionType::DefenseUpgrade;
+		Option.RowName = RowName;
+		Option.Category = Text(FString::Printf(TEXT("Defense (%d/%d)"), BoughtCount, Upgrade.MaxPurchases));
+		Option.Name = Upgrade.DisplayName;
+		Option.Detail = Upgrade.Description;
+		Option.Costs = Upgrade.Costs;
+		Option.bMaxed = BoughtCount >= Upgrade.MaxPurchases;
+	});
+	return Options;
+}
+
+void UCraftingComponent::ApplyDefenseUpgrade(FName RowName)
+{
+	const UDataTable* Table = UTest1Settings::Get().DefenseUpgradeTable.LoadSynchronous();
+	const FDefenseUpgradeRow* Upgrade = Table ? Table->FindRow<FDefenseUpgradeRow>(RowName, TEXT("Defense upgrade")) : nullptr;
+	APlayerCharacter* Player = Cast<APlayerCharacter>(GetOwner());
+	if (!Upgrade || !Player)
+	{
+		return;
+	}
+
+	++DefensePurchases.FindOrAdd(RowName);
+	bool bUnlockedSomething = false;
+	for (const FTalentEffect& Effect : Upgrade->Effects)
+	{
+		if (Effect.EffectType == ETalentEffectType::Unlock)
+		{
+			Player->AddUnlockedTag(Effect.UnlockTag);
+			bUnlockedSomething = true;
+		}
+		else
+		{
+			Player->GetStatsComponent()->AddModifier(Effect.StatModifier);
+		}
+	}
+
+	// An unlocked building appears in the build window right away.
+	if (bUnlockedSomething)
+	{
+		Player->GetBuildComponent()->RefreshAvailableBuildings();
 	}
 }
 

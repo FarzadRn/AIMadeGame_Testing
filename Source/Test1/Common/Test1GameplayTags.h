@@ -63,6 +63,7 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_FlameTower);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_StoneGenerator);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_WoodGenerator);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_DefenseWorkshop);
 
 	// --- Player classes (chosen before each match) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Class);
@@ -85,4 +86,16 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type_Ranged);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type_Magic);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type_Boss);
+
+	/** The last part of a tag, for UI text: "Resource.Wood" -> "Wood", "Ammo.9mm" -> "9mm". */
+	inline FString GetShortName(const FGameplayTag& Tag)
+	{
+		FString Name = Tag.GetTagName().ToString();
+		int32 LastDot = INDEX_NONE;
+		if (Name.FindLastChar(TEXT('.'), LastDot))
+		{
+			Name.RightChopInline(LastDot + 1);
+		}
+		return Name;
+	}
 }

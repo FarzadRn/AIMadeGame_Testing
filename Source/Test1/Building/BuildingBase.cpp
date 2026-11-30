@@ -7,7 +7,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
-#include "NavigationSystem.h"
 #include "Stats/StatsComponent.h"
 #include "UI/EnemyHealthBarWidget.h"
 
@@ -18,15 +17,7 @@ ABuildingBase::ABuildingBase()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);
 	Mesh->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
-	Mesh->SetCanEverAffectNavigation(false);
-
-	NavObstacle = CreateDefaultSubobject<UBoxComponent>(TEXT("NavObstacle"));
-	NavObstacle->SetupAttachment(Mesh);
-	NavObstacle->SetUsingAbsoluteScale(true);
-	NavObstacle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	NavObstacle->SetGenerateOverlapEvents(false);
-	NavObstacle->SetCanEverAffectNavigation(true);
-	NavObstacle->bDynamicObstacle = true;
+	Mesh->SetCanEverAffectNavigation(true);
 
 	Stats = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	Stats->SetTeam(ECombatTeam::Player);
@@ -49,12 +40,6 @@ void ABuildingBase::BeginPlay()
 
 	Stats->OnHealthChanged.AddDynamic(this, &ABuildingBase::HandleHealthChanged);
 	Stats->OnDeath.AddDynamic(this, &ABuildingBase::HandleDeath);
-
-	if (NavObstacle->CanEverAffectNavigation())
-	{
-		FitBoxToFootprint(*NavObstacle, GetMeshHeight());
-		FNavigationSystem::UpdateComponentData(*NavObstacle);
-	}
 }
 
 const FBuildingRow* ABuildingBase::GetBuildingData() const
@@ -66,6 +51,12 @@ FGameplayTag ABuildingBase::GetBuildingTag() const
 {
 	const FBuildingRow* Data = GetBuildingData();
 	return Data ? Data->BuildingTag : FGameplayTag();
+}
+
+TArray<FResourceCost> ABuildingBase::GetRefundCosts() const
+{
+	const FBuildingRow* Data = GetBuildingData();
+	return Data ? Data->Costs : TArray<FResourceCost>();
 }
 
 FVector ABuildingBase::GetPivotOffset() const

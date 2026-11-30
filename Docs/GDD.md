@@ -271,8 +271,22 @@ Buildings snap to a floor grid, cost resources, have health, and can be attacked
 | Flame tower | Fire cone, damage over time | Builder branch, later node |
 | Stone generator | +X Stone per second | Builder branch, later node |
 | Wood generator | +X Wood per second | Builder branch, later node |
+| Defense workshop | Sells match upgrades for defensive structures | Builder: Gun turret talent |
+
+Phase 9 talent rows: Builder_FlameTower, Builder_StoneGenerator, Builder_WoodGenerator (cost 2 each, parent Builder_GunTurret, grid (0,-2), (-1,-2), (1,-2)).
+Placeholder numbers: gun turret 1x1, 10 Stone + 5 Iron, 200 health, 8 damage, 2 shots/s, 15 m range. Flame tower 1x1, 10 Stone + 10 Iron, 200 health, 45 degree cone, 6 m range, 5 damage/s plus Fire (3 damage/s for 3 s). Stone generator 2x2, 20 Wood + 10 Stone, 300 health. Wood generator 2x2, 20 Stone + 5 Iron, 300 health.
 
 - Gun turret and flame tower are **one turret class** with different attack data.
+- Turrets target the nearest living enemy in range and in line of sight. More targeting options come later.
+- Line of sight is blocked by walls and other buildings, including the player's own. A later upgrade may let towers be built taller (on a column) to shoot over walls.
+- The flame tower hits every enemy in its cone and applies Fire (refreshing its duration).
+- No cap on how many of each building can be built; costs are the limit.
+- Generators add their resource every second, with the same "+n" floating text as other gains.
+- Each generator is upgraded on its own (only that one generator, however many of the type exist): aiming at one shows a prompt like "[E] Upgrade: 10 Wood, +2 Stone/s"; E buys the next level if affordable. Levels and costs are data per generator type (Default 3 levels: +1, +2, +3 per second).
+- Each generator shows its own "+n" floating text every second.
+- Removing a building refunds 50% of everything spent on it, upgrades included.
+- **Defense workshop:** a building (2x2, Default 15 Wood + 10 Stone) unlocked by the Builder: Gun turret talent. E opens a menu like the crafting table's with upgrades only, for the match. It sells mechanics for defensive structures (for example taller towers that shoot over walls, ricochet shots), each one available only once its talent is owned. Stat upgrades (damage, health, range) come from talents and are permanent. Upgrades are data rows (DT_DefenseUpgrades): cost, max purchases, required talent tag, effects (unlock tags, optionally stat modifiers).
+- Turret visuals: the code turns an optional Head part toward the target and fires a Blueprint event on each attack; effects and sounds are assets.
 - Talent upgrades for turrets (damage, area, multishot, ricochet) are modifiers scoped by GameplayTag to a building type and apply to every building of that type.
 - Wall and spike trap come free with the Workshop talent; they are not separate talent nodes.
 - All costs, health, damage, ranges: data.

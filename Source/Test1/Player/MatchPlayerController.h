@@ -13,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Items/CraftingComponent.h"
 #include "MatchPlayerController.generated.h"
 
 class UCraftingMenuWidget;
@@ -34,8 +35,8 @@ public:
 
 	void OpenPauseMenu();
 	void ClosePauseMenu();
-	/** Slows time and shows the crafting menu for this table. */
-	void OpenCraftingMenu(AActor& CraftingTable);
+	/** Slows time and shows the crafting menu for this table (or the Defense workshop's version). */
+	void OpenCraftingMenu(AActor& CraftingTable, ECraftingMenuMode Mode = ECraftingMenuMode::CraftingTable);
 	void CloseCraftingMenu();
 	bool IsCraftingMenuOpen() const { return bCraftingMenuOpen; }
 

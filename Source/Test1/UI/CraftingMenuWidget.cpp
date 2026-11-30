@@ -16,24 +16,14 @@
 namespace
 {
 	constexpr int32 CardsPerRow = 3;
-	const FVector2D CardSize(250.f, 170.f);
+	const FVector2D CraftCardSize(250.f, 170.f);
 
-	const FLinearColor CardBackground(0.13f, 0.13f, 0.15f);
+	const FLinearColor CraftCardBackground(0.13f, 0.13f, 0.15f);
 	const FLinearColor AffordableOutline(1.f, 0.78f, 0.1f);
 	const FLinearColor TooExpensiveOutline(0.8f, 0.2f, 0.15f);
 	const FLinearColor MaxedOutline(0.22f, 0.36f, 0.22f);
-	const FLinearColor MutedText(0.65f, 0.65f, 0.65f);
+	const FLinearColor CraftMutedText(0.65f, 0.65f, 0.65f);
 
-	FString ResourceName(const FGameplayTag& Tag)
-	{
-		FString Name = Tag.GetTagName().ToString();
-		int32 LastDot = INDEX_NONE;
-		if (Name.FindLastChar(TEXT('.'), LastDot))
-		{
-			Name.RightChopInline(LastDot + 1);
-		}
-		return Name;
-	}
 }
 
 // --- Craft button ---
@@ -61,11 +51,12 @@ void UCraftingMenuWidget::BuildLayout()
 {
 	UVerticalBox* Box = BuildCenteredMenuLayout();
 
-	AddToVerticalBox(Box, MakeText(TEXT("Crafting table"), 32), HAlign_Center, FMargin(0.f, 0.f, 0.f, 4.f));
+	TitleText = MakeText(TEXT("Crafting table"), 32);
+	AddToVerticalBox(Box, TitleText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 4.f));
 	ResourcesText = MakeText(TEXT(""), 16);
 	AddToVerticalBox(Box, ResourcesText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 12.f));
 
-	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
 	UButton* CraftTabButton = MakeButton(TEXT("Craft"));
 	UButton* UpgradesTabButton = MakeButton(TEXT("Upgrades"));
 	CraftTabButton->OnClicked.AddDynamic(this, &UCraftingMenuWidget::HandleCraftTabClicked);
@@ -104,8 +95,17 @@ void UCraftingMenuWidget::NativeConstruct()
 		Resources->OnResourceChanged.AddUniqueDynamic(this, &UCraftingMenuWidget::HandleResourceChanged);
 	}
 
+	const bool bWorkshop = Mode == ECraftingMenuMode::DefenseWorkshop;
+	TitleText->SetText(FText::FromString(bWorkshop ? TEXT("Defense workshop") : TEXT("Crafting table")));
+	Tabs->SetVisibility(bWorkshop ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	TabSwitcher->SetActiveWidgetIndex(0);
+	LastCardsSignature.Reset();
 	Rebuild();
+}
+
+void UCraftingMenuWidget::SetMode(ECraftingMenuMode NewMode)
+{
+	Mode = NewMode;
 }
 
 UCraftingComponent* UCraftingMenuWidget::GetCrafting() const
@@ -151,8 +151,34 @@ void UCraftingMenuWidget::Rebuild()
 		FMath::FloorToInt(Resources->GetResourceAmount(Test1Tags::Resource_Stone)),
 		FMath::FloorToInt(Resources->GetResourceAmount(Test1Tags::Resource_Iron)))));
 
-	FillGrid(CraftGrid, Crafting->GetCraftOptions(), TEXT(""));
-	FillGrid(UpgradeGrid, Crafting->GetUpgradeOptions(), TEXT("Craft a gun to see its upgrades."));
+	const bool bWorkshop = Mode == ECraftingMenuMode::DefenseWorkshop;
+	const TArray<FCraftOption> FirstOptions = bWorkshop ? Crafting->GetDefenseUpgradeOptions() : Crafting->GetCraftOptions();
+	const TArray<FCraftOption> SecondOptions = bWorkshop ? TArray<FCraftOption>() : Crafting->GetUpgradeOptions();
+
+	// Rebuilding the cards would cancel a click in progress, and generators add resources every
+	// second, so the cards are only rebuilt when something on them changes.
+	FString Signature;
+	for (const TArray<FCraftOption>* Options : {&FirstOptions, &SecondOptions})
+	{
+		for (const FCraftOption& Option : *Options)
+		{
+			Signature += FString::Printf(TEXT("%s|%s|%d%d;"), *Option.Category.ToString(), *Option.Name.ToString(),
+				Option.bMaxed ? 1 : 0, Resources->CanAfford(Option.Costs) ? 1 : 0);
+			for (const FResourceCost& Cost : Option.Costs)
+			{
+				Signature += Resources->HasEnoughResource(Cost.ResourceTag, Cost.Amount) ? TEXT("1") : TEXT("0");
+			}
+		}
+		Signature += TEXT("#");
+	}
+	if (Signature == LastCardsSignature)
+	{
+		return;
+	}
+	LastCardsSignature = Signature;
+
+	FillGrid(CraftGrid, FirstOptions, bWorkshop ? TEXT("No upgrades yet. Builder talents unlock them.") : TEXT(""));
+	FillGrid(UpgradeGrid, SecondOptions, TEXT("Craft a gun to see its upgrades."));
 }
 
 void UCraftingMenuWidget::FillGrid(UUniformGridPanel* Grid, const TArray<FCraftOption>& Options, const FString& EmptyMessage)
@@ -160,7 +186,7 @@ void UCraftingMenuWidget::FillGrid(UUniformGridPanel* Grid, const TArray<FCraftO
 	Grid->ClearChildren();
 	if (Options.IsEmpty())
 	{
-		Grid->AddChildToUniformGrid(MakeText(EmptyMessage, 18, MutedText), 0, 0);
+		Grid->AddChildToUniformGrid(MakeText(EmptyMessage, 18, CraftMutedText), 0, 0);
 		return;
 	}
 
@@ -177,12 +203,12 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 	const bool bCanCraft = !Option.bMaxed && bAffordable;
 
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	AddToVerticalBox(Content, MakeText(Option.Category.ToString(), 12, MutedText), HAlign_Left, FMargin(0.f));
+	AddToVerticalBox(Content, MakeText(Option.Category.ToString(), 12, CraftMutedText), HAlign_Left, FMargin(0.f));
 	AddToVerticalBox(Content, MakeText(Option.Name.ToString(), 18), HAlign_Left, FMargin(0.f, 2.f));
 
 	if (!Option.Detail.IsEmpty())
 	{
-		UTextBlock* Detail = MakeText(Option.Detail.ToString(), 12, MutedText);
+		UTextBlock* Detail = MakeText(Option.Detail.ToString(), 12, CraftMutedText);
 		Detail->SetAutoWrapText(true);
 		AddToVerticalBox(Content, Detail, HAlign_Left, FMargin(0.f, 0.f, 0.f, 2.f));
 	}
@@ -192,7 +218,7 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 		for (const FResourceCost& Cost : Option.Costs)
 		{
 			const FLinearColor CostColor = Resources.HasEnoughResource(Cost.ResourceTag, Cost.Amount) ? GetResourceColor(Cost.ResourceTag) : UIColors::Danger;
-			const FString CostLine = FString::Printf(TEXT("%s: %d"), *ResourceName(Cost.ResourceTag), Cost.Amount);
+			const FString CostLine = FString::Printf(TEXT("%s: %d"), *Test1Tags::GetShortName(Cost.ResourceTag), Cost.Amount);
 			AddToVerticalBox(Content, MakeText(CostLine, 13, CostColor), HAlign_Left, FMargin(0.f));
 		}
 	}
@@ -209,7 +235,7 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 	}
 
 	UBorder* Inner = WidgetTree->ConstructWidget<UBorder>();
-	Inner->SetBrushColor(CardBackground);
+	Inner->SetBrushColor(CraftCardBackground);
 	Inner->SetPadding(FMargin(10.f, 8.f));
 	Inner->AddChild(Content);
 
@@ -218,7 +244,7 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 	Outline->SetPadding(FMargin(Option.bMaxed ? 2.f : 3.f));
 	Outline->AddChild(Inner);
 
-	USizeBox* SizedCard = MakeSized(Outline, CardSize.X, CardSize.Y);
+	USizeBox* SizedCard = MakeSized(Outline, CraftCardSize.X, CraftCardSize.Y);
 	if (Option.bMaxed)
 	{
 		SizedCard->SetRenderOpacity(0.7f);

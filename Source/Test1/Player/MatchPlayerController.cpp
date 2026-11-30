@@ -165,7 +165,7 @@ void AMatchPlayerController::HandleMatchEnded(bool bVictory)
 	SetMenuMode(true);
 }
 
-void AMatchPlayerController::OpenCraftingMenu(AActor& CraftingTable)
+void AMatchPlayerController::OpenCraftingMenu(AActor& CraftingTable, ECraftingMenuMode Mode)
 {
 	APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(GetPawn());
 	if (bCraftingMenuOpen || !PlayerCharacter)
@@ -178,6 +178,7 @@ void AMatchPlayerController::OpenCraftingMenu(AActor& CraftingTable)
 	{
 		CraftingMenuWidget = CreateWidget<UCraftingMenuWidget>(this, UCraftingMenuWidget::StaticClass());
 	}
+	CraftingMenuWidget->SetMode(Mode);
 	CraftingMenuWidget->AddToViewport(MenuZOrder);
 
 	PlayerCharacter->SetInputBlockedByMenu(true);

@@ -76,6 +76,10 @@ void UBuildComponent::FindAvailableBuildings()
 		}
 
 		AvailableRows.Add(RowName);
+		if (Icons.Contains(RowName))
+		{
+			continue;
+		}
 		if (Row->IconOverride)
 		{
 			Icons.Add(RowName, Row->IconOverride);
@@ -85,6 +89,18 @@ void UBuildComponent::FindAvailableBuildings()
 			Icons.Add(RowName, GeneratedIcon);
 		}
 	}
+}
+
+void UBuildComponent::RefreshAvailableBuildings()
+{
+	AvailableRows.Reset();
+	FindAvailableBuildings();
+	SelectedIndex = AvailableRows.IsEmpty() ? 0 : FMath::Min(SelectedIndex, AvailableRows.Num() - 1);
+	if (bInBuildMode)
+	{
+		ApplySelectionToPreview();
+	}
+	OnBuildSelectionChanged.Broadcast();
 }
 
 // --- Selection ---
@@ -361,13 +377,17 @@ void UBuildComponent::RemoveAimedBuilding()
 		return;
 	}
 
-	UResourcesComponent* Resources = GetOwnerResources();
-	const FBuildingRow* Row = Building->GetBuildingData();
-	if (Resources && Row)
+	if (UResourcesComponent* Resources = GetOwnerResources())
 	{
-		for (const FResourceCost& Cost : Row->Costs)
+		// Total per resource first, so rounding down happens once per resource.
+		TMap<FGameplayTag, int32> SpentPerResource;
+		for (const FResourceCost& Cost : Building->GetRefundCosts())
 		{
-			Resources->AddResource(Cost.ResourceTag, FMath::FloorToFloat(Cost.Amount * RemoveRefundFraction));
+			SpentPerResource.FindOrAdd(Cost.ResourceTag) += Cost.Amount;
+		}
+		for (const TPair<FGameplayTag, int32>& Spent : SpentPerResource)
+		{
+			Resources->AddResource(Spent.Key, FMath::FloorToFloat(Spent.Value * RemoveRefundFraction));
 		}
 	}
 	Building->Destroy();

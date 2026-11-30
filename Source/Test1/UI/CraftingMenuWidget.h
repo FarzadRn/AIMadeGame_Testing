@@ -1,6 +1,7 @@
 // CraftingMenuWidget.h
 // UCraftingMenuWidget: the crafting table's menu, built in C++ (see Docs/GDD.md, UI screens).
-// Two tabs of cards, listed by UCraftingComponent: Craft and Upgrades. A card's outline is gold if
+// Two tabs of cards, listed by UCraftingComponent: Craft and Upgrades. The Defense workshop uses
+// it too, with one grid of defense upgrades and no tabs (SetMode). A card's outline is gold if
 // affordable (with a Craft button), red if not, dull green if maxed. Rebuilds whenever resources
 // or crafted things change. Opened and closed by AMatchPlayerController.
 
@@ -13,6 +14,7 @@
 #include "CraftingMenuWidget.generated.h"
 
 class UCraftingMenuWidget;
+class UHorizontalBox;
 class UResourcesComponent;
 class UUniformGridPanel;
 class UWidgetSwitcher;
@@ -42,6 +44,9 @@ class TEST1_API UCraftingMenuWidget : public UCodeBuiltWidget
 public:
 	void CraftOption(const FCraftOption& Option);
 
+	/** Call before adding to the viewport: crafting table (tabs) or defense workshop (upgrades only). */
+	void SetMode(ECraftingMenuMode NewMode);
+
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;
@@ -62,8 +67,13 @@ private:
 	void FillGrid(UUniformGridPanel* Grid, const TArray<FCraftOption>& Options, const FString& EmptyMessage);
 	UWidget* MakeCard(const FCraftOption& Option, const UResourcesComponent& Resources);
 
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
+	UPROPERTY(Transient) TObjectPtr<UHorizontalBox> Tabs;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ResourcesText;
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> TabSwitcher;
 	UPROPERTY(Transient) TObjectPtr<UUniformGridPanel> CraftGrid;
 	UPROPERTY(Transient) TObjectPtr<UUniformGridPanel> UpgradeGrid;
+
+	ECraftingMenuMode Mode = ECraftingMenuMode::CraftingTable;
+	FString LastCardsSignature;
 };

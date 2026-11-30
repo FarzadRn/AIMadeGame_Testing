@@ -36,6 +36,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Crafting", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.GunUpgradeRow"))
 	TSoftObjectPtr<UDataTable> GunUpgradeTable;
 
+	/** DT_DefenseUpgrades (row struct DefenseUpgradeRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Building", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.DefenseUpgradeRow"))
+	TSoftObjectPtr<UDataTable> DefenseUpgradeTable;
+
 	/** DT_Buildings (row struct BuildingRow). */
 	UPROPERTY(Config, EditAnywhere, Category = "Building", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.BuildingRow"))
 	TSoftObjectPtr<UDataTable> BuildingTable;

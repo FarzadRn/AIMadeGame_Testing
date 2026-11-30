@@ -34,6 +34,9 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	/** Re-reads which buildings the owner has unlocked (after an upgrade grants a building tag). */
+	void RefreshAvailableBuildings();
+
 	/** Returns false if no building is unlocked. */
 	bool EnterBuildMode();
 	void ExitBuildMode();

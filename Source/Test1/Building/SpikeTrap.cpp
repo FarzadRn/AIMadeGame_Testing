@@ -14,7 +14,7 @@ namespace
 
 ASpikeTrap::ASpikeTrap()
 {
-	NavObstacle->SetCanEverAffectNavigation(false);
+	Mesh->SetCanEverAffectNavigation(false);
 
 	// The interact and remove traces can still hit it; nothing collides with it physically.
 	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);

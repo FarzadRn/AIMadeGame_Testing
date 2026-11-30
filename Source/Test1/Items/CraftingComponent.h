@@ -5,6 +5,7 @@
 // Craft tab: the next melee form, next armor form and next pickaxe level above the current ones,
 // each unlocked gun not yet made, and one magazine of ammo per owned gun.
 // Upgrades tab: gun upgrades for owned guns; their stat modifiers last only for the match.
+// Defense workshop: DT_DefenseUpgrades rows whose talent is owned; their effects last for the match.
 // Also grants Mythical armor (boss drop) and remembers which guns the player owns.
 
 #pragma once
@@ -29,7 +30,17 @@ enum class ECraftOptionType : uint8
 	PickaxeLevel,
 	Gun,
 	Ammo,
-	GunUpgrade
+	GunUpgrade,
+	DefenseUpgrade
+};
+
+/** Which building opened the crafting menu. */
+enum class ECraftingMenuMode : uint8
+{
+	/** Craft and Upgrades (guns) tabs. */
+	CraftingTable,
+	/** Defense upgrades only. */
+	DefenseWorkshop
 };
 
 /** One card in the crafting menu. */
@@ -56,6 +67,9 @@ public:
 	TArray<FCraftOption> GetCraftOptions() const;
 	TArray<FCraftOption> GetUpgradeOptions() const;
 
+	/** Defense workshop upgrades whose required talent the player owns. */
+	TArray<FCraftOption> GetDefenseUpgradeOptions() const;
+
 	/** Pays for and applies an option. Returns false if it can't be afforded or no longer applies. */
 	bool Craft(const FCraftOption& Option);
 
@@ -77,6 +91,7 @@ private:
 
 	bool ApplyOption(const FCraftOption& Option);
 	void ApplyGunUpgrade(FName RowName);
+	void ApplyDefenseUpgrade(FName RowName);
 
 	UMeleeAttackComponent* GetMelee() const;
 	UResourcesComponent* GetResources() const;
@@ -88,4 +103,7 @@ private:
 
 	/** Upgrade row name -> times bought this match. */
 	TMap<FName, int32> UpgradePurchases;
+
+	/** Defense upgrade row name -> times bought this match. */
+	TMap<FName, int32> DefensePurchases;
 };
