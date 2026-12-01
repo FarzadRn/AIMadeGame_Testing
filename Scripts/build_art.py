@@ -343,9 +343,16 @@ class Builder:
             slots.append(slot)
         static_mesh.set_editor_property("static_materials", slots)
         if collision:
-            # The editor subsystem is missing in commandlets; the older library does the same.
-            mesh_editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
-            mesh_editor.add_simple_collisions(static_mesh, unreal.ScriptCollisionShapeType.BOX)
+            # One convex hull around the whole mesh (add_simple_collisions silently does nothing in
+            # commandlets). Blocks movement, interaction traces and shapes the navmesh.
+            hull = unreal.GeometryScriptCollisionFromMeshOptions()
+            hull.method = unreal.GeometryScriptCollisionGenerationMethod.CONVEX_HULLS
+            for key, value in (("simplify_hulls", True), ("convex_hull_target_face_count", 24)):
+                try:
+                    hull.set_editor_property(key, value)
+                except Exception:
+                    log("ART collision option missing: %s" % key)
+            unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(self.mesh, static_mesh, hull)
         assets.save_loaded_asset(static_mesh)
         return static_mesh
 
