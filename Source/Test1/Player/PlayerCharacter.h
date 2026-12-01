@@ -14,6 +14,7 @@
 // - UnlockedTags holds the class and everything granted by talents (e.g. Mechanic.Melee.SwingArea),
 //   filled by UMetaProgressionSubsystem at match start, and is exposed through
 //   IGameplayTagAssetInterface so components can check them.
+// - PlayerGlow: a soft light of a few meters around the player.
 // - GunViewMesh (on the camera) shows the selected gun's ViewMesh; hidden with no gun selected.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
 
@@ -28,6 +29,7 @@
 class UBuildComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UPointLightComponent;
 class UCraftingComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -99,6 +101,10 @@ protected:
 	/** Short muzzle flash at the tip of the gun model on each shot. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> GunMuzzleFlash;
+
+	/** Soft light of a few meters around the player (Docs/GDD.md, Lighting). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UPointLightComponent> PlayerGlow;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStatsComponent> StatsComponent;

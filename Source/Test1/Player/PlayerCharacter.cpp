@@ -27,6 +27,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Components/PointLightComponent.h"
 #include "TimerManager.h"
 #include "Items/GunTypes.h"
 
@@ -37,6 +38,8 @@ namespace
 	/** Muzzle position in the gun model's own space (gun models point along +X). */
 	const FVector GunViewMuzzle(20.f, 0.f, 5.5f);
 	constexpr float MuzzleFlashSeconds = 0.05f;
+	constexpr float PlayerGlowCandelas = 16.f;
+	constexpr float PlayerGlowRadiusCm = 850.f;
 }
 
 APlayerCharacter::APlayerCharacter()
@@ -65,6 +68,15 @@ APlayerCharacter::APlayerCharacter()
 	GunMuzzleFlash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunMuzzleFlash->SetCastShadow(false);
 	GunMuzzleFlash->SetVisibility(false);
+
+	PlayerGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("PlayerGlow"));
+	PlayerGlow->SetupAttachment(GetCapsuleComponent());
+	PlayerGlow->SetRelativeLocation(FVector(0.f, 0.f, 40.f));
+	PlayerGlow->SetIntensityUnits(ELightUnits::Candelas);
+	PlayerGlow->SetIntensity(PlayerGlowCandelas);
+	PlayerGlow->SetAttenuationRadius(PlayerGlowRadiusCm);
+	PlayerGlow->SetLightColor(FLinearColor(1.f, 0.86f, 0.7f));
+	PlayerGlow->SetCastShadows(false);
 
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));

@@ -10,6 +10,7 @@
 # 100 cm along +X, 50 cm end radius. Projectiles point along +X.
 
 import json
+import math
 import os
 import sys
 
@@ -194,23 +195,59 @@ def build_fire(fire_texture):
     return m
 
 
+def build_flame(fire_texture, shape_texture):
+    """Additive flame sprite: rising fire noise inside a teardrop shape (fixtures, burning enemies)."""
+    m = new_material("M_Flame")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("used_with_particle_sprites", True)
+    shape = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0, parameter_name="Shape", texture=shape_texture)
+    pan = expr(m, unreal.MaterialExpressionPanner, -900, 250, speed_x=0.05, speed_y=0.9)
+    noise = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 250, parameter_name="Texture", texture=fire_texture)
+    link(pan, "", noise, "UVs")
+    color = expr(m, unreal.MaterialExpressionVectorParameter, -700, 500, parameter_name="Color", default_value=unreal.LinearColor(5, 2.2, 0.6, 1))
+    body = expr(m, unreal.MaterialExpressionMultiply, -450, 100)
+    link(shape, "RGB", body, "A")
+    link(noise, "RGB", body, "B")
+    out = expr(m, unreal.MaterialExpressionMultiply, -250, 200)
+    link(body, "", out, "A")
+    link(color, "", out, "B")
+    MEL.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish(m)
+    return m
+
+
 def build_sprite(default_texture):
-    """Unlit translucent enemy sprite (masked did not cut out on the billboard sprite path). Glow (0/1) adds GlowColor for wave enemies."""
+    """Lit translucent enemy sprite (masked did not cut out on the billboard sprite path): enemies
+    are lit by the scene and can hide in shadows. Glow (0/1, wave enemies) adds a very soft self-glow
+    so a stuck wave enemy can still be found in the dark."""
     m = new_material("M_EnemySprite")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     m.set_editor_property("two_sided", True)
     m.set_editor_property("used_with_particle_sprites", True)
     sample = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0, parameter_name="Texture", texture=default_texture)
     glow = expr(m, unreal.MaterialExpressionScalarParameter, -700, 250, parameter_name="Glow", default_value=0.0)
     glow_color = expr(m, unreal.MaterialExpressionVectorParameter, -700, 350, parameter_name="GlowColor", default_value=unreal.LinearColor(0.8, 0.1, 0.05, 1))
-    glow_term = expr(m, unreal.MaterialExpressionMultiply, -500, 300)
-    link(glow, "", glow_term, "A")
-    link(glow_color, "", glow_term, "B")
-    out = expr(m, unreal.MaterialExpressionAdd, -350, 0)
-    link(sample, "RGB", out, "A")
-    link(glow_term, "", out, "B")
-    MEL.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = expr(m, unreal.MaterialExpressionConstant, -500, 150, r=0.9)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    # soft glow = Glow * (0.3 * sprite colour + 0.15 * GlowColor)
+    tinted = expr(m, unreal.MaterialExpressionMultiply, -500, 220)
+    link(sample, "RGB", tinted, "A")
+    link(expr(m, unreal.MaterialExpressionConstant, -700, 200, r=0.3), "", tinted, "B")
+    rim = expr(m, unreal.MaterialExpressionMultiply, -500, 320)
+    link(glow_color, "", rim, "A")
+    link(expr(m, unreal.MaterialExpressionConstant, -700, 420, r=0.15), "", rim, "B")
+    glow_sum = expr(m, unreal.MaterialExpressionAdd, -400, 270)
+    link(tinted, "", glow_sum, "A")
+    link(rim, "", glow_sum, "B")
+    glow_term = expr(m, unreal.MaterialExpressionMultiply, -300, 270)
+    link(glow_sum, "", glow_term, "A")
+    link(glow, "", glow_term, "B")
+    MEL.connect_material_property(glow_term, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     # Cut out by color, not alpha: sprite backgrounds are pure black and every drawn pixel
     # (outline included) is brighter. Robust even if a texture's alpha gets compressed away.
     weights = expr(m, unreal.MaterialExpressionConstant3Vector, -500, 500, constant=unreal.LinearColor(20, 20, 20, 1))
@@ -244,6 +281,7 @@ def build_materials(t):
     surface = build_surface(t["T_Rock"])
     fire_mat = build_fire(t["T_Fire"])
     sprite = build_sprite(t["T_Enemy_Melee"])
+    flame = build_flame(t["T_Fire"], t["T_FlameShape"])
     mi = {
         # level (world aligned, TileSize = cm per texture repeat)
         "Floor": instance("MI_Floor", world, t["T_StoneTiles"], {"TileSize": 500}),
@@ -269,7 +307,7 @@ def build_materials(t):
         # small effects (AEffectBurst, burning enemies)
         "FxSpark": instance("MI_FX_Spark", fire_mat, t["T_Fire"], vectors={"Color": (10.0, 5.0, 1.5, 1)}),
         "FxHarvest": instance("MI_FX_Harvest", fire_mat, t["T_Fire"], vectors={"Color": (9.0, 9.0, 5.0, 1)}),
-        "FxBurn": instance("MI_FX_Burn", fire_mat, t["T_Fire"], vectors={"Color": (4.0, 1.6, 0.4, 1)}),
+        "FxBurn": instance("MI_FX_Burn", flame, t["T_Fire"], vectors={"Color": (6.0, 2.6, 0.7, 1)}),
         "FxDust": instance("MI_FX_Dust", surface, t["T_Rock"], {"Roughness": 1.0}, {"Tint": (0.9, 0.85, 0.78, 1)}),
         # Level 2 (The Sunken Forge)
         "Lava": instance("MI_Lava", surface, t["T_Fire"], {"Roughness": 0.6, "UVScale": 1.5}, {"EmissiveColor": (6.0, 2.2, 0.6, 1)}),
@@ -390,6 +428,10 @@ class Builder:
 
 ALONG_X = R(pitch=-90.0)          # turns a +Z primitive to point along +X
 ALONG_Y = R(pitch=-90.0, yaw=90.0)
+
+
+def materials_lava(mi):
+    return mi["Lava"]
 
 
 def build_meshes(mi):
@@ -547,6 +589,32 @@ def build_meshes(mi):
     b = Builder()                                           # effect particle: 10 cm, centered
     b.box(0, 0, 0, -5, 10, 10, 10)
     m["Particle"] = b.save("SM_Particle", [mi["FxSpark"]], collision=False)
+
+    # ---- light fixtures (ALightFixture); flame offsets are set by Scripts/build_lighting.py
+    b = Builder()                                           # wall torch: back plate on the wall, points along +X
+    b.box(0, 2, 0, -15, 4, 14, 30)                          # wall plate
+    b.box(0, 14, 0, -4, 24, 4, 4)                           # arm
+    b.cyl(1, 26, 0, -20, 3, 60, 8)                          # wooden handle
+    b.cyl(0, 26, 0, 24, 6, 18, 8)                           # iron cup / wrapped head
+    m["WallTorch"] = b.save("SM_WallTorch", [mi["Iron"], mi["WoodDark"]], collision=False)
+
+    b = Builder()                                           # brazier: tripod, bowl, glowing coals (~1 m)
+    for i in range(3):
+        angle = i * 120.0
+        rad = math.radians(angle)
+        b.box(0, math.cos(rad) * 18, math.sin(rad) * 18, 0, 6, 6, 80, R(yaw=angle, pitch=-10))
+    b.cone(0, 0, 0, 70, 16, 42, 26, 12)                     # bowl, opening upward
+    b.cyl(1, 0, 0, 92, 36, 4, 12)                           # coals
+    m["Brazier"] = b.save("SM_Brazier", [mi["Iron"], materials_lava(mi)])
+
+    b = Builder()                                           # hanging lantern: pivot at the top (ceiling point)
+    b.cyl(0, 0, 0, -80, 1.5, 80, 6)                         # chain
+    b.box(0, 0, 0, -84, 26, 26, 4)                          # cage top
+    b.box(0, 0, 0, -124, 26, 26, 4)                         # cage bottom
+    for x, y in ((-12, -12), (12, -12), (-12, 12), (12, 12)):
+        b.box(0, x, y, -122, 3, 3, 38)                      # cage bars
+    b.box(1, 0, 0, -118, 14, 14, 26)                        # glowing core
+    m["Lantern"] = b.save("SM_Lantern", [mi["Iron"], materials_lava(mi)], collision=False)
 
     b = Builder()                                           # arrow, along +X, centered
     b.cyl(0, -40, 0, 0, 1.5, 68, 6, ALONG_X)

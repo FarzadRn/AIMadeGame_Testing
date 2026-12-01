@@ -232,6 +232,17 @@ def fire(path, size=256):
     render_rgb(path, size, shade)
 
 
+def flame_shape(path, size=128):
+    """Grey teardrop on black (additive: black is invisible), flame pointing up (v = 0 is the top)."""
+    def shade(x, y):
+        u, v = (x + 0.5) / size, (y + 0.5) / size
+        half_width = 0.36 * (v ** 0.8)                     # narrow tip at the top, wide at the bottom
+        across = 1.0 - min(1.0, abs(u - 0.5) / max(half_width, 1e-3))
+        bottom_fade = 1.0 - max(0.0, (v - 0.8) / 0.2)       # round off the base
+        k = max(0.0, across) ** 0.8 * bottom_fade * (0.35 + 0.65 * v)
+        return (k, k, k)
+    render_rgb(path, size, shade)
+
 # ---------------------------------------------------------------- enemy sprites
 
 class Shape:
@@ -402,6 +413,7 @@ ALL = {
     "T_Metal": metal,
     "T_Crystal": crystal,
     "T_Fire": fire,
+    "T_FlameShape": flame_shape,
     "T_Enemy_Melee": sprite_melee,
     "T_Enemy_Ranged": sprite_ranged,
     "T_Enemy_Magic": sprite_magic,
