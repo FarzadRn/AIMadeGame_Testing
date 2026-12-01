@@ -47,6 +47,14 @@ AEnemyBase::AEnemyBase()
 	Sprite->SetupAttachment(GetCapsuleComponent());
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprite->SetCastShadow(false);
+
+	SpriteHitbox = CreateDefaultSubobject<UCapsuleComponent>(TEXT("SpriteHitbox"));
+	SpriteHitbox->SetupAttachment(GetCapsuleComponent());
+	SpriteHitbox->SetCanEverAffectNavigation(false);
+	SpriteHitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SpriteHitbox->SetCollisionObjectType(ECC_Pawn);
+	SpriteHitbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	SpriteHitbox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
 void AEnemyBase::OnConstruction(const FTransform& Transform)
@@ -387,15 +395,20 @@ void AEnemyBase::SetupSprite()
 		return;
 	}
 
-	// The Blueprint's mesh parts stay for collision (shots and turrets hit them) but are not drawn.
+	// The Blueprint's mesh parts are replaced by the sprite and its hitbox.
 	TInlineComponentArray<UStaticMeshComponent*> MeshParts(this);
 	for (UStaticMeshComponent* MeshPart : MeshParts)
 	{
 		MeshPart->SetHiddenInGame(true);
+		MeshPart->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 
 	// Sizes are in the capsule's local space, so the sprite follows the actor scale (type size, death shrink).
 	const float Height = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 2.f * SpriteHeightScale;
 	SpriteMaterialInstance = UMaterialInstanceDynamic::Create(SpriteMaterial, this);
 	Sprite->AddElement(SpriteMaterialInstance, nullptr, false, Height * SpriteWidthToHeight, Height, nullptr);
+
+	// Same size as the sprite (local space too, so it scales with the actor like the sprite).
+	SpriteHitbox->SetCapsuleSize(Height * SpriteWidthToHeight * 0.5f, Height * 0.5f);
+	SpriteHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 }

@@ -13,7 +13,9 @@
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
 // - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
 // - Look: a camera-facing sprite (SpriteMaterial, a texture with alpha) sized to the capsule.
-//   When a sprite is set, the Blueprint's own mesh parts are hidden but keep their collision.
+//   When a sprite is set, the Blueprint's own mesh parts are hidden and lose their collision; hits
+//   use SpriteHitbox instead: an upright capsule exactly as wide and tall as the sprite. The sprite
+//   always faces the camera and a capsule looks the same from every side, so they always match.
 // - Wave enemies get the wave overlay material (ApplyWaveOverlay). With a sprite, the overlay
 //   becomes the sprite material's Glow parameter instead.
 
@@ -28,6 +30,7 @@
 class APawn;
 class UMaterialInterface;
 class UMaterialBillboardComponent;
+class UCapsuleComponent;
 class UMaterialInstanceDynamic;
 class UStatsComponent;
 class UWidgetComponent;
@@ -108,6 +111,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UMaterialBillboardComponent> Sprite;
+
+	/** Query-only hit shape matching the sprite (gun traces, melee, turrets). Off without a sprite. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCapsuleComponent> SpriteHitbox;
 
 	/** Camera-facing look (masked material with Texture, Glow and GlowColor parameters). Empty = keep the mesh parts. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look")
