@@ -17,10 +17,9 @@ HALL
 - One NavMeshBoundsVolume covering the whole hall, including ledge tops.
 
 RUINS (from the ring to the outer walls)
-- Coverage: 35% of the ruins zone floor on average.
+- Piece counts (revised 2026-12-01, the 35% coverage version was too crowded): 250 rubble piles, 38 broken walls, 20 pillars (about 17% of the ruins floor).
 - Density increases gently toward the edges: edges about 1.5x denser than next to the ring.
 - Minimum walkable path width between ruin pieces: 5 m. No area may be sealed off: every edge has a walkable path to the Core.
-- Piece mix by coverage: 60% rubble, 20% broken walls, 20% pillars.
 - Pillars: 3 m wide. 75% intact (floor to ceiling, 40 m), 25% broken (5-20 m high).
 - Broken walls: 3-12 m long, 1.5-8 m high.
 - Rubble piles: 1-4 m in size.
@@ -33,8 +32,8 @@ RAMPS AND LEDGES
 - Enemies can climb ramps and ledges.
 
 BREAKABLE OBJECTS
-- Totals for the whole level: 60 shelves, 60 stone nodes (chests dropped 2026-12-01). These totals include the ring and ledge objects.
-- Ring: 1 shelf + 1 stone node inside the 20 m ring.
+- Totals for the whole level: 30 shelves, 30 stone nodes (halved 2026-12-01; chests dropped). These totals include the ring and ledge objects.
+- Ring: 2 shelves + 2 stone nodes inside the 20 m ring.
 - Ledges: 1-2 per resource ledge, random type.
 - The rest: spread evenly across the ruins zone floor.
 - Fixed positions: the script places them once; they don't move between matches.

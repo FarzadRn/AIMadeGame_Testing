@@ -7,7 +7,7 @@
 #   UnrealEditor-Cmd.exe Test1.uproject -run=pythonscript -script="<path>/Scripts/build_L_Ruins.py"
 #
 # How it works: a 1 m grid over the hall tracks what is solid. Ledges are placed first (ramp facing
-# the Core, landing kept clear), then ruin pieces until the coverage target is met. A piece is only
+# the Core, landing kept clear), then PIECE_COUNTS ruin pieces. A piece is only
 # kept if (a) every open cell still connects to the Core (nothing sealed off) and (b) every spot a
 # 5 m wide walker can stand on still connects to the Core (paths at least 5 m wide). Then shelves
 # and stone nodes are spread out with best-candidate sampling.
@@ -28,10 +28,10 @@ HALL_HEIGHT = 40.0          # ceiling height
 OUTER_WALL_THICKNESS = 2.0
 RING_RADIUS = 20.0          # clear building ring around the Core
 
-RUIN_COVERAGE = 0.35        # of the ruins zone floor
+# Piece counts (v1 had 35% coverage = 500 rubble, 113 walls, 90 pillars: too crowded).
+PIECE_COUNTS = {"rubble": 250, "wall": 38, "pillar": 20}
 EDGE_DENSITY = 1.5          # density at the walls vs next to the ring
 MIN_PATH_WIDTH = 5.0
-MIX = {"rubble": 0.6, "wall": 0.2, "pillar": 0.2}   # share of coverage
 
 PILLAR_WIDTH = 3.0
 PILLAR_INTACT_CHANCE = 0.75
@@ -53,8 +53,10 @@ RAMP_THICKNESS = 0.5
 LANDING_SIZE = 5            # clear cells in front of each ramp foot
 LEDGE_SPACING = 5.0         # free gap kept around ledges and ramps
 
-SHELF_TOTAL = 60
-STONE_TOTAL = 60
+SHELF_TOTAL = 30
+STONE_TOTAL = 30
+RING_SHELF_ANGLES = (110.0, 250.0)   # degrees around the Core; the player start is at 0
+RING_STONE_ANGLES = (150.0, 210.0)
 PROP_CLEARANCE_CELLS = 1    # free cells around a breakable
 BEST_CANDIDATE_TRIES = 20
 
@@ -231,8 +233,8 @@ for index in rng.sample(range(len(ledges)), max(0, len(ledges) - VANTAGE_LEDGES)
     ledges[index]["resource"] = True
 
 # ---------------------------------------------------------------- ruin pieces
-target_cells = RUIN_COVERAGE * len(zone_cells)
-covered = {kind: 0 for kind in MIX}
+covered = {kind: 0 for kind in PIECE_COUNTS}
+placed_counts = {kind: 0 for kind in PIECE_COUNTS}
 pieces = []
 
 
@@ -244,9 +246,9 @@ def density_weight(x, y):
 
 
 attempts = 0
-while sum(covered.values()) < target_cells and attempts < 30000:
+while attempts < 30000:
     attempts += 1
-    budgets = {k: max(0.0, MIX[k] * target_cells - covered[k]) for k in MIX}
+    budgets = {k: PIECE_COUNTS[k] - placed_counts[k] for k in PIECE_COUNTS}
     if sum(budgets.values()) <= 0:
         break
     roll, kind = rng.uniform(0, sum(budgets.values())), None
@@ -293,12 +295,12 @@ while sum(covered.values()) < target_cells and attempts < 30000:
         add_inflation(new_cells, -1)
         continue
     covered[kind] += len(new_cells)
+    placed_counts[kind] += 1
     pieces.append(piece)
 
 coverage = sum(covered.values()) / float(len(zone_cells))
-unreal.log("L_Ruins layout: %d pieces, coverage %.1f%% (target %.0f%%), mix %s, %d ledges, %d attempts" % (
-    len(pieces), coverage * 100, RUIN_COVERAGE * 100,
-    {k: "%.0f%%" % (100.0 * v / max(1, sum(covered.values()))) for k, v in covered.items()}, len(ledges), attempts))
+unreal.log("L_Ruins layout: %s pieces, coverage %.1f%%, %d ledges, %d attempts" % (
+    placed_counts, coverage * 100, len(ledges), attempts))
 
 # ---------------------------------------------------------------- breakables
 props = []   # (kind, x, y, z)
@@ -319,8 +321,8 @@ def mark_prop(i, j):
 
 counts = {"shelf": 0, "stone": 0}
 
-# Ring: one of each, between the Core area and the ring edge, away from the player start (+X).
-for kind, angle in (("shelf", 135.0), ("stone", 225.0)):
+# Ring: two of each, between the Core area and the ring edge, away from the player start (+X).
+for kind, angle in [("shelf", a) for a in RING_SHELF_ANGLES] + [("stone", a) for a in RING_STONE_ANGLES]:
     r = RING_RADIUS * 0.6
     x, y = r * math.cos(math.radians(angle)), r * math.sin(math.radians(angle))
     props.append((kind, x, y, 0.0))
@@ -376,6 +378,8 @@ M = 100.0   # meters -> cm
 assets = unreal.EditorAssetLibrary
 if assets.does_asset_exist(MAP_PATH) and not OVERWRITE_EXISTING:
     raise RuntimeError("%s already exists; the map is hand-edited now. Not overwriting." % MAP_PATH)
+if assets.does_asset_exist(MAP_PATH):
+    assets.delete_asset(MAP_PATH)
 
 world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

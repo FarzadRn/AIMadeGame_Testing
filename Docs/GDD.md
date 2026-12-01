@@ -453,7 +453,7 @@ HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core
 - `L_Sandbox` is a hidden test level: not shown in level select.
 - Breakables in Dwarven Escape: shelves and stone nodes only (no chests).
 - No building on top of anything but the floor: ruins, rubble, ledges, shelves and stone nodes block placement. Loose planks and pebbles don't. Level pieces carry the actor tag `NoBuild`.
-- Dwarven Escape grey-box (generated 2026-12-01, seed 1201): 703 ruin pieces at 35% coverage (60% rubble, 20% walls, 20% pillars), 12 ledges (9 resource, 3 vantage), 59 shelves (one did not fit) and 60 stone nodes. Navmesh is built at runtime (dynamic); loose pickups wait for it and only use navmesh reachable from the Core.
+- Dwarven Escape grey-box (regenerated 2026-12-01, seed 1201, first version was too crowded): 250 rubble, 38 broken walls, 20 pillars (17% of the ruins floor), 12 ledges (9 resource, 3 vantage), 30 shelves and 30 stone nodes (2 of each in the ring). Navmesh is built at runtime (dynamic); loose pickups wait for it and only use navmesh reachable from the Core.
 
 ## Technical plan
 
