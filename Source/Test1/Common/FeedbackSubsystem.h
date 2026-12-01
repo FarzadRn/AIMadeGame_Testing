@@ -38,6 +38,7 @@ enum class ETest1Sound : uint8
 	MeleeSwing,
 	Pickup,
 	Harvest,
+	Heal,
 };
 
 UENUM()
@@ -47,6 +48,7 @@ enum class ETest1Effect : uint8
 	DeathPuff,
 	BuildingDust,
 	HarvestSparks,
+	HealSparkle,
 };
 
 UCLASS()

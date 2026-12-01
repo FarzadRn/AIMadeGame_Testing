@@ -818,3 +818,10 @@ void UMatchHUDWidget::HandleShotFired(bool bHitEnemy)
 		HitMarkerSecondsLeft = HitMarkerShowSeconds;
 	}
 }
+
+void UMatchHUDWidget::ShowHealPopup(float Amount)
+{
+	// Left of the crosshair (resource gains go to the right), rising and fading.
+	const FVector2D Position(FMath::FRandRange(-130.f, -60.f), FMath::FRandRange(-20.f, 20.f));
+	SpawnFloatingText(TEXT("+") + FormatWholeNumber(Amount) + TEXT(" HP"), UIColors::Health, FAnchors(0.5f), Position, 24, 1.4f, 90.f);
+}

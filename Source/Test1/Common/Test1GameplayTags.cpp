@@ -9,6 +9,8 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MaxHealth, "Stat.MaxHealth", "Maximum health.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MaxMana, "Stat.MaxMana", "Maximum mana.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ManaRegen, "Stat.ManaRegen", "Mana regenerated per second.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HealthRegen, "Stat.HealthRegen", "Health regenerated per second.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pickup_Health, "Pickup.Health", "Health orb dropped by enemies; scope Stat.DropAmount to it for bigger heals.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Armor, "Stat.Armor", "Damage taken = Incoming * 100 / (100 + Armor).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritChance, "Stat.CritChance", "Crit chance as a fraction (0.01 = 1%).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritMultiplier, "Stat.CritMultiplier", "Damage multiplier on a crit (2 = double).");

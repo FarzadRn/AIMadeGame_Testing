@@ -7,7 +7,8 @@
 //   FinishSpawning; Strength multiplies health and damage.
 // - Attack: TryAttack starts a windup, then hits directly (Melee, if the target is still in range)
 //   or fires the row's projectile (Projectile). Driven by AEnemyAIController.
-// - Death: collision and movement off, drops go straight to the player (any distance, any killer),
+// - Death: collision and movement off, drops go straight to the player (any distance, any killer);
+//   health orbs (HealthOrbChance) are left on the ground instead,
 //   bosses roll the Mythical armor chance, the body shrinks to half size, then it vanishes after
 //   the row's CorpseSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.

@@ -89,6 +89,7 @@ APlayerCharacter::APlayerCharacter()
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxMana, 5.f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_ManaRegen, 0.5f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_HealthRegen, 0.5f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_Armor, 0.f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_CritChance, 0.01f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_CritMultiplier, 2.f);

@@ -169,6 +169,13 @@ def pickup():
     return normalize(blip, 0.18)
 
 
+def heal():
+    """Soft rising two-note chime."""
+    first = scale(tone(0.18, 660), [math.sin(math.pi * i / (RATE * 0.18)) * math.exp(-i / RATE / 0.12) for i in range(int(RATE * 0.18))])
+    second = scale(tone(0.3, 990), [min(1.0, i / (RATE * 0.01)) * math.exp(-i / RATE / 0.12) for i in range(int(RATE * 0.3))])
+    return normalize(mix(first, [0.0] * int(RATE * 0.09) + second), 0.18)
+
+
 def harvest():
     chip = scale(noise(0.15, 13), env_exp(int(RATE * 0.15), 0.006))
     ping = scale(tone(0.15, 820), env_exp(int(RATE * 0.15), 0.03))
@@ -190,6 +197,7 @@ ALL = {
     "MeleeSwing": melee_swing,
     "Pickup": pickup,
     "Harvest": harvest,
+    "Heal": heal,
 }
 
 

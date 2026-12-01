@@ -24,6 +24,7 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MaxHealth);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MaxMana);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ManaRegen);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HealthRegen);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Armor);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritChance);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritMultiplier);
@@ -82,6 +83,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Bleed);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Poison);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Fire);
+
+	/** Health orbs dropped by enemies (scope for Stat.DropAmount: bigger heals). */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pickup_Health);
 
 	// --- Enemy types ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type);

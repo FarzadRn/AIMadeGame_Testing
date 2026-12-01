@@ -1,4 +1,4 @@
-, ALavaPool, UFeedbackSubsystem (sounds/effects), AEffectBurst, navmesh helpers, editor-script helpers# Test1 — Project Guide for Claude
+, AHealthOrb (health drops), ALavaPool, UFeedbackSubsystem (sounds/effects), AEffectBurst, navmesh helpers, editor-script helpers# Test1 — Project Guide for Claude
 
 Unreal Engine **5.8.4** C++ project. The user is the **game designer** (knows C++, reviews code, does asset/Blueprint work). Claude is the **game developer** (writes C++ and config).
 

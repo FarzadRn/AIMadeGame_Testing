@@ -1,3 +1,4 @@
+| Health regen | 0.5 per second | Stat.HealthRegen (talents may raise it later) |
 # Dwarven Ruins Survival — Game Design Doc
 
 ## Overview
@@ -346,7 +347,7 @@ Wave enemies use the same targeting as normal enemies (they do not skip the play
 - Drops are per enemy type (data), auto-collected. Plan: melee enemies drop Iron and Health (later), rarely ammo or mana; gunners drop ammo; mages (later) drop mana.
 - Bosses also roll the Mythical armor chance.
 - Drop amounts do not scale with Strength. They scale with the player's Stat.DropAmount (talents, in-match upgrades), which can be scoped to a drop type or an enemy type.
-- Health and mana drops come later.
+- Health drops: health orbs (see Phase 0 in Build phases). Mana drops come with the Mage.
 
 **Death:** a dead enemy shrinks to half size in about 0.15 s (staying on the floor), then vanishes after its type's corpse time (data, Default 2 s).
 
@@ -542,6 +543,16 @@ C++ for all logic. 10 phases, implemented one at a time; plan and implement only
 8. **Crafting.** Crafting menu, melee and armor forms, pickaxe levels, per-gun ammo recipes, Mythical drop.
 9. **Turrets.** Turret class (gun turret, flame tower via data), resource generators.
 10. **Pistol and polish.** Ranged attack logic (hitscan, gun data rows), gun selection (1 to 5, mouse wheel), pistol, reload, ammo use, no-ammo-consume chance stat, remove the "]" debug pause key (keep Esc). HUD pop-ups were done in phase 5.
+
+After v1 (done 2026-12-01): level select and L_Ruins, grey-box art, Level 2 (The Sunken Forge), sounds and effects, lighting.
+
+Next phases (decided 2026-12-01, each needs the designer's go):
+
+- **Phase 0. Health drop (built 2026-12-01).** Health orbs on the ground where an enemy died (chance per enemy type: Melee 20%, Ranged 15%, Magic 8%, Boss always 3 orbs). Each heals 10% of max health (Stat.DropAmount scoped to Pickup.Health can raise it later). Within about 2.5 m the orb becomes a tiny green ball with a fading tail that flies to the player like a slow homing missile and heals on arrival (popup, soft chime, green sparkle). Orbs wait on the ground at full health and fade after 30 s (blinking the last 5 s). The player regenerates 0.5 health per second by default (talents may raise it later).
+- **Phase 1. More guns:** an RPG, a flamethrower and an Uzi-type gun.
+- **Phase 2. Mage class:** a fire attack and a lightning attack to start.
+- **Phase 3. Power:** power does not gate buildings; it makes them stronger. Inside a power generator's radius the player can place lamps, and buildings get unique buffs, for example: gun turret shoots faster and its shots arc lightning to 1 or 2 nearby enemies; walls damage nearby enemies; resource generators produce 15% faster; traps briefly stun enemies on contact. (This replaces the old "only work when powered" idea.)
+- Talent tree expansion waits until the designer has planned the nodes.
 
 **Usage rules**
 

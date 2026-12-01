@@ -232,6 +232,15 @@ def fire(path, size=256):
     render_rgb(path, size, shade)
 
 
+def glow_dot(path, size=64):
+    """Soft round glow, bright core, on black (additive: black is invisible)."""
+    def shade(x, y):
+        d = math.hypot((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5) * 2.0
+        k = max(0.0, 1.0 - d) ** 2 + (0.6 if d < 0.25 else 0.0) * (1.0 - d / 0.25)
+        return (min(1.0, k), min(1.0, k), min(1.0, k))
+    render_rgb(path, size, shade)
+
+
 def flame_shape(path, size=128):
     """Grey teardrop on black (additive: black is invisible), flame pointing up (v = 0 is the top)."""
     def shade(x, y):
@@ -414,6 +423,7 @@ ALL = {
     "T_Crystal": crystal,
     "T_Fire": fire,
     "T_FlameShape": flame_shape,
+    "T_GlowDot": lambda p: glow_dot(p),
     "T_Enemy_Melee": sprite_melee,
     "T_Enemy_Ranged": sprite_ranged,
     "T_Enemy_Magic": sprite_magic,

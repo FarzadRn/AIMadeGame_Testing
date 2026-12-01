@@ -184,8 +184,8 @@ void UStatsComponent::RestartManaRegenTimerIfNeeded()
 		return;
 	}
 
-	const bool bShouldRegen = GetMaxMana() > 0.f
-		&& GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer) > 0.f;
+	const bool bShouldRegen = (GetMaxMana() > 0.f && GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer) > 0.f)
+		|| GetStatValue(Test1Tags::Stat_HealthRegen, FGameplayTagContainer::EmptyContainer) > 0.f;
 
 	FTimerManager& TimerManager = World->GetTimerManager();
 	if (bShouldRegen && !TimerManager.IsTimerActive(ManaRegenTimerHandle))
@@ -200,6 +200,13 @@ void UStatsComponent::RestartManaRegenTimerIfNeeded()
 
 void UStatsComponent::UpdateManaRegen()
 {
+	// Health and mana regeneration share this timer.
+	const float HealthRegenPerSecond = GetStatValue(Test1Tags::Stat_HealthRegen, FGameplayTagContainer::EmptyContainer);
+	if (HealthRegenPerSecond > 0.f && !bIsDead)
+	{
+		Heal(HealthRegenPerSecond * ManaRegenIntervalSeconds);
+	}
+
 	const float MaxMana = GetMaxMana();
 	if (CurrentMana >= MaxMana)
 	{
@@ -209,6 +216,19 @@ void UStatsComponent::UpdateManaRegen()
 	const float RegenPerSecond = GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer);
 	CurrentMana = FMath::Min(MaxMana, CurrentMana + RegenPerSecond * ManaRegenIntervalSeconds);
 	OnManaChanged.Broadcast(CurrentMana, MaxMana);
+}
+
+float UStatsComponent::Heal(float Amount)
+{
+	const float MaxHealth = GetMaxHealth();
+	if (bIsDead || Amount <= 0.f || CurrentHealth >= MaxHealth)
+	{
+		return 0.f;
+	}
+	const float Before = CurrentHealth;
+	CurrentHealth = FMath::Min(MaxHealth, CurrentHealth + Amount);
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+	return CurrentHealth - Before;
 }
 
 // --- Damage ---

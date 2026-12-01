@@ -50,6 +50,9 @@ public:
 	/** "+n" above a building (generators). Shown only while that spot is on screen and not behind anything. */
 	void ShowWorldGain(const AActor& Source, const FGameplayTag& ResourceTag, float Amount);
 
+	/** "+n HP" popup left of the crosshair (health orbs). */
+	void ShowHealPopup(float Amount);
+
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;

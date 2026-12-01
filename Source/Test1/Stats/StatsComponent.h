@@ -6,8 +6,8 @@
 //   Final value = (Base + sum of flat) * (1 + sum of percent).
 //   Modifiers with a ScopeTag only count when the query's context tags match the scope,
 //   e.g. a "+10% Stat.Damage, scope Weapon.Gun.Pistol" talent only affects pistol queries.
-// - Health and mana: current values, clamped to Stat.MaxHealth / Stat.MaxMana. Mana regenerates
-//   on a timer (Stat.ManaRegen per second).
+// - Health and mana: current values, clamped to Stat.MaxHealth / Stat.MaxMana. Both regenerate
+//   on one timer (Stat.HealthRegen, Stat.ManaRegen per second). Heal() restores health.
 // - Damage taken: ApplyDamage() runs the armor formula, then fires OnHealthChanged and OnDeath.
 // - Damage over time: ApplyDamageEffect() runs bleed/poison/fire rows (FDamageOverTimeRow)
 //   on this actor using a single low-rate timer, only while effects are active.
@@ -94,6 +94,10 @@ public:
 	/** True if an attacker on AttackerTeam may damage this actor, and it is still alive. */
 	UFUNCTION(BlueprintPure, Category = "Stats|Damage")
 	bool CanBeDamagedBy(ECombatTeam AttackerTeam) const;
+
+	/** Restores health (clamped to max), fires OnHealthChanged. Returns the health actually gained. */
+	UFUNCTION(BlueprintCallable, Category = "Stats|Health")
+	float Heal(float Amount);
 
 	/** Applies armor, reduces health, fires events. Returns the damage actually taken. */
 	UFUNCTION(BlueprintCallable, Category = "Stats|Damage")

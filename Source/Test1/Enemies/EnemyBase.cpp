@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Resources/HealthOrb.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
@@ -329,6 +330,12 @@ void AEnemyBase::UpdateDeathShrink()
 
 void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 {
+	// Health orbs stay on the ground where the enemy fell; the player has to go get them.
+	if (Type.HealthOrbChance > 0.f && FMath::FRand() < Type.HealthOrbChance)
+	{
+		AHealthOrb::SpawnOrbs(*GetWorld(), GetActorLocation(), Type.HealthOrbCount);
+	}
+
 	// Single player: drops always go to the player, whoever got the kill.
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	UResourcesComponent* PlayerResources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;

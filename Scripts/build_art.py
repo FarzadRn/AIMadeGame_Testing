@@ -218,6 +218,23 @@ def build_flame(fire_texture, shape_texture):
     return m
 
 
+def build_glow(dot_texture):
+    """Additive glow sprite (health orbs): Texture x Color, steady."""
+    m = new_material("M_GlowSprite")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("used_with_particle_sprites", True)
+    sample = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, 0, parameter_name="Texture", texture=dot_texture)
+    color = expr(m, unreal.MaterialExpressionVectorParameter, -600, 250, parameter_name="Color", default_value=unreal.LinearColor(0.5, 5, 1, 1))
+    out = expr(m, unreal.MaterialExpressionMultiply, -300, 100)
+    link(sample, "RGB", out, "A")
+    link(color, "", out, "B")
+    MEL.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish(m)
+    return m
+
+
 def build_sprite(default_texture):
     """Lit translucent enemy sprite (masked did not cut out on the billboard sprite path): enemies
     are lit by the scene and can hide in shadows. Glow (0/1, wave enemies) adds a very soft self-glow
@@ -282,6 +299,7 @@ def build_materials(t):
     fire_mat = build_fire(t["T_Fire"])
     sprite = build_sprite(t["T_Enemy_Melee"])
     flame = build_flame(t["T_Fire"], t["T_FlameShape"])
+    glow = build_glow(t["T_GlowDot"])
     mi = {
         # level (world aligned, TileSize = cm per texture repeat)
         "Floor": instance("MI_Floor", world, t["T_StoneTiles"], {"TileSize": 500}),
@@ -308,6 +326,8 @@ def build_materials(t):
         "FxSpark": instance("MI_FX_Spark", fire_mat, t["T_Fire"], vectors={"Color": (10.0, 5.0, 1.5, 1)}),
         "FxHarvest": instance("MI_FX_Harvest", fire_mat, t["T_Fire"], vectors={"Color": (9.0, 9.0, 5.0, 1)}),
         "FxBurn": instance("MI_FX_Burn", flame, t["T_Fire"], vectors={"Color": (6.0, 2.6, 0.7, 1)}),
+        "FxHealthOrb": instance("MI_FX_HealthOrb", glow, t["T_GlowDot"], vectors={"Color": (0.9, 9.0, 2.0, 1)}),
+        "FxHeal": instance("MI_FX_Heal", fire_mat, t["T_Fire"], vectors={"Color": (1.0, 8.0, 2.0, 1)}),
         "FxDust": instance("MI_FX_Dust", surface, t["T_Rock"], {"Roughness": 1.0}, {"Tint": (0.9, 0.85, 0.78, 1)}),
         # Level 2 (The Sunken Forge)
         "Lava": instance("MI_Lava", surface, t["T_Fire"], {"Roughness": 0.6, "UVScale": 1.5}, {"EmissiveColor": (6.0, 2.2, 0.6, 1)}),

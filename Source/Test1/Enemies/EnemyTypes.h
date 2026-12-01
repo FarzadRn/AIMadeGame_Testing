@@ -121,6 +121,14 @@ struct TEST1_API FEnemyTypeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops")
 	TArray<FEnemyDrop> Drops;
 
+	/** Chance (0 to 1) to leave health orbs on the ground on death (AHealthOrb). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "0", ClampMax = "1"))
+	float HealthOrbChance = 0.f;
+
+	/** How many orbs when the chance hits. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "1"))
+	int32 HealthOrbCount = 1;
+
 	/** How long the shrunken body stays after death before it vanishes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0", Units = "s"))
 	float CorpseSeconds = 2.f;
