@@ -58,8 +58,9 @@ void UCraftingMenuWidget::BuildLayout()
 	AddToVerticalBox(Box, ResourcesText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 12.f));
 
 	Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
-	UButton* CraftTabButton = MakeButton(TEXT("Craft"));
-	UButton* UpgradesTabButton = MakeButton(TEXT("Upgrades"));
+	// Tabs are only shown in the Defense Workshop: Guns (gun upgrades) and Buildables.
+	UButton* CraftTabButton = MakeButton(TEXT("Guns"));
+	UButton* UpgradesTabButton = MakeButton(TEXT("Buildables"));
 	CraftTabButton->OnClicked.AddDynamic(this, &UCraftingMenuWidget::HandleCraftTabClicked);
 	UpgradesTabButton->OnClicked.AddDynamic(this, &UCraftingMenuWidget::HandleUpgradesTabClicked);
 	for (UButton* TabButton : {CraftTabButton, UpgradesTabButton})
@@ -98,7 +99,7 @@ void UCraftingMenuWidget::NativeConstruct()
 
 	const bool bWorkshop = Mode == ECraftingMenuMode::DefenseWorkshop;
 	TitleText->SetText(FText::FromString(bWorkshop ? TEXT("Defense workshop") : TEXT("Crafting table")));
-	Tabs->SetVisibility(bWorkshop ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	Tabs->SetVisibility(bWorkshop ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	TabSwitcher->SetActiveWidgetIndex(0);
 	LastCardsSignature.Reset();
 	Rebuild();
@@ -153,8 +154,9 @@ void UCraftingMenuWidget::Rebuild()
 		FMath::FloorToInt(Resources->GetResourceAmount(Test1Tags::Resource_Iron)))));
 
 	const bool bWorkshop = Mode == ECraftingMenuMode::DefenseWorkshop;
-	const TArray<FCraftOption> FirstOptions = bWorkshop ? Crafting->GetDefenseUpgradeOptions() : Crafting->GetCraftOptions();
-	const TArray<FCraftOption> SecondOptions = bWorkshop ? TArray<FCraftOption>() : Crafting->GetUpgradeOptions();
+	// Crafting table: one grid of craftable things. Workshop: Guns tab, Buildables tab.
+	const TArray<FCraftOption> FirstOptions = bWorkshop ? Crafting->GetUpgradeOptions() : Crafting->GetCraftOptions();
+	const TArray<FCraftOption> SecondOptions = bWorkshop ? Crafting->GetDefenseUpgradeOptions() : TArray<FCraftOption>();
 
 	// Rebuilding the cards would cancel a click in progress, and generators add resources every
 	// second, so the cards are only rebuilt when something on them changes.
@@ -178,8 +180,8 @@ void UCraftingMenuWidget::Rebuild()
 	}
 	LastCardsSignature = Signature;
 
-	FillGrid(CraftGrid, FirstOptions, bWorkshop ? TEXT("No upgrades yet. Builder talents unlock them.") : TEXT(""));
-	FillGrid(UpgradeGrid, SecondOptions, TEXT("Craft a gun to see its upgrades."));
+	FillGrid(CraftGrid, FirstOptions, bWorkshop ? TEXT("Craft a gun to see its upgrades.") : TEXT(""));
+	FillGrid(UpgradeGrid, SecondOptions, TEXT("No building upgrades yet. Builder talents unlock them."));
 }
 
 void UCraftingMenuWidget::FillGrid(UUniformGridPanel* Grid, const TArray<FCraftOption>& Options, const FString& EmptyMessage)

@@ -312,7 +312,7 @@ def build_materials(t):
         # props (UV mapped)
         "Wood": instance("MI_Wood", surface, t["T_Wood"]),
         "WoodDark": instance("MI_WoodDark", surface, t["T_WoodDark"]),
-        "Iron": instance("MI_Iron", surface, t["T_Metal"], {"Metallic": 0.8, "Roughness": 0.45}),
+        "Iron": instance("MI_Iron", surface, t["T_Metal"], {"Metallic": 0.8, "Roughness": 0.5}, {"Tint": (0.5, 0.52, 0.56, 1)}),
         "Brass": instance("MI_Brass", surface, t["T_Metal"], {"Metallic": 0.9, "Roughness": 0.35}, {"Tint": (2.2, 1.6, 0.7, 1)}),
         "Rock": instance("MI_Rock", surface, t["T_Rock"]),
         "Stone": instance("MI_Stone", surface, t["T_CarvedStone"]),
@@ -328,6 +328,7 @@ def build_materials(t):
         "FxBurn": instance("MI_FX_Burn", flame, t["T_Fire"], vectors={"Color": (6.0, 2.6, 0.7, 1)}),
         "FxHealthOrb": instance("MI_FX_HealthOrb", glow, t["T_GlowDot"], vectors={"Color": (0.9, 9.0, 2.0, 1)}),
         "FxHeal": instance("MI_FX_Heal", fire_mat, t["T_Fire"], vectors={"Color": (1.0, 8.0, 2.0, 1)}),
+        "FxSmoke": instance("MI_FX_Smoke", glow, t["T_GlowDot"], vectors={"Color": (0.35, 0.32, 0.28, 1)}),
         "FxDust": instance("MI_FX_Dust", surface, t["T_Rock"], {"Roughness": 1.0}, {"Tint": (0.9, 0.85, 0.78, 1)}),
         # Level 2 (The Sunken Forge)
         "Lava": instance("MI_Lava", surface, t["T_Fire"], {"Roughness": 0.6, "UVScale": 1.5}, {"EmissiveColor": (6.0, 2.2, 0.6, 1)}),
@@ -654,6 +655,37 @@ def build_meshes(mi):
     b.box(0, 3, 0, 0, 7, 3, 3)                              # frame
     b.box(0, 4, 0, -3, 6, 1, 3)                             # trigger guard
     m["Pistol"] = b.save("SM_Pistol", [mi["Iron"], mi["WoodDark"]], uv_size=20, collision=False)
+
+    # Phase 1 guns: grip pivot, barrel along +X; muzzle offsets live in DT_Guns (ViewMuzzleOffset)
+    b = Builder()                                           # Uzi: compact, magazine through the grip
+    b.box(0, 6, 0, 1, 22, 5, 6)                             # receiver
+    b.cyl(0, 17, 0, 4, 1.3, 6, 8, ALONG_X)                  # short barrel
+    b.box(1, 1, 0, -11, 4, 3.6, 12, R(pitch=-8))            # grip
+    b.box(0, 1.5, 0, -18, 3, 3, 8, R(pitch=-8))             # magazine sticking out
+    b.box(0, -11, 0, 3, 12, 1.6, 2)                         # wire stock
+    m["Uzi"] = b.save("SM_Uzi", [mi["Iron"], mi["WoodDark"]], uv_size=20, collision=False)
+
+    b = Builder()                                           # flamethrower: barrel, nozzle, fuel tank
+    b.box(0, 6, 0, 0, 26, 5, 6)                             # body
+    b.cyl(0, 19, 0, 3, 2.2, 26, 10, ALONG_X)                # barrel
+    b.cone(0, 45, 0, 3, 3.2, 1.6, 5, 10, ALONG_X)           # nozzle
+    b.cyl(1, -6, 0, -7, 5.5, 24, 12, ALONG_X)               # brass fuel tank
+    b.box(2, -2, 0, -10, 5, 3.4, 11, R(pitch=-15))          # grip
+    m["Flamethrower"] = b.save("SM_Flamethrower", [mi["Iron"], mi["Brass"], mi["WoodDark"]], uv_size=20, collision=False)
+
+    b = Builder()                                           # RPG: shoulder tube with a loaded rocket
+    b.cyl(0, -30, 0, 6, 6, 75, 14, ALONG_X)                 # tube
+    b.cone(1, 45, 0, 6, 5.5, 0.5, 14, 12, ALONG_X)          # warhead in front
+    b.box(2, 0, 0, -10, 4, 3, 12, R(pitch=-10))             # grip
+    b.box(0, 10, 0, 12, 3, 1.5, 4)                          # sight
+    m["RPG"] = b.save("SM_RPG", [mi["Iron"], mi["Brass"], mi["WoodDark"]], uv_size=20, collision=False)
+
+    b = Builder()                                           # rocket projectile, centered, along +X
+    b.cyl(0, -25, 0, 0, 6, 40, 12, ALONG_X)
+    b.cone(1, 15, 0, 0, 6, 0.5, 14, 12, ALONG_X)
+    for roll in (0, 90):
+        b.box(0, -21, 0, -6, 10, 1, 12, R(roll=roll))       # fins
+    m["Rocket"] = b.save("SM_Rocket", [mi["Iron"], mi["Brass"]], uv_size=20, collision=False)
 
     log("ART meshes: %d (%s)" % (len([v for v in m.values() if v]), ", ".join(k for k, v in m.items() if not v) or "all ok"))
     return m

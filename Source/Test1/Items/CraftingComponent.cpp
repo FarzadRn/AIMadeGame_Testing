@@ -449,3 +449,26 @@ void UCraftingComponent::GrantMythicalArmor()
 	Resources->SetArmorForm(*Mythical);
 	OnCraftingChanged.Broadcast();
 }
+
+#if !UE_BUILD_SHIPPING
+void UCraftingComponent::GiveAllGunsForTesting(float AmmoEach)
+{
+	const UDataTable* Table = GunTable();
+	UResourcesComponent* Resources = GetResources();
+	URangedAttackComponent* Ranged = GetOwner() ? GetOwner()->FindComponentByClass<URangedAttackComponent>() : nullptr;
+	if (!Table || !Resources || !Ranged)
+	{
+		return;
+	}
+	Table->ForeachRow<FGunRow>(TEXT("GiveAllGunsForTesting"), [&](const FName& RowName, const FGunRow& Gun)
+	{
+		if (!OwnsGun(Gun.GunTag))
+		{
+			OwnedGuns.AddTag(Gun.GunTag);
+			Ranged->HandleGunCrafted(RowName);
+		}
+		Resources->AddResource(Gun.AmmoTag, AmmoEach, false);
+	});
+	OnCraftingChanged.Broadcast();
+}
+#endif

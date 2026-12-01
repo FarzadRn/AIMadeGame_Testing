@@ -34,10 +34,16 @@
 namespace
 {
 	/** Where the first-person gun sits relative to the camera (forward, right, up). */
-	const FVector GunViewOffset(35.f, 18.f, -18.f);
+	const FVector GunViewOffset(38.f, 16.f, -16.f);
+	/** First-person guns are drawn smaller than world size, so they don't fill the screen. */
+	constexpr float GunViewScale = 0.7f;
 	/** Muzzle position in the gun model's own space (gun models point along +X). */
 	const FVector GunViewMuzzle(20.f, 0.f, 5.5f);
 	constexpr float MuzzleFlashSeconds = 0.05f;
+	/** The flame stream stays visible this long after each flamethrower tick (ticks come every 0.1 s). */
+	constexpr float FlameStreamSeconds = 0.15f;
+	/** First-person flame stream: shorter than the real 7 m cone, so it doesn't fill the screen. */
+	const FVector GunFlameScale(2.6f, 0.9f, 0.9f);
 	constexpr float PlayerGlowCandelas = 16.f;
 	constexpr float PlayerGlowRadiusCm = 850.f;
 }
@@ -57,6 +63,7 @@ APlayerCharacter::APlayerCharacter()
 	GunViewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunViewMesh"));
 	GunViewMesh->SetupAttachment(FirstPersonCamera);
 	GunViewMesh->SetRelativeLocation(GunViewOffset);
+	GunViewMesh->SetRelativeScale3D(FVector(GunViewScale));
 	GunViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunViewMesh->SetCastShadow(false);
 	GunViewMesh->SetVisibility(false);
@@ -68,6 +75,14 @@ APlayerCharacter::APlayerCharacter()
 	GunMuzzleFlash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunMuzzleFlash->SetCastShadow(false);
 	GunMuzzleFlash->SetVisibility(false);
+
+	GunFlame = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunFlame"));
+	GunFlame->SetupAttachment(GunViewMesh);
+	GunFlame->SetRelativeLocation(GunViewMuzzle);
+	GunFlame->SetRelativeScale3D(GunFlameScale);
+	GunFlame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GunFlame->SetCastShadow(false);
+	GunFlame->SetVisibility(false);
 
 	PlayerGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("PlayerGlow"));
 	PlayerGlow->SetupAttachment(GetCapsuleComponent());
@@ -112,6 +127,8 @@ void APlayerCharacter::BeginPlay()
 	RangedAttackComponent->OnShotFired.AddUObject(this, &APlayerCharacter::HandleShotFired);
 	GunMuzzleFlash->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_FlameCone.SM_FlameCone")));
 	GunMuzzleFlash->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_MuzzleFlash.MI_MuzzleFlash")));
+	GunFlame->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_FlameCone.SM_FlameCone")));
+	GunFlame->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_Fire.MI_Fire")));
 	RefreshGunViewMesh();
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
 	RefreshMovementSpeed();
@@ -467,29 +484,43 @@ void APlayerCharacter::RefreshGunViewMesh()
 	UStaticMesh* ViewMesh = Gun ? Gun->ViewMesh.LoadSynchronous() : nullptr;
 	if (GunViewMesh->GetStaticMesh() != ViewMesh)
 	{
+		// Only on a gun change: this also runs after every shot (magazine changed).
 		GunViewMesh->SetStaticMesh(ViewMesh);
+		GunFlame->SetVisibility(false);
 	}
 	GunViewMesh->SetVisibility(ViewMesh != nullptr);
+	CurrentMuzzleOffset = Gun ? Gun->ViewMuzzleOffset : GunViewMuzzle;
+	GunMuzzleFlash->SetRelativeLocation(CurrentMuzzleOffset);
+	GunFlame->SetRelativeLocation(CurrentMuzzleOffset);
 }
 
 FVector APlayerCharacter::GetGunMuzzleLocation() const
 {
 	if (GunViewMesh->GetStaticMesh() && GunViewMesh->IsVisible())
 	{
-		return GunViewMesh->GetComponentTransform().TransformPosition(GunViewMuzzle);
+		return GunViewMesh->GetComponentTransform().TransformPosition(CurrentMuzzleOffset);
 	}
 	return FirstPersonCamera->GetComponentLocation() - FVector(0.f, 0.f, 15.f);
 }
 
 void APlayerCharacter::HandleShotFired(bool /*bHitEnemy*/)
 {
-	if (!GunMuzzleFlash->GetStaticMesh() || !GunViewMesh->IsVisible())
+	if (!GunViewMesh->IsVisible())
 	{
 		return;
 	}
-	GunMuzzleFlash->SetVisibility(true);
+	// Cone guns (flamethrower) show a flame stream while firing; the others a short flash.
+	const FGunRow* Gun = RangedAttackComponent->GetSelectedGun();
+	UStaticMeshComponent* Shown = Gun && Gun->FireMode == EGunFireMode::Cone ? GunFlame.Get() : GunMuzzleFlash.Get();
+	if (!Shown->GetStaticMesh())
+	{
+		return;
+	}
+	Shown->SetVisibility(true);
+	const float ShowSeconds = Shown == GunFlame ? FlameStreamSeconds : MuzzleFlashSeconds;
 	GetWorldTimerManager().SetTimer(MuzzleFlashTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		GunMuzzleFlash->SetVisibility(false);
-	}), MuzzleFlashSeconds, false);
+		GunFlame->SetVisibility(false);
+	}), ShowSeconds, false);
 }

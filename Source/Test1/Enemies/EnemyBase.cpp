@@ -19,6 +19,10 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Combat/RangedAttackComponent.h"
+#include "Common/Test1Settings.h"
+#include "Engine/DataTable.h"
+#include "Items/GunTypes.h"
 #include "Resources/HealthOrb.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
@@ -345,15 +349,41 @@ void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 	}
 	const UStatsComponent* PlayerStats = Player->FindComponentByClass<UStatsComponent>();
 
-	TArray<FEnemyDropResult> Results;
+	// A drop tagged just "Ammo" means ammo for a random gun the player has crafted this match,
+	// MinAmount..MaxAmount times, each the gun row's AmmoDropMin..Max. No guns: nothing.
+	const URangedAttackComponent* PlayerGuns = Player->FindComponentByClass<URangedAttackComponent>();
+	const TArray<FName> OwnedGuns = PlayerGuns ? PlayerGuns->GetOwnedGunRows() : TArray<FName>();
+	const UDataTable* GunTable = UTest1Settings::Get().GunTable.LoadSynchronous();
+
+	TArray<TPair<FGameplayTag, int32>> Grants;
 	for (const FEnemyDrop& Drop : Type.Drops)
 	{
 		if (!Drop.DropTag.IsValid() || FMath::FRand() >= Drop.Chance)
 		{
 			continue;
 		}
+		const int32 Rolled = FMath::RandRange(Drop.MinAmount, FMath::Max(Drop.MinAmount, Drop.MaxAmount));
+		if (Drop.DropTag != Test1Tags::Ammo)
+		{
+			Grants.Emplace(Drop.DropTag, Rolled);
+			continue;
+		}
+		for (int32 Pack = 0; Pack < Rolled && !OwnedGuns.IsEmpty() && GunTable; ++Pack)
+		{
+			const FGunRow* Gun = GunTable->FindRow<FGunRow>(OwnedGuns[FMath::RandRange(0, OwnedGuns.Num() - 1)], TEXT("Ammo drop"), false);
+			if (Gun && Gun->AmmoTag.IsValid())
+			{
+				Grants.Emplace(Gun->AmmoTag, FMath::RandRange(Gun->AmmoDropMin, FMath::Max(Gun->AmmoDropMin, Gun->AmmoDropMax)));
+			}
+		}
+	}
 
-		float Amount = static_cast<float>(FMath::RandRange(Drop.MinAmount, FMath::Max(Drop.MinAmount, Drop.MaxAmount)));
+	TArray<FEnemyDropResult> Results;
+	for (const TPair<FGameplayTag, int32>& Grant : Grants)
+	{
+		FEnemyDrop Drop;
+		Drop.DropTag = Grant.Key;
+		float Amount = static_cast<float>(Grant.Value);
 		if (PlayerStats)
 		{
 			// Talents and upgrades scope Stat.DropAmount by drop tag or enemy type.

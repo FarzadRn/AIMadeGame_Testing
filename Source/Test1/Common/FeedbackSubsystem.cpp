@@ -24,15 +24,18 @@ namespace
 	constexpr float SoundFalloffCm = 4000.f;
 	constexpr float BurningShowSeconds = 1.2f;
 
-	float GetMinInterval(ETest1Sound Sound)
+	/** Minimum time between two plays of the same sound, so bursts don't stack up. */
+	float GetMinInterval(FName SoundName)
 	{
-		switch (Sound)
-		{
-		case ETest1Sound::PlayerHurt:  return 0.35f;
-		case ETest1Sound::BuildingHit: return 0.12f;
-		case ETest1Sound::Harvest:     return 0.08f;
-		default:                       return 0.04f;
-		}
+		static const TMap<FName, float> Intervals = {
+			{TEXT("PlayerHurt"), 0.35f},
+			{TEXT("BuildingHit"), 0.12f},
+			{TEXT("Harvest"), 0.08f},
+			{TEXT("FlameWhoosh"), 0.45f},   // the flamethrower fires 10 times a second: one continuous roar
+			{TEXT("UziShot"), 0.03f},
+		};
+		const float* Interval = Intervals.Find(SoundName);
+		return Interval ? *Interval : 0.04f;
 	}
 
 	bool IsDamageOverTimeTick(const FDamageInfo& DamageInfo)
@@ -75,21 +78,26 @@ void UFeedbackSubsystem::Deinitialize()
 
 void UFeedbackSubsystem::PlaySound(ETest1Sound Sound, const FVector& Location, bool bAtLocation)
 {
+	PlaySoundByName(FName(*StaticEnum<ETest1Sound>()->GetNameStringByValue(static_cast<int64>(Sound))), Location, bAtLocation);
+}
+
+void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Location, bool bAtLocation)
+{
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || SoundName.IsNone())
 	{
 		return;
 	}
 
 	const double Now = World->GetTimeSeconds();
-	double& LastTime = LastPlayTime.FindOrAdd(Sound, -1000.0);
-	if (Now - LastTime < GetMinInterval(Sound))
+	double& LastTime = LastPlayTime.FindOrAdd(SoundName, -1000.0);
+	if (Now - LastTime < GetMinInterval(SoundName))
 	{
 		return;
 	}
 	LastTime = Now;
 
-	const FString Name = StaticEnum<ETest1Sound>()->GetNameStringByValue(static_cast<int64>(Sound));
+	const FString Name = SoundName.ToString();
 	USoundBase* SoundAsset = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Art/Audio/S_%s.S_%s"), *Name, *Name));
 	if (!SoundAsset)
 	{

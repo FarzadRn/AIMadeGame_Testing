@@ -10,6 +10,8 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MaxMana, "Stat.MaxMana", "Maximum mana.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ManaRegen, "Stat.ManaRegen", "Mana regenerated per second.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HealthRegen, "Stat.HealthRegen", "Health regenerated per second.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MagazineSize, "Stat.MagazineSize", "Magazine size of a gun (scope by gun tag).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ExplosionRadius, "Stat.ExplosionRadius", "Blast radius of explosive guns (scope by gun tag).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pickup_Health, "Pickup.Health", "Health orb dropped by enemies; scope Stat.DropAmount to it for bigger heals.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Armor, "Stat.Armor", "Damage taken = Incoming * 100 / (100 + Armor).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritChance, "Stat.CritChance", "Crit chance as a fraction (0.01 = 1%).");
@@ -32,6 +34,9 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Melee, "Weapon.Melee", "The melee weapon in any form (Fist to Iron sword).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun, "Weapon.Gun", "Any gun. Scope for modifiers that affect all guns.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun_Pistol, "Weapon.Gun.Pistol", "Hitscan pistol. Also the key for its ammo.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun_Uzi, "Weapon.Gun.Uzi", "Fast hitscan gun; shares 9mm with the pistol.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun_Flamethrower, "Weapon.Gun.Flamethrower", "Cone gun that sets enemies burning; uses fuel.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon_Gun_RPG, "Weapon.Gun.RPG", "Rocket launcher; rockets explode.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Armor, "Armor", "The player's armor in any form (Wood to Mythical).");
 
 	// --- Resources ---
@@ -42,7 +47,9 @@ namespace Test1Tags
 
 	// --- Ammo types ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ammo, "Ammo", "Any ammo type. Each gun uses one ammo type.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ammo_9mm, "Ammo.9mm", "Pistol ammo.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ammo_9mm, "Ammo.9mm", "Pistol and Uzi ammo.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ammo_Fuel, "Ammo.Fuel", "Flamethrower fuel.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ammo_Rocket, "Ammo.Rocket", "RPG rockets.");
 
 	// --- Buildings ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building, "Building", "Any building. Scope for modifiers that affect all buildings.");

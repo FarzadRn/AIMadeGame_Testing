@@ -84,6 +84,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Crafting")
 	FOnCraftingChangedSignature OnCraftingChanged;
 
+#if !UE_BUILD_SHIPPING
+	/** Test cheat (Test1.GiveGuns): owns every gun in DT_Guns with full magazines and Ammo of each. */
+	void GiveAllGunsForTesting(float AmmoEach);
+#endif
+
 private:
 	void AddMeleeOption(TArray<FCraftOption>& Options) const;
 	void AddArmorOption(TArray<FCraftOption>& Options) const;

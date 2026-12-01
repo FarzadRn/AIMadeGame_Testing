@@ -169,6 +169,29 @@ def pickup():
     return normalize(blip, 0.18)
 
 
+def uzi_shot():
+    """Short, light crack: it repeats 12 times a second, so quieter than the pistol."""
+    crack = scale(lowpass(noise(0.12, 14), 0.25), env_exp(int(RATE * 0.12), 0.018))
+    thump = scale(tone(0.12, 180, 110), env_exp(int(RATE * 0.12), 0.025))
+    return normalize(mix(crack, [t * 0.5 for t in thump]), 0.2)
+
+
+def rocket_launch():
+    count = int(RATE * 0.6)
+    hiss = lowpass(noise(0.6, 15), 0.6)
+    envelope = [min(1.0, i / (RATE * 0.03)) * math.exp(-i / RATE / 0.25) for i in range(count)]
+    thump = scale(tone(0.2, 90, 50), env_exp(int(RATE * 0.2), 0.06))
+    return normalize(mix(scale(hiss, envelope), [t * 0.8 for t in thump]), 0.3)
+
+
+def explosion():
+    count = int(RATE * 1.2)
+    rumble = lowpass(lowpass(noise(1.2, 16), 0.85), 0.6)
+    envelope = [min(1.0, i / (RATE * 0.005)) * math.exp(-i / RATE / 0.3) for i in range(count)]
+    boom = scale(tone(0.5, 70, 35), env_exp(int(RATE * 0.5), 0.15))
+    return normalize(mix(scale(rumble, envelope), [b * 0.9 for b in boom]), 0.34)
+
+
 def heal():
     """Soft rising two-note chime."""
     first = scale(tone(0.18, 660), [math.sin(math.pi * i / (RATE * 0.18)) * math.exp(-i / RATE / 0.12) for i in range(int(RATE * 0.18))])
@@ -198,6 +221,9 @@ ALL = {
     "Pickup": pickup,
     "Harvest": harvest,
     "Heal": heal,
+    "UziShot": uzi_shot,
+    "RocketLaunch": rocket_launch,
+    "Explosion": explosion,
 }
 
 

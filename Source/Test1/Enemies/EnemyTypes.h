@@ -31,7 +31,9 @@ struct TEST1_API FEnemyDrop
 {
 	GENERATED_BODY()
 
-	/** What is dropped: a resource (Resource.Iron) or an ammo type (Ammo.9mm). */
+	/** What is dropped: a resource (Resource.Iron), an ammo type (Ammo.9mm), or just "Ammo":
+	 *  ammo for a random gun the player has crafted this match (Min/MaxAmount = how many ammo packs,
+	 *  each sized by that gun row's AmmoDropMin/Max). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drop", meta = (Categories = "Resource,Ammo"))
 	FGameplayTag DropTag;
 

@@ -102,6 +102,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> GunMuzzleFlash;
 
+	/** Flame stream at the muzzle while a cone gun (flamethrower) fires. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> GunFlame;
+
 	/** Soft light of a few meters around the player (Docs/GDD.md, Lighting). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> PlayerGlow;
@@ -192,6 +196,7 @@ private:
 
 	void HandleShotFired(bool bHitEnemy);
 	FTimerHandle MuzzleFlashTimerHandle;
+	FVector CurrentMuzzleOffset = FVector(20.f, 0.f, 5.5f);
 
 	/** Creates the code-built 1 to 5 gun slot actions and their mapping context (once). */
 	void CreateGunSlotInput();

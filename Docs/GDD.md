@@ -242,11 +242,19 @@ None → Wood → Stone → Iron        Mythical: drop only
 
 | Gun | Slot | Damage | Shots/s | Magazine | Reload (s) | Range (cm) | Spread | Cost | Magazine cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pistol | 1 | 15 | 2 | 16 | 1.5 | 4000 | 1.5 degrees | 5 Wood, 2 Iron | 2 Stone, 2 Iron |
+| Pistol | 1 | 15 | 2 | 16 | 1.5 | 4000 | 1.5 degrees | 5 Wood | 2 Stone, 2 Iron |
+| Uzi (hitscan) | 2 | 6 | 12 | 40 | 1.8 | 2500 | 5 degrees | 10 Wood, 8 Iron, 5 Stone | 3 Stone, 3 Iron (shares 9mm) |
+| Flamethrower (cone 35 degrees, sets burning) | 3 | 3 per tick | 10 | 100 fuel | 2.5 | 700 | - | 15 Iron, 10 Stone | 6 Iron |
+| RPG (rocket, 3.5 m blast, 40% at the edge) | 4 | 80 | 0.8 | 1 | 2 | 4000 | 1 degree | 20 Iron, 10 Stone, 10 Wood | 3 Iron, 1 Stone |
 
 | Gun upgrade | Effect | Cost | Max per match |
 | --- | --- | --- | --- |
 | Metalic shell (pistol) | +20% pistol damage | 5 Iron | 3 |
+| Drum magazine (Uzi) | +50% magazine | 6 Iron, 4 Stone | 2 |
+| Pressurized tank (flamethrower) | +20% range | 8 Iron | 3 |
+| Bigger warhead (RPG) | +20% blast radius | 10 Iron, 5 Stone | 3 |
+
+Gun upgrades are bought in the Defense Workshop (Guns tab). Building upgrades there (Buildables tab): gun turret and flame tower damage (+10% each buy, unlimited) and range (+10% each buy, up to 5).
 
 ## Building
 
@@ -549,7 +557,7 @@ After v1 (done 2026-12-01): level select and L_Ruins, grey-box art, Level 2 (The
 Next phases (decided 2026-12-01, each needs the designer's go):
 
 - **Phase 0. Health drop (built 2026-12-01).** Health orbs on the ground where an enemy died (chance per enemy type: Melee 20%, Ranged 15%, Magic 8%, Boss always 3 orbs). Each heals 10% of max health (Stat.DropAmount scoped to Pickup.Health can raise it later). Within about 2.5 m the orb becomes a tiny green ball with a fading tail that flies to the player like a slow homing missile and heals on arrival (popup, soft chime, green sparkle). Orbs wait on the ground at full health and fade after 30 s (blinking the last 5 s). The player regenerates 0.5 health per second by default (talents may raise it later).
-- **Phase 1. More guns:** an RPG, a flamethrower and an Uzi-type gun.
+- **Phase 1. More guns (built 2026-12-01):** Uzi (slot 2, fast hitscan, shares 9mm with the pistol), flamethrower (slot 3, cone that sets enemies burning, fuel ammo), RPG (slot 4, rocket that explodes, rocket ammo). Each is unlocked by a Gunner talent node, then crafted at the crafting table. Pistol costs no Iron any more; the Uzi also costs 5 Stone. Enemies randomly drop ammo only for guns the player has crafted in this match. New gun upgrades: Uzi bigger magazine, flamethrower range, RPG blast radius; new building upgrades: gun turret range and flame tower range. All upgrades move to the Defense Workshop, which gets two tabs: Guns and Buildables; the crafting table only crafts. No friendly fire (the RPG never hurts the player, buildings or the Core). No gun harvests resources: only the pickaxe does.
 - **Phase 2. Mage class:** a fire attack and a lightning attack to start.
 - **Phase 3. Power:** power does not gate buildings; it makes them stronger. Inside a power generator's radius the player can place lamps, and buildings get unique buffs, for example: gun turret shoots faster and its shots arc lightning to 1 or 2 nearby enemies; walls damage nearby enemies; resource generators produce 15% faster; traps briefly stun enemies on contact. (This replaces the old "only work when powered" idea.)
 - Talent tree expansion waits until the designer has planned the nodes.

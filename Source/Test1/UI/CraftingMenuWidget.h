@@ -1,7 +1,7 @@
 // CraftingMenuWidget.h
 // UCraftingMenuWidget: the crafting table's menu, built in C++ (see Docs/GDD.md, UI screens).
-// Two tabs of cards, listed by UCraftingComponent: Craft and Upgrades. The Defense workshop uses
-// it too, with one grid of defense upgrades and no tabs (SetMode). A card's outline is gold if
+// Crafting table: one grid of craftable things (UCraftingComponent::GetCraftOptions). The Defense
+// workshop uses it too (SetMode) with two tabs: Guns (gun upgrades) and Buildables (building upgrades). A card's outline is gold if
 // affordable (with a Craft button), red if not, dull green if maxed. Rebuilds whenever resources
 // or crafted things change. Opened and closed by AMatchPlayerController.
 

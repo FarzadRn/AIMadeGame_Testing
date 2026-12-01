@@ -25,6 +25,8 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MaxMana);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ManaRegen);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HealthRegen);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MagazineSize);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ExplosionRadius);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Armor);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritChance);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritMultiplier);
@@ -46,6 +48,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Melee);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun_Pistol);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun_Uzi);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun_Flamethrower);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Gun_RPG);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Armor);
 
 	// --- Resources (plain numbers on the player) ---
@@ -57,6 +62,8 @@ namespace Test1Tags
 	// --- Ammo types (stored like resources; each gun row names the ammo type it uses) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo_9mm);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo_Fuel);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ammo_Rocket);
 
 	// --- Buildings ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building);

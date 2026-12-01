@@ -14,6 +14,7 @@
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
 #include "NavigationSystem.h"
+#include "NavigationData.h"
 #include "Common/NavigationHelpers.h"
 #include "Common/FeedbackSubsystem.h"
 
@@ -38,6 +39,15 @@ void AMatchGameMode::StartPlay()
 	Super::StartPlay();
 
 	MatchStartTime = GetWorld()->GetTimeSeconds();
+	// Rebuild the navmesh from the level as it is now, so a navmesh saved with the map can never be
+	// stale (maps get edited and saved). Pickups and spawn spots wait for the build to finish.
+	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+	{
+		if (ANavigationData* NavData = Navigation->GetDefaultNavDataInstance())
+		{
+			NavData->RebuildAll();
+		}
+	}
 	GetWorldTimerManager().SetTimer(LoosePickupTimerHandle, this, &AMatchGameMode::SpawnLoosePickupsWhenNavmeshReady, NavmeshPollSeconds, true);
 
 	if (!MatchSettings)

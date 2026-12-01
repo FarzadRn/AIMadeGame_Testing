@@ -39,6 +39,7 @@ enum class ETest1Sound : uint8
 	Pickup,
 	Harvest,
 	Heal,
+	Explosion,
 };
 
 UENUM()
@@ -49,6 +50,7 @@ enum class ETest1Effect : uint8
 	BuildingDust,
 	HarvestSparks,
 	HealSparkle,
+	Explosion,
 };
 
 UCLASS()
@@ -63,6 +65,9 @@ public:
 	/** Plays a sound; at Location it fades with distance, with bAtLocation false it is 2D. */
 	void PlaySound(ETest1Sound Sound, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false);
 
+	/** Same, by asset name (/Game/Art/Audio/S_<Name>): data rows such as guns name their sounds. */
+	void PlaySoundByName(FName SoundName, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false);
+
 	void SpawnEffect(ETest1Effect Effect, const FVector& Location, const FVector& Direction = FVector::UpVector);
 
 	/** Convenience for code without a subsystem pointer. */
@@ -75,7 +80,7 @@ private:
 	TObjectPtr<USoundAttenuation> Attenuation;
 
 	/** Last play time per sound, so bursts (shotgun pellets, burning ticks) don't stack up. */
-	TMap<ETest1Sound, double> LastPlayTime;
+	TMap<FName, double> LastPlayTime;
 
 	FDelegateHandle DamageHandle;
 };

@@ -1,6 +1,8 @@
 #include "Combat/RangedAttackComponent.h"
 
 #include "Combat/Tracer.h"
+#include "Combat/Rocket.h"
+#include "Engine/OverlapResult.h"
 #include "Common/FeedbackSubsystem.h"
 #include "Player/PlayerCharacter.h"
 #include "Common/CombatMath.h"
@@ -122,7 +124,7 @@ void URangedAttackComponent::HandleGunCrafted(FName GunRowName)
 	{
 		return;
 	}
-	LoadedRounds.Add(GunRowName, Gun->MagazineSize);
+	LoadedRounds.Add(GunRowName, GetMagazineSize(*Gun));
 	if (SelectedGunRow.IsNone())
 	{
 		Select(GunRowName);
@@ -245,6 +247,20 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	const int32 MaxTargets = 1 + FMath::Max(0, FMath::RoundToInt(GetGunStat(Test1Tags::Stat_Pierce, 0.f, Gun)));
 	const ECombatTeam OwnerTeam = OwnerStats ? OwnerStats->GetTeam() : ECombatTeam::Player;
 
+	if (Gun.FireMode != EGunFireMode::Hitscan)
+	{
+		const bool bHitSomething = Gun.FireMode == EGunFireMode::Cone
+			? FireCone(Gun, EyeLocation, EyeRotation.Vector(), Range, Damage, CritChance, CritMultiplier)
+			: FireRocket(Gun, EyeLocation, EyeRotation.Vector(), Range, Damage, CritChance, CritMultiplier);
+		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+		{
+			Feedback->PlaySoundByName(Gun.FireSound);
+		}
+		OnShotFired.Broadcast(bHitSomething);
+		OnRangedStateChanged.Broadcast();
+		return;
+	}
+
 	// Trace again past each enemy hit until the pierce count runs out or something solid stops it.
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(GunShot), false, Owner);
 	FVector TraceStart = EyeLocation;
@@ -283,7 +299,7 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	ATracer::Fire(*World, PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation - FVector(0.f, 0.f, 15.f), ShotEnd);
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySound(ETest1Sound::GunShot);
+		Feedback->PlaySoundByName(Gun.FireSound);
 	}
 	OnShotFired.Broadcast(TargetsHit > 0);
 
@@ -305,7 +321,7 @@ void URangedAttackComponent::Reload()
 	{
 		return;
 	}
-	const bool bMagazineFull = GetLoadedRounds() >= Gun->MagazineSize;
+	const bool bMagazineFull = GetLoadedRounds() >= GetMagazineSize(*Gun);
 	const bool bHasAmmo = OwnerResources->GetResourceAmount(Gun->AmmoTag) >= 1.f;
 	if (bMagazineFull || !bHasAmmo)
 	{
@@ -349,7 +365,7 @@ void URangedAttackComponent::FinishReload()
 	{
 		int32& Loaded = LoadedRounds.FindOrAdd(SelectedGunRow);
 		const int32 Held = FMath::FloorToInt(OwnerResources->GetResourceAmount(Gun->AmmoTag));
-		const int32 RoundsToLoad = FMath::Min(Gun->MagazineSize - Loaded, Held);
+		const int32 RoundsToLoad = FMath::Min(GetMagazineSize(*Gun) - Loaded, Held);
 		if (RoundsToLoad > 0 && OwnerResources->SpendResource(Gun->AmmoTag, static_cast<float>(RoundsToLoad)))
 		{
 			Loaded += RoundsToLoad;
@@ -387,4 +403,94 @@ float URangedAttackComponent::GetCurrentSpreadDegrees() const
 {
 	const FGunRow* Gun = GetSelectedGun();
 	return Gun ? FMath::Clamp(GetBaseSpread(*Gun) + GetBloomNow(*Gun), 0.f, 45.f) : 0.f;
+}
+
+// --- Cone and rocket fire modes ---
+
+bool URangedAttackComponent::FireCone(const FGunRow& Gun, const FVector& EyeLocation, const FVector& AimDirection, float Range,
+	float Damage, float CritChance, float CritMultiplier)
+{
+	// Every damageable target in the cone that the player can see is hit; walls and buildings block.
+	UWorld* World = GetWorld();
+	AActor* Owner = GetOwner();
+	const float MinDot = FMath::Cos(FMath::DegreesToRadians(Gun.ConeAngleDegrees * 0.5f));
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(Overlaps, EyeLocation, FQuat::Identity, Objects, FCollisionShape::MakeSphere(Range),
+		FCollisionQueryParams(SCENE_QUERY_STAT(GunCone), false, Owner));
+
+	TSet<UStatsComponent*> Hit;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Target = Overlap.GetActor();
+		UStatsComponent* TargetStats = Target ? Target->FindComponentByClass<UStatsComponent>() : nullptr;
+		// Never resource nodes: only the pickaxe harvests.
+		if (!TargetStats || Hit.Contains(TargetStats) || Target->IsA<AResourceNode>() || !TargetStats->CanBeDamagedBy(ECombatTeam::Player))
+		{
+			continue;
+		}
+		const FVector ToTarget = (Target->GetActorLocation() - EyeLocation).GetSafeNormal();
+		if (FVector::DotProduct(AimDirection, ToTarget) < MinDot)
+		{
+			continue;
+		}
+		FHitResult Block;
+		FCollisionQueryParams SightParams(SCENE_QUERY_STAT(GunConeSight), false, Owner);
+		SightParams.AddIgnoredActor(Target);
+		FCollisionObjectQueryParams Solid;
+		Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+		if (World->LineTraceSingleByObjectType(Block, EyeLocation, Target->GetActorLocation(), Solid, SightParams))
+		{
+			continue;
+		}
+
+		Hit.Add(TargetStats);
+		FDamageInfo DamageInfo;
+		DamageInfo.DamageInstigator = Owner;
+		DamageInfo.SourceTag = Gun.GunTag;
+		DamageInfo.Amount = CombatMath::RollOutgoingDamage(Damage, CritChance, CritMultiplier, DamageInfo.bIsCrit);
+		TargetStats->ApplyDamage(DamageInfo);
+		TargetStats->ApplyDamageEffectRows(Gun.HitEffects, Owner);
+	}
+
+	if (Test1Debug::IsDrawAttacksEnabled())
+	{
+		const float HalfAngle = FMath::DegreesToRadians(Gun.ConeAngleDegrees * 0.5f);
+		DrawDebugCone(World, EyeLocation, AimDirection, Range, HalfAngle, HalfAngle, 16, FColor::Orange, false, DebugGunShotSeconds, 0, 1.5f);
+	}
+	return Hit.Num() > 0;
+}
+
+bool URangedAttackComponent::FireRocket(const FGunRow& Gun, const FVector& EyeLocation, const FVector& AimDirection, float Range,
+	float Damage, float CritChance, float CritMultiplier)
+{
+	// The rocket leaves the gun model and flies toward what the crosshair points at.
+	UWorld* World = GetWorld();
+	AActor* Owner = GetOwner();
+	FHitResult AimHit;
+	FCollisionQueryParams AimParams(SCENE_QUERY_STAT(RocketAim), false, Owner);
+	const FVector AimEnd = EyeLocation + AimDirection * Range;
+	const FVector AimPoint = World->LineTraceSingleByChannel(AimHit, EyeLocation, AimEnd, ECC_Visibility, AimParams) ? AimHit.ImpactPoint : AimEnd;
+	const APlayerCharacter* PlayerOwner = Cast<APlayerCharacter>(Owner);
+	const FVector Start = PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation;
+
+	FRocketSettings Settings;
+	Settings.Damage = Damage;
+	Settings.CritChance = CritChance;
+	Settings.CritMultiplier = CritMultiplier;
+	Settings.Radius = GetGunStat(Test1Tags::Stat_ExplosionRadius, Gun.ExplosionRadiusCm, Gun);
+	Settings.EdgeDamageFraction = Gun.ExplosionEdgeDamage;
+	Settings.Speed = Gun.ProjectileSpeed;
+	Settings.Range = Range;
+	Settings.SourceTag = Gun.GunTag;
+	Settings.HitEffects = Gun.HitEffects;
+	ARocket::Fire(*World, *Owner, Start, AimPoint - Start, Settings);
+	return false;   // the hit marker shows for hitscan and cone hits
+}
+
+int32 URangedAttackComponent::GetMagazineSize(const FGunRow& Gun) const
+{
+	return FMath::Max(1, FMath::RoundToInt(GetGunStat(Test1Tags::Stat_MagazineSize, static_cast<float>(Gun.MagazineSize), Gun)));
 }

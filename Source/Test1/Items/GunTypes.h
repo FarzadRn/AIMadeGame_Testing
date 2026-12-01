@@ -3,7 +3,10 @@
 //
 // - FGunRow (DT_Guns): one gun: its unlock tag, ammo type, prices and stats. A gun can be crafted
 //   once the player owns its tag (from a talent). URangedAttackComponent fires it using these stats.
-// - FGunUpgradeRow (DT_GunUpgrades): an upgrade in the crafting table's Upgrades tab. Its stat
+// - Fire modes: Hitscan (pistol, Uzi), Cone (flamethrower: every visible enemy in the cone, sets
+//   them burning via HitEffects), Rocket (RPG: a projectile that explodes, damage falls off to
+//   ExplosionEdgeDamage at the blast edge). No gun ever damages resource nodes (only the pickaxe).
+// - FGunUpgradeRow (DT_GunUpgrades): an upgrade in the Defense Workshop's Guns tab. Its stat
 //   modifiers (scope them to the gun's tag) last only for the match.
 
 #pragma once
@@ -16,6 +19,14 @@
 class UStaticMesh;
 
 #include "GunTypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EGunFireMode : uint8
+{
+	Hitscan,
+	Cone,
+	Rocket,
+};
 
 USTRUCT(BlueprintType)
 struct TEST1_API FGunRow : public FTableRowBase
@@ -65,6 +76,44 @@ struct TEST1_API FGunRow : public FTableRowBase
 	/** First-person model shown while this gun is selected (pivot at the grip, barrel along +X). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	TSoftObjectPtr<UStaticMesh> ViewMesh;
+
+	/** Muzzle position on the ViewMesh (its own space): tracers, flashes and rockets start here. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
+	FVector ViewMuzzleOffset = FVector(20.f, 0.f, 5.5f);
+
+	/** Sound of one shot (by name, /Game/Art/Audio/S_<Name>). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
+	FName FireSound = TEXT("GunShot");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode")
+	EGunFireMode FireMode = EGunFireMode::Hitscan;
+
+	/** Cone: full angle of the cone (degrees). Range is RangeCm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (ClampMin = "1", ClampMax = "180", Units = "deg", EditCondition = "FireMode == EGunFireMode::Cone"))
+	float ConeAngleDegrees = 35.f;
+
+	/** Damage-over-time rows applied to every enemy hit (e.g. Fire for the flamethrower). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (RowType = "/Script/Test1.DamageOverTimeRow"))
+	TArray<FDataTableRowHandle> HitEffects;
+
+	/** Rocket: flight speed. It explodes on hitting anything, or after flying RangeCm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (ClampMin = "100", Units = "cm/s", EditCondition = "FireMode == EGunFireMode::Rocket"))
+	float ProjectileSpeed = 3000.f;
+
+	/** Rocket: blast radius (Stat.ExplosionRadius modifiers apply). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (ClampMin = "0", Units = "cm", EditCondition = "FireMode == EGunFireMode::Rocket"))
+	float ExplosionRadiusCm = 350.f;
+
+	/** Rocket: share of Damage dealt at the edge of the blast (full damage at the center). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (ClampMin = "0", ClampMax = "1", EditCondition = "FireMode == EGunFireMode::Rocket"))
+	float ExplosionEdgeDamage = 0.4f;
+
+	/** Ammo given by one "Ammo" enemy drop when this is the owned gun picked (min, max). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "0"))
+	int32 AmmoDropMin = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "0"))
+	int32 AmmoDropMax = 10;
 };
 
 USTRUCT(BlueprintType)

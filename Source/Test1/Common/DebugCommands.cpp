@@ -5,6 +5,9 @@
 //   Test1.PauseTime                             freezes or unfreezes enemies, spawning and the
 //                                               match clock; the player keeps moving and acting
 //   Test1.DrawAttacks                           shows or hides placeholder attack visuals (DebugDraw.h)
+//   Test1.GiveGuns [slot]                       owns every gun with 200 ammo each, selects a slot
+//   Test1.HoldFire                              starts or stops firing the selected gun
+//   Test1.DelayedShot [seconds]                 takes a screenshot after a delay (visual checks)
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -27,7 +30,12 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #if !UE_BUILD_SHIPPING
 
 #include "Common/Test1GameplayTags.h"
+#include "Combat/RangedAttackComponent.h"
+#include "Items/CraftingComponent.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -86,6 +94,60 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			GiveResources(World, Args, {FGameplayTag(Test1Tags::Resource_Wood), FGameplayTag(Test1Tags::Resource_Stone), FGameplayTag(Test1Tags::Resource_Iron)});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GiveGunsCommand(
+		TEXT("Test1.GiveGuns"),
+		TEXT("Test1.GiveGuns [slot]: owns every gun with 200 ammo each; optionally selects the gun in that slot (1-5)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			UCraftingComponent* Crafting = Player ? Player->FindComponentByClass<UCraftingComponent>() : nullptr;
+			URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr;
+			if (Crafting && Ranged)
+			{
+				Crafting->GiveAllGunsForTesting(200.f);
+				if (!Args.IsEmpty())
+				{
+					Ranged->SelectSlot(FCString::Atoi(*Args[0]));
+				}
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs HoldFireCommand(
+		TEXT("Test1.HoldFire"),
+		TEXT("Test1.HoldFire: starts or stops firing the selected gun (testing without a mouse)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			static bool bFiring = false;
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr)
+			{
+				bFiring = !bFiring;
+				bFiring ? Ranged->StartFiring() : Ranged->StopFiring();
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs DelayedShotCommand(
+		TEXT("Test1.DelayedShot"),
+		TEXT("Test1.DelayedShot seconds: takes a 1600x900 HighResShot after the delay (automated visual checks)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			FTimerHandle Handle;
+			TWeakObjectPtr<UWorld> WeakWorld(World);
+			World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld]()
+			{
+				// Through the player controller's console, so the game viewport handles HighResShot.
+				APlayerController* Controller = WeakWorld.IsValid() ? UGameplayStatics::GetPlayerController(WeakWorld.Get(), 0) : nullptr;
+				if (Controller)
+				{
+					Controller->ConsoleCommand(TEXT("HighResShot 1600x900"));
+				}
+			}), Args.IsEmpty() ? 2.f : FCString::Atof(*Args[0]), false);
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PauseTimeCommand(

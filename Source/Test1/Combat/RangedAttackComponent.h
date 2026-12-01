@@ -69,6 +69,9 @@ public:
 	/** Current spread cone (full angle, degrees) of the selected gun: its spread plus bloom. 0 without a gun. */
 	float GetCurrentSpreadDegrees() const;
 
+	/** Magazine size of a gun with modifiers (Stat.MagazineSize scoped to the gun). */
+	int32 GetMagazineSize(const FGunRow& Gun) const;
+
 	FOnShotFiredNative OnShotFired;
 
 	/** Spread added per shot (degrees). */
@@ -97,6 +100,10 @@ private:
 	float GetGunStat(const FGameplayTag& StatTag, float BaseValue, const FGunRow& Gun) const;
 	/** The gun's spread with modifiers, without bloom (degrees, full angle). */
 	float GetBaseSpread(const FGunRow& Gun) const;
+	/** Fire modes other than hitscan. Return true if something was hit right away (hit marker). */
+	bool FireCone(const FGunRow& Gun, const FVector& EyeLocation, const FVector& AimDirection, float Range, float Damage, float CritChance, float CritMultiplier);
+	bool FireRocket(const FGunRow& Gun, const FVector& EyeLocation, const FVector& AimDirection, float Range, float Damage, float CritChance, float CritMultiplier);
+
 	/** Bloom left now, after recovering since the last shot (degrees). */
 	float GetBloomNow(const FGunRow& Gun) const;
 

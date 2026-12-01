@@ -415,7 +415,7 @@ void UMatchHUDWidget::RefreshRangedSlot()
 	const bool bOutOfAmmo = Loaded <= 0 && AmmoHeld < 1.f;
 
 	RangedText->SetText(Gun->DisplayName);
-	RangedRoundsText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Loaded, Gun->MagazineSize)));
+	RangedRoundsText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Loaded, Ranged->GetMagazineSize(*Gun))));
 	RangedRoundsText->SetColorAndOpacity(FSlateColor(Loaded > 0 ? UIColors::Text : UIColors::Damage));
 	RangedAmmoText->SetText(FText::FromString(Test1Tags::GetShortName(Gun->AmmoTag) + TEXT(" ") + FormatWholeNumber(AmmoHeld)));
 	RangedAmmoText->SetColorAndOpacity(FSlateColor(bOutOfAmmo ? UIColors::Damage : GunMutedText));
