@@ -404,11 +404,18 @@ void AEnemyBase::SetupSprite()
 	}
 
 	// Sizes are in the capsule's local space, so the sprite follows the actor scale (type size, death shrink).
-	const float Height = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 2.f * SpriteHeightScale;
+	const float CapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	const float Height = CapsuleHalfHeight * 2.f * SpriteHeightScale;
+	const float Width = Height * SpriteWidthToHeight;
 	SpriteMaterialInstance = UMaterialInstanceDynamic::Create(SpriteMaterial, this);
-	Sprite->AddElement(SpriteMaterialInstance, nullptr, false, Height * SpriteWidthToHeight, Height, nullptr);
+	// Billboard element sizes are half sizes (the quad spans -size..+size).
+	Sprite->AddElement(SpriteMaterialInstance, nullptr, false, Width * 0.5f, Height * 0.5f, nullptr);
+	// Feet on the floor: the sprite's bottom edge sits at the capsule's bottom.
+	const FVector SpriteCenter(0.f, 0.f, Height * 0.5f - CapsuleHalfHeight);
+	Sprite->SetRelativeLocation(SpriteCenter);
 
-	// Same size as the sprite (local space too, so it scales with the actor like the sprite).
-	SpriteHitbox->SetCapsuleSize(Height * SpriteWidthToHeight * 0.5f, Height * 0.5f);
+	// Same place as the sprite, a bit bigger (local space too, so it scales with the actor).
+	SpriteHitbox->SetRelativeLocation(SpriteCenter);
+	SpriteHitbox->SetCapsuleSize(Width * 0.5f * SpriteHitboxScale, Height * 0.5f * SpriteHitboxScale);
 	SpriteHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 }

@@ -14,7 +14,7 @@
 // - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
 // - Look: a camera-facing sprite (SpriteMaterial, a texture with alpha) sized to the capsule.
 //   When a sprite is set, the Blueprint's own mesh parts are hidden and lose their collision; hits
-//   use SpriteHitbox instead: an upright capsule exactly as wide and tall as the sprite. The sprite
+//   use SpriteHitbox instead: an upright capsule SpriteHitboxScale times the sprite's size. The sprite
 //   always faces the camera and a capsule looks the same from every side, so they always match.
 // - Wave enemies get the wave overlay material (ApplyWaveOverlay). With a sprite, the overlay
 //   becomes the sprite material's Glow parameter instead.
@@ -126,6 +126,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.1"))
 	float SpriteHeightScale = 1.1f;
+
+	/** Hitbox size relative to the sprite (1.1 = 10% bigger, so shots at its edges still count). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.5"))
+	float SpriteHitboxScale = 1.1f;
 
 	/** DT_EnemyTypes row. Set per Blueprint, or per placed/spawned enemy to use another variant. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
