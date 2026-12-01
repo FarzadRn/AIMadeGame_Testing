@@ -127,9 +127,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.1"))
 	float SpriteHeightScale = 1.1f;
 
-	/** Hitbox size relative to the sprite (1.1 = 10% bigger, so shots at its edges still count). */
+	/** Hitbox size relative to the sprite (1.02 = 2% bigger, so shots right at its outline still count). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.5"))
-	float SpriteHitboxScale = 1.1f;
+	float SpriteHitboxScale = 1.02f;
 
 	/** DT_EnemyTypes row. Set per Blueprint, or per placed/spawned enemy to use another variant. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
