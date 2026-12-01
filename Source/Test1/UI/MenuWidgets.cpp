@@ -29,6 +29,7 @@ void UPauseMenuWidget::BuildLayout()
 	{
 		AddToVerticalBox(MainPanel, MakeSized(Button, 260.f, 48.f), HAlign_Center, FMargin(0.f, 6.f));
 	}
+	AddToVerticalBox(MainPanel, MakeVolumeRow(), HAlign_Center, FMargin(0.f, 18.f, 0.f, 0.f));
 
 	// Leave confirmation panel.
 	UVerticalBox* ConfirmPanel = WidgetTree->ConstructWidget<UVerticalBox>();

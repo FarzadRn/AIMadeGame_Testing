@@ -6,7 +6,8 @@
 // - Top center: match timer, wave progress bar (brown) with a marker per wave, Core health bar
 //   (no text).
 // - Top right: Wood, Stone, Iron.
-// - Center: hollow "+" crosshair, "[E] ..." interact prompt, pop-up messages
+// - Center: crosshair whose gap shows the current gun spread (bloom included), hit marker on enemy hits,
+//   "[E] ..." interact prompt, pop-up messages
 //   ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
 // - Bottom center: melee form on the left; on the right the selected gun: status (Ready,
 //   Reloading, "No ammo left" in red), "Pistol 12 / 16", the ammo held ("9mm 48") and a reload bar.
@@ -29,6 +30,7 @@ class ACore;
 class APlayerCharacter;
 class UBuildWindowWidget;
 class UCanvasPanel;
+class UCanvasPanelSlot;
 class UMatchSettings;
 class UStatsComponent;
 struct FDamageInfo;
@@ -130,6 +132,9 @@ private:
 	void UpdateLowHealth(float DeltaSeconds);
 	void UpdateFloatingTexts(float DeltaSeconds);
 	void UpdateReloadBar();
+	/** Crosshair gap follows the selected gun's spread (bloom included); hit marker fades. */
+	void UpdateCrosshair(float DeltaSeconds);
+	void HandleShotFired(bool bHitEnemy);
 	FFloatingText& SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
 		const FVector2D& Position, int32 FontSize, float Lifetime, float RisePixels);
 
@@ -156,6 +161,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedStatusText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedRoundsText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedAmmoText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> OtherGunsText;
+	UPROPERTY(Transient) TArray<TObjectPtr<UCanvasPanelSlot>> CrosshairArms;
+	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> HitMarker;
+	float HitMarkerSecondsLeft = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> ReloadBar;
 	UPROPERTY(Transient) TObjectPtr<UBuildWindowWidget> BuildWindow;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> BuildHintText;

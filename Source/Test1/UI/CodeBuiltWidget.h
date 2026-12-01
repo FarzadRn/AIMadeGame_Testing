@@ -80,4 +80,11 @@ protected:
 
 	/** Full-screen dim background with a centered vertical box (menus). Returns the box. */
 	UVerticalBox* BuildCenteredMenuLayout();
+
+	/** "Volume" label and slider for the master volume (saved when the slider is released). */
+	UWidget* MakeVolumeRow();
+
+private:
+	UFUNCTION() void HandleVolumeSliderChanged(float Value);
+	UFUNCTION() void HandleVolumeSliderReleased();
 };

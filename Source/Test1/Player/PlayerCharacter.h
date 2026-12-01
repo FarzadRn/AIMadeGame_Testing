@@ -96,6 +96,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> GunViewMesh;
 
+	/** Short muzzle flash at the tip of the gun model on each shot. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> GunMuzzleFlash;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStatsComponent> StatsComponent;
 
@@ -179,6 +183,9 @@ private:
 
 	UFUNCTION()
 	void RefreshGunViewMesh();
+
+	void HandleShotFired(bool bHitEnemy);
+	FTimerHandle MuzzleFlashTimerHandle;
 
 	/** Creates the code-built 1 to 5 gun slot actions and their mapping context (once). */
 	void CreateGunSlotInput();

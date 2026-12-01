@@ -1,5 +1,6 @@
 #include "Building/BuildComponent.h"
 
+#include "Common/FeedbackSubsystem.h"
 #include "Test1.h"
 #include "Building/BuildPreviewActor.h"
 #include "Building/BuildingBase.h"
@@ -356,6 +357,10 @@ void UBuildComponent::TryPlaceSelected()
 	{
 		Building->SetBuildingRow(RowHandle);
 		Building->FinishSpawning(PlacementTransform);
+		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+		{
+			Feedback->PlaySound(ETest1Sound::BuildingPlaced, PlacementTransform.GetLocation(), true);
+		}
 	}
 }
 

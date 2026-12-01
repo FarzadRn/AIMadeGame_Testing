@@ -15,6 +15,7 @@
 #include "TimerManager.h"
 #include "NavigationSystem.h"
 #include "Common/NavigationHelpers.h"
+#include "Common/FeedbackSubsystem.h"
 
 namespace
 {
@@ -46,7 +47,19 @@ void AMatchGameMode::StartPlay()
 	}
 
 	EnemySpawner->OnWaveCleared.AddUObject(this, &AMatchGameMode::HandleWaveCleared);
-	EnemySpawner->BeginMatch(*MatchSettings, MatchStartTime);
+	// Per-level difficulty and rewards (DT_Levels row of this map; defaults if it has none).
+	float StrengthMultiplier = 1.f;
+	float SpawnRateMultiplier = 1.f;
+	if (const UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
+	{
+		if (const FLevelRow* Level = Meta->GetLevelRowForWorld(*GetWorld()))
+		{
+			StrengthMultiplier = Level->EnemyStrengthMultiplier;
+			SpawnRateMultiplier = Level->SpawnRateMultiplier;
+			PointsPerWaveCleared = Level->PointsPerWaveCleared;
+		}
+	}
+	EnemySpawner->BeginMatch(*MatchSettings, MatchStartTime, StrengthMultiplier, SpawnRateMultiplier);
 	GetWorldTimerManager().SetTimer(UpdateTimerHandle, this, &AMatchGameMode::UpdateMatch, MatchUpdateIntervalSeconds, true);
 }
 
@@ -142,6 +155,10 @@ void AMatchGameMode::StartWave(int32 WaveNumber)
 		Meta->NotifyWaveReached(*GetWorld(), WaveNumber);
 	}
 
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->PlaySound(ETest1Sound::WaveHorn);
+	}
 	UE_LOG(LogTest1, Log, TEXT("Wave %d started."), WaveNumber);
 	OnWaveStarted.Broadcast(WaveNumber);
 }
@@ -159,7 +176,7 @@ void AMatchGameMode::HandleWaveCleared(int32 WaveNumber)
 		// Saved immediately, so the point is kept even if the match is lost or left.
 		if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
 		{
-			Meta->AddPoints(1);
+			Meta->AddPoints(PointsPerWaveCleared);
 		}
 	}
 

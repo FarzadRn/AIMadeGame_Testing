@@ -54,6 +54,9 @@ public:
 	/** Puts the wave glow on every mesh of this enemy (call after spawning). */
 	void ApplyWaveOverlay(UMaterialInterface* OverlayMaterial);
 
+	/** Shows flames on the enemy for Seconds (refreshed by each fire damage tick). */
+	void ShowBurning(float Seconds);
+
 	/** Fired once when this enemy dies (the spawner counts enemies and waves with it). */
 	FOnEnemyDiedNative OnEnemyDied;
 
@@ -143,6 +146,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> SpriteMaterialInstance;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialBillboardComponent> BurnSprite;
+	FTimerHandle BurnTimerHandle;
 
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);

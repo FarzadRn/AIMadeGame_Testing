@@ -1,5 +1,6 @@
 #include "Resources/LoosePickup.h"
 
+#include "Common/FeedbackSubsystem.h"
 #include "Combat/MeleeAttackComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
@@ -36,6 +37,10 @@ void ALoosePickup::Interact(APawn* Interactor)
 	else if (UResourcesComponent* Resources = Interactor->FindComponentByClass<UResourcesComponent>())
 	{
 		Resources->AddResource(ResourceTag, Amount);
+	}
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->PlaySound(ETest1Sound::Pickup);
 	}
 
 	Destroy();

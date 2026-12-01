@@ -38,9 +38,11 @@ float UEnemySpawnerComponent::GetMatchSeconds() const
 
 // --- Match control ---
 
-void UEnemySpawnerComponent::BeginMatch(const UMatchSettings& InSettings, double InMatchStartTime)
+void UEnemySpawnerComponent::BeginMatch(const UMatchSettings& InSettings, double InMatchStartTime, float InStrengthMultiplier, float InSpawnRateMultiplier)
 {
 	Settings = &InSettings;
+	StrengthMultiplier = InStrengthMultiplier;
+	SpawnRateMultiplier = InSpawnRateMultiplier;
 	MatchStartTime = InMatchStartTime;
 	NextNormalSpawnTime = MatchStartTime;
 	bNormalSpawning = true;
@@ -131,7 +133,7 @@ void UEnemySpawnerComponent::UpdateSpawning()
 		{
 			TrySpawn(*Entry, 0);
 		}
-		NextNormalSpawnTime = Now + 60.0 / FMath::Max(Settings->GetSpawnsPerMinute(GetMatchSeconds()), 0.01f);
+		NextNormalSpawnTime = Now + 60.0 / FMath::Max(Settings->GetSpawnsPerMinute(GetMatchSeconds()) * SpawnRateMultiplier, 0.01f);
 	}
 }
 
@@ -187,7 +189,7 @@ bool UEnemySpawnerComponent::TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveN
 	}
 
 	Enemy->SetEnemyType(TypeHandle);
-	Enemy->SetStrength(Settings->GetStrength(GetMatchSeconds()));
+	Enemy->SetStrength(Settings->GetStrength(GetMatchSeconds()) * StrengthMultiplier);
 	Enemy->SetWaveNumber(WaveNumber);
 	Enemy->FinishSpawning(SpawnTransform);
 

@@ -226,24 +226,8 @@ int32 UMetaProgressionSubsystem::GetBestWaveReached(FName LevelId) const
 
 void UMetaProgressionSubsystem::NotifyWaveReached(const UWorld& World, int32 WaveNumber)
 {
-	const UDataTable* Table = GetLevelTable();
-	if (!Table)
-	{
-		return;
-	}
-
-	// Find the row whose map is the world being played (PIE adds a prefix to the package name).
-	const FString CurrentPackage = UWorld::RemovePIEPrefix(World.GetOutermost()->GetName());
 	FName CurrentLevel = NAME_None;
-	const FLevelRow* CurrentRow = nullptr;
-	Table->ForeachRow<FLevelRow>(TEXT("NotifyWaveReached"), [&](const FName& RowName, const FLevelRow& Row)
-	{
-		if (!CurrentRow && Row.Map.ToSoftObjectPath().GetLongPackageName() == CurrentPackage)
-		{
-			CurrentLevel = RowName;
-			CurrentRow = &Row;
-		}
-	});
+	const FLevelRow* CurrentRow = GetLevelRowForWorld(World, &CurrentLevel);
 	if (!CurrentRow || WaveNumber <= GetBestWaveReached(CurrentLevel))
 	{
 		return;
@@ -261,4 +245,45 @@ void UMetaProgressionSubsystem::NotifyWaveReached(const UWorld& World, int32 Wav
 		}
 	}
 	Save();
+}
+
+const FLevelRow* UMetaProgressionSubsystem::GetLevelRowForWorld(const UWorld& World, FName* OutLevelId) const
+{
+	const UDataTable* Table = GetLevelTable();
+	if (!Table)
+	{
+		return nullptr;
+	}
+
+	// Find the row whose map is the world being played (PIE adds a prefix to the package name).
+	const FString CurrentPackage = UWorld::RemovePIEPrefix(World.GetOutermost()->GetName());
+	const FLevelRow* Found = nullptr;
+	Table->ForeachRow<FLevelRow>(TEXT("GetLevelRowForWorld"), [&](const FName& RowName, const FLevelRow& Row)
+	{
+		if (!Found && Row.Map.ToSoftObjectPath().GetLongPackageName() == CurrentPackage)
+		{
+			Found = &Row;
+			if (OutLevelId)
+			{
+				*OutLevelId = RowName;
+			}
+		}
+	});
+	return Found;
+}
+
+// --- Settings ---
+
+float UMetaProgressionSubsystem::GetMasterVolume() const
+{
+	return SaveData->MasterVolume;
+}
+
+void UMetaProgressionSubsystem::SetMasterVolume(float NewVolume, bool bSave)
+{
+	SaveData->MasterVolume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	if (bSave)
+	{
+		UGameplayStatics::SaveGameToSlot(SaveData, SaveSlotName, SaveUserIndex);
+	}
 }

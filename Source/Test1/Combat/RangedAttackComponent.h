@@ -11,6 +11,10 @@
 //   Pierce (extra enemies passed through) and AmmoSaveChance (chance a shot uses no ammo).
 // - Walls, buildings and resource nodes stop bullets; enemies and neutral targets take damage.
 // - Owned guns come from UCraftingComponent; a newly crafted gun arrives with a full magazine.
+// - Bloom: each shot adds BloomPerShotDegrees of spread, capped at the gun's spread (so at most
+//   double); it recovers fully within BloomRecoverySeconds, so slow guns never build it up.
+// - Sounds: shot, reload start and end (UFeedbackSubsystem). OnShotFired tells the player (muzzle
+//   flash) and the HUD (hit marker) about each shot.
 // - Test1.DrawAttacks draws each shot.
 
 #pragma once
@@ -26,6 +30,7 @@ class UStatsComponent;
 struct FGunRow;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRangedStateChangedSignature);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnShotFiredNative, bool /*bHitEnemy*/);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))
 class TEST1_API URangedAttackComponent : public UActorComponent
@@ -52,11 +57,27 @@ public:
 	void HandleGunCrafted(FName GunRowName);
 
 	const FGunRow* GetSelectedGun() const;
+
+	/** Owned gun rows, sorted by Slot. */
+	TArray<FName> GetOwnedGunRows() const;
 	int32 GetLoadedRounds() const;
 	bool IsReloading() const { return bReloading; }
 
 	/** 0 to 1 while reloading. */
 	float GetReloadProgress() const;
+
+	/** Current spread cone (full angle, degrees) of the selected gun: its spread plus bloom. 0 without a gun. */
+	float GetCurrentSpreadDegrees() const;
+
+	FOnShotFiredNative OnShotFired;
+
+	/** Spread added per shot (degrees). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ranged", meta = (ClampMin = "0", Units = "deg"))
+	float BloomPerShotDegrees = 0.4f;
+
+	/** Time for full bloom (double spread) to recover back to normal. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ranged", meta = (ClampMin = "0.05", Units = "s"))
+	float BloomRecoverySeconds = 0.5f;
 
 	/** Fired when the selection, magazine or reload state changes (the HUD refreshes). */
 	UPROPERTY(BlueprintAssignable, Category = "Ranged")
@@ -72,10 +93,12 @@ private:
 	void FinishReload();
 	void Select(FName GunRowName);
 
-	/** Owned gun rows, sorted by Slot. */
-	TArray<FName> GetOwnedGunRows() const;
 	FGameplayTagContainer GetGunContext(const FGunRow& Gun) const;
 	float GetGunStat(const FGameplayTag& StatTag, float BaseValue, const FGunRow& Gun) const;
+	/** The gun's spread with modifiers, without bloom (degrees, full angle). */
+	float GetBaseSpread(const FGunRow& Gun) const;
+	/** Bloom left now, after recovering since the last shot (degrees). */
+	float GetBloomNow(const FGunRow& Gun) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStatsComponent> OwnerStats;
@@ -96,6 +119,8 @@ private:
 	double NextShotAllowedTime = 0.0;
 	double ReloadStartTime = 0.0;
 	float ReloadDurationSeconds = 0.f;
+	float BloomDegrees = 0.f;
+	double BloomTime = 0.0;
 
 	FTimerHandle FireTimerHandle;
 	FTimerHandle ReloadTimerHandle;

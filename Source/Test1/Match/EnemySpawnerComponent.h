@@ -33,7 +33,7 @@ public:
 	UEnemySpawnerComponent();
 
 	/** Starts normal spawning (spawn spots are built on the first update with a ready navmesh). MatchStartTime is in world seconds. */
-	void BeginMatch(const UMatchSettings& InSettings, double InMatchStartTime);
+	void BeginMatch(const UMatchSettings& InSettings, double InMatchStartTime, float InStrengthMultiplier = 1.f, float InSpawnRateMultiplier = 1.f);
 
 	/** Queues wave n: its share of EnemyMix plus its boss. */
 	void StartWave(int32 WaveNumber);
@@ -93,6 +93,9 @@ private:
 	bool bNormalSpawning = false;
 	bool bPaused = false;
 	double MatchStartTime = 0.0;
+	/** Per-level difficulty (DT_Levels row). */
+	float StrengthMultiplier = 1.f;
+	float SpawnRateMultiplier = 1.f;
 	double NextNormalSpawnTime = 0.0;
 	float WaveSpawnBudget = 0.f;
 	FTimerHandle UpdateTimerHandle;

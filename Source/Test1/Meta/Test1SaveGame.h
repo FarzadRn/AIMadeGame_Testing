@@ -28,4 +28,8 @@ public:
 	/** Highest wave reached per level. */
 	UPROPERTY()
 	TMap<FName, int32> BestWaveReached;
+
+	/** Master volume for all game sounds, 0 to 1 (pause and main menu slider). */
+	UPROPERTY()
+	float MasterVolume = 1.f;
 };

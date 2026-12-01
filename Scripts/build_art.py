@@ -16,6 +16,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import art_sounds  # noqa: E402
 import art_textures  # noqa: E402
 
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -180,6 +181,7 @@ def build_fire(fire_texture):
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("two_sided", True)
+    m.set_editor_property("used_with_particle_sprites", True)   # also burning flames on enemy sprites
     pan = expr(m, unreal.MaterialExpressionPanner, -800, 0, speed_x=-1.5, speed_y=0.4)
     sample = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, 0, parameter_name="Texture", texture=fire_texture)
     link(pan, "", sample, "UVs")
@@ -264,6 +266,20 @@ def build_materials(t):
         "Fire": instance("MI_Fire", fire_mat, t["T_Fire"], vectors={"Color": (3.0, 1.4, 0.5, 1)}),
         "MuzzleFlash": instance("MI_MuzzleFlash", fire_mat, t["T_Fire"], vectors={"Color": (8.0, 6.0, 2.5, 1)}),
         "Tracer": instance("MI_Tracer", fire_mat, t["T_Fire"], vectors={"Color": (14.0, 11.0, 5.0, 1)}),
+        # small effects (AEffectBurst, burning enemies)
+        "FxSpark": instance("MI_FX_Spark", fire_mat, t["T_Fire"], vectors={"Color": (10.0, 5.0, 1.5, 1)}),
+        "FxHarvest": instance("MI_FX_Harvest", fire_mat, t["T_Fire"], vectors={"Color": (9.0, 9.0, 5.0, 1)}),
+        "FxBurn": instance("MI_FX_Burn", fire_mat, t["T_Fire"], vectors={"Color": (4.0, 1.6, 0.4, 1)}),
+        "FxDust": instance("MI_FX_Dust", surface, t["T_Rock"], {"Roughness": 1.0}, {"Tint": (0.9, 0.85, 0.78, 1)}),
+        # Level 2 (The Sunken Forge)
+        "Lava": instance("MI_Lava", surface, t["T_Fire"], {"Roughness": 0.6, "UVScale": 1.5}, {"EmissiveColor": (6.0, 2.2, 0.6, 1)}),
+        "ForgeFloor": instance("MI_ForgeFloor", world, t["T_StoneTiles"], {"TileSize": 400}, {"Tint": (0.72, 0.68, 0.64, 1)}),
+        "ForgeWall": instance("MI_ForgeWall", world, t["T_Brick"], {"TileSize": 350}, {"Tint": (0.62, 0.58, 0.58, 1)}),
+        "ForgeStone": instance("MI_ForgeStone", world, t["T_CarvedStone"], {"TileSize": 300}, {"Tint": (0.85, 0.8, 0.74, 1)}),
+        "ForgeDais": instance("MI_ForgeDais", world, t["T_CarvedStone"], {"TileSize": 250}, {"Tint": (0.95, 0.88, 0.78, 1)}),
+        "ForgeWood": instance("MI_ForgeWood", world, t["T_WoodDark"], {"TileSize": 200}),
+        "ForgeIron": instance("MI_ForgeIron", world, t["T_Metal"], {"TileSize": 150, "Metallic": 0.8, "Roughness": 0.45}),
+        "ForgeGold": instance("MI_ForgeGold", world, t["T_Metal"], {"TileSize": 150, "Metallic": 0.9, "Roughness": 0.35}, {"Tint": (2.2, 1.6, 0.7, 1)}),
     }
     for kind in ("Melee", "Ranged", "Magic", "Boss"):
         mi["Enemy" + kind] = instance("MI_Enemy_" + kind, sprite, t["T_Enemy_" + kind])
@@ -319,13 +335,15 @@ class Builder:
         o.empty_behavior = unreal.GeometryScriptEmptySelectionBehavior.FULL_MESH_SELECTION
         unreal.GeometryScript_MeshDeformers.apply_perlin_noise_to_mesh2(self.mesh, EMPTY, o)
 
-    def save(self, name, materials, uv_size=100.0, collision=True):
+    def save(self, name, materials, uv_size=100.0, collision=True, nav_blocker=True, complex_collision=False, folder=None):
+        """collision: simple shapes from the mesh. nav_blocker: cut out of the navmesh (props, ruins);
+        False for walkable pieces. complex_collision: use the triangles (floors with holes)."""
         split = unreal.GeometryScriptSplitNormalsOptions()
         split.split_by_opening_angle = True
         split.opening_angle_deg = 35.0
         unreal.GeometryScript_Normals.compute_split_normals(self.mesh, split, unreal.GeometryScriptCalculateNormalsOptions())
         unreal.GeometryScript_UVs.set_mesh_u_vs_from_box_projection(self.mesh, 0, T(sx=uv_size, sy=uv_size, sz=uv_size), EMPTY)
-        path = "%s/%s" % (MESH, name)
+        path = "%s/%s" % (folder or MESH, name)
         fresh(path)
         o = unreal.GeometryScriptCreateNewStaticMeshAssetOptions()
         o.enable_recompute_normals = False
@@ -354,15 +372,17 @@ class Builder:
                 except Exception:
                     log("ART collision option missing: %s" % key)
             unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(self.mesh, static_mesh, hull)
+            if complex_collision:
+                static_mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
             # No walkable navmesh on top: as a dynamic obstacle with the Null area the whole
             # collision shape is cut out of the navmesh, so
             # enemies never spawn or stand on props and ruins (ledges are separate cubes, still walkable).
             # (Python cannot set the area class, and the engine default for obstacles is the
             # walkable "Obstacle" area, so a small C++ helper sets the Null area.)
-            nav = static_mesh.get_editor_property("nav_collision")
-            if nav:
+            nav = static_mesh.get_editor_property("nav_collision") if nav_blocker else None
+            if nav_blocker and nav:
                 nav.set_editor_property("is_dynamic_obstacle", True)
-            if not unreal.Test1EditorScriptLibrary.make_mesh_navmesh_blocker(static_mesh):
+            if nav_blocker and not unreal.Test1EditorScriptLibrary.make_mesh_navmesh_blocker(static_mesh):
                 log("ART no nav collision object on %s" % name)
         assets.save_loaded_asset(static_mesh)
         return static_mesh
@@ -523,6 +543,10 @@ def build_meshes(mi):
     b = Builder()                                           # tracer streak: front tip at the origin, tail along -X
     b.cyl(0, -120, 0, 0, 2.5, 120, 6, ALONG_X)
     m["Tracer"] = b.save("SM_Tracer", [mi["Tracer"]], collision=False)
+
+    b = Builder()                                           # effect particle: 10 cm, centered
+    b.box(0, 0, 0, -5, 10, 10, 10)
+    m["Particle"] = b.save("SM_Particle", [mi["FxSpark"]], collision=False)
 
     b = Builder()                                           # arrow, along +X, centered
     b.cyl(0, -40, 0, 0, 1.5, 68, 6, ALONG_X)
@@ -718,11 +742,35 @@ def delete_old_meshes():
     log("ART old meshes removed: %d, kept (still referenced): %s" % (len(removed), kept))
 
 
-textures = build_textures()
-materials = build_materials(textures)
-meshes = build_meshes(materials)
-assign_blueprints(meshes, materials)
-assign_gun_table(meshes)
-assign_level(meshes, materials)
-delete_old_meshes()
-log("ART done")
+def build_sounds():
+    folder = os.path.join(PROJECT, "Saved", "art", "wav")
+    os.makedirs(folder, exist_ok=True)
+    tasks = []
+    for name, path in art_sounds.build_all(folder).items():
+        task = unreal.AssetImportTask()
+        task.filename = path
+        task.destination_path = ART + "/Audio"
+        task.destination_name = "S_" + name
+        task.replace_existing = True
+        task.automated = True
+        task.save = True
+        tasks.append(task)
+    tools.import_asset_tasks(tasks)
+    log("ART sounds: %d" % len([t for t in tasks if assets.does_asset_exist(ART + "/Audio/" + t.destination_name)]))
+
+
+def main():
+    textures = build_textures()
+    materials = build_materials(textures)
+    meshes = build_meshes(materials)
+    build_sounds()
+    assign_blueprints(meshes, materials)
+    assign_gun_table(meshes)
+    assign_level(meshes, materials)
+    delete_old_meshes()
+    log("ART done")
+
+
+# Other scripts (build_L_SunkenForge.py) import this file for its helpers without running it.
+if __name__ == "__main__":
+    main()

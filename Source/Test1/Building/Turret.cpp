@@ -2,6 +2,7 @@
 
 #include "Test1.h"
 #include "Combat/Tracer.h"
+#include "Common/FeedbackSubsystem.h"
 #include "Common/DebugDraw.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/StaticMeshComponent.h"
@@ -179,6 +180,10 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	{
 		DamageEnemy(Target, Damage, AttackData);
 		ShowAttackFlash(Target.GetActorLocation() - GetMuzzleLocation(), 0.f, 0.f);
+		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+		{
+			Feedback->PlaySound(ETest1Sound::TurretShot, GetMuzzleLocation(), true);
+		}
 		ATracer::Fire(*GetWorld(), GetMuzzleLocation(), Target.GetActorLocation());
 		if (Test1Debug::IsDrawAttacksEnabled())
 		{
@@ -213,6 +218,10 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 		}
 
 		ShowAttackFlash(AimDirection, Range, AttackData.ConeAngleDegrees * 0.5f);
+		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+		{
+			Feedback->PlaySound(ETest1Sound::FlameWhoosh, Muzzle, true);
+		}
 
 		if (Test1Debug::IsDrawAttacksEnabled())
 		{

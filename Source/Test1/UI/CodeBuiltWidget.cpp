@@ -11,6 +11,11 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Slider.h"
+#include "Engine/GameInstance.h"
+#include "Meta/MetaProgressionSubsystem.h"
 
 bool UCodeBuiltWidget::Initialize()
 {
@@ -145,4 +150,41 @@ UVerticalBox* UCodeBuiltWidget::BuildCenteredMenuLayout()
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>();
 	AddToCanvas(Root, Box, FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 	return Box;
+}
+
+// --- Master volume ---
+
+UWidget* UCodeBuiltWidget::MakeVolumeRow()
+{
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+	UHorizontalBoxSlot* LabelSlot = Row->AddChildToHorizontalBox(MakeText(TEXT("Volume"), 18));
+	LabelSlot->SetVerticalAlignment(VAlign_Center);
+	LabelSlot->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
+
+	USlider* Slider = WidgetTree->ConstructWidget<USlider>();
+	const UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr;
+	Slider->SetValue(Meta ? Meta->GetMasterVolume() : 1.f);
+	Slider->SetStepSize(0.05f);
+	Slider->OnValueChanged.AddDynamic(this, &UCodeBuiltWidget::HandleVolumeSliderChanged);
+	Slider->OnMouseCaptureEnd.AddDynamic(this, &UCodeBuiltWidget::HandleVolumeSliderReleased);
+	Slider->OnControllerCaptureEnd.AddDynamic(this, &UCodeBuiltWidget::HandleVolumeSliderReleased);
+	UHorizontalBoxSlot* SliderSlot = Row->AddChildToHorizontalBox(MakeSized(Slider, 180.f, 24.f));
+	SliderSlot->SetVerticalAlignment(VAlign_Center);
+	return Row;
+}
+
+void UCodeBuiltWidget::HandleVolumeSliderChanged(float Value)
+{
+	if (UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	{
+		Meta->SetMasterVolume(Value, false);
+	}
+}
+
+void UCodeBuiltWidget::HandleVolumeSliderReleased()
+{
+	if (UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	{
+		Meta->SetMasterVolume(Meta->GetMasterVolume(), true);
+	}
 }

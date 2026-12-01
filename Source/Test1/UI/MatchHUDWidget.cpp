@@ -10,6 +10,9 @@
 #include "Combat/RangedAttackComponent.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
+#include "Common/Test1Settings.h"
+#include "Engine/DataTable.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
@@ -35,6 +38,10 @@ namespace
 	constexpr float WaveBarWidth = 440.f;
 	constexpr int32 FloatingTextPoolSize = 48;
 	const FLinearColor GunMutedText(0.6f, 0.6f, 0.56f);
+	const FLinearColor HitMarkerColor(1.f, 0.35f, 0.29f);
+	constexpr float CrosshairMinGap = 4.f;
+	constexpr float CrosshairArmLength = 8.f;
+	constexpr float HitMarkerShowSeconds = 0.15f;
 	const FLinearColor GunReloadColor(0.94f, 0.62f, 0.15f);
 	/** Generator "+n" text starts this far above the building's top. */
 	constexpr float WorldGainHeightCm = 40.f;
@@ -134,7 +141,7 @@ void UMatchHUDWidget::BuildResources(UCanvasPanel& Root)
 
 void UMatchHUDWidget::BuildCenter(UCanvasPanel& Root)
 {
-	// Hollow "+": four short arms around an empty center.
+	// Four short arms around an empty center; UpdateCrosshair moves them out with the gun spread.
 	CrosshairCanvas = WidgetTree->ConstructWidget<UCanvasPanel>();
 	AddStretched(&Root, CrosshairCanvas);
 	constexpr float Gap = 4.f;
@@ -143,10 +150,21 @@ void UMatchHUDWidget::BuildCenter(UCanvasPanel& Root)
 	constexpr float ArmOffset = Gap + Length * 0.5f;
 	const FVector2D Vertical(Thickness, Length);
 	const FVector2D Horizontal(Length, Thickness);
-	AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(0.f, -ArmOffset), Vertical);
-	AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(0.f, ArmOffset), Vertical);
-	AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(-ArmOffset, 0.f), Horizontal);
-	AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(ArmOffset, 0.f), Horizontal);
+	CrosshairArms.Add(AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(0.f, -ArmOffset), Vertical));
+	CrosshairArms.Add(AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(0.f, ArmOffset), Vertical));
+	CrosshairArms.Add(AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(-ArmOffset, 0.f), Horizontal));
+	CrosshairArms.Add(AddToCanvas(CrosshairCanvas, MakeImage(UIColors::Text), FAnchors(0.5f), FVector2D(0.5f), FVector2D(ArmOffset, 0.f), Horizontal));
+
+	// Hit marker: four short red diagonals, shown briefly when a shot hits an enemy.
+	HitMarker = WidgetTree->ConstructWidget<UCanvasPanel>();
+	AddStretched(CrosshairCanvas, HitMarker);
+	HitMarker->SetVisibility(ESlateVisibility::Hidden);
+	for (const FVector2D Corner : {FVector2D(-1.f, -1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, 1.f), FVector2D(1.f, 1.f)})
+	{
+		UImage* Line = MakeImage(HitMarkerColor);
+		Line->SetRenderTransformAngle(Corner.X * Corner.Y > 0.f ? 45.f : -45.f);
+		AddToCanvas(HitMarker, Line, FAnchors(0.5f), FVector2D(0.5f), Corner * 8.f, FVector2D(7.f, 2.f));
+	}
 
 	InteractPromptText = MakeText(TEXT(""), 18);
 	InteractPromptText->SetVisibility(ESlateVisibility::Collapsed);
@@ -192,7 +210,14 @@ void UMatchHUDWidget::BuildEquipment(UCanvasPanel& Root)
 	ReloadBar->SetVisibility(ESlateVisibility::Hidden);
 	AddToVerticalBox(RangedSlot, MakeSized(ReloadBar, 200.f, 4.f), HAlign_Left, FMargin(0.f, 3.f, 0.f, 0.f));
 
-	UHorizontalBoxSlot* GunSlot = Row->AddChildToHorizontalBox(MakeSized(RangedSlot, 280.f, 58.f));
+	OtherGunsText = MakeText(TEXT(""), 13, GunMutedText);
+	OtherGunsText->SetVisibility(ESlateVisibility::Collapsed);
+	AddToVerticalBox(RangedSlot, OtherGunsText, HAlign_Left, FMargin(0.f, 6.f, 0.f, 0.f));
+
+	USizeBox* GunSlotBox = WidgetTree->ConstructWidget<USizeBox>();
+	GunSlotBox->SetWidthOverride(280.f);   // height grows with the other-guns list
+	GunSlotBox->SetContent(RangedSlot);
+	UHorizontalBoxSlot* GunSlot = Row->AddChildToHorizontalBox(GunSlotBox);
 	GunSlot->SetVerticalAlignment(VAlign_Bottom);
 }
 
@@ -292,6 +317,7 @@ void UMatchHUDWidget::TryBindPlayer()
 	Player->GetBuildComponent()->OnBuildSelectionChanged.AddDynamic(this, &UMatchHUDWidget::RefreshBuildWindow);
 	Player->GetCraftingComponent()->OnCraftingChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 	Player->GetRangedAttackComponent()->OnRangedStateChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
+	Player->GetRangedAttackComponent()->OnShotFired.AddUObject(this, &UMatchHUDWidget::HandleShotFired);
 
 	HandleHealthChanged(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
 	HandleManaChanged(Stats->GetCurrentMana(), Stats->GetMaxMana());
@@ -410,6 +436,21 @@ void UMatchHUDWidget::RefreshRangedSlot()
 		RangedStatusText->SetColorAndOpacity(FSlateColor(GunMutedText));
 	}
 	ReloadBar->SetVisibility(Ranged->IsReloading() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+
+	// Spare ammo of every other owned gun.
+	FString OtherGuns;
+	const UDataTable* GunTable = UTest1Settings::Get().GunTable.LoadSynchronous();
+	for (const FName& RowName : Ranged->GetOwnedGunRows())
+	{
+		const FGunRow* Other = GunTable ? GunTable->FindRow<FGunRow>(RowName, TEXT("HUD other guns"), false) : nullptr;
+		if (Other && Other != Gun)
+		{
+			OtherGuns += FString::Printf(TEXT("\n%d  %s  %s: %s"), Other->Slot, *Other->DisplayName.ToString(),
+				*Test1Tags::GetShortName(Other->AmmoTag), *FormatWholeNumber(Player->GetResourcesComponent()->GetResourceAmount(Other->AmmoTag)));
+		}
+	}
+	OtherGunsText->SetText(FText::FromString(TEXT("Other guns") + OtherGuns));
+	OtherGunsText->SetVisibility(OtherGuns.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }
 
 void UMatchHUDWidget::UpdateReloadBar()
@@ -448,7 +489,9 @@ void UMatchHUDWidget::HandleWaveStarted(int32 WaveNumber)
 
 void UMatchHUDWidget::HandleWaveCleared(int32 WaveNumber)
 {
-	ShowMessage(FString::Printf(TEXT("Wave %d cleared: +1 talent point"), WaveNumber), UIColors::Victory);
+	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
+	const int32 Points = MatchGameMode ? MatchGameMode->GetPointsPerWaveCleared() : 1;
+	ShowMessage(FString::Printf(TEXT("Wave %d cleared: +%d talent point%s"), WaveNumber, Points, Points == 1 ? TEXT("") : TEXT("s")), UIColors::Victory);
 }
 
 void UMatchHUDWidget::HandleCoreHealthChanged(float CurrentHealth, float MaxHealth)
@@ -511,6 +554,7 @@ void UMatchHUDWidget::UpdateHUD(float DeltaSeconds)
 	UpdateLowHealth(DeltaSeconds);
 	UpdateFloatingTexts(DeltaSeconds);
 	UpdateReloadBar();
+	UpdateCrosshair(DeltaSeconds);
 }
 
 void UMatchHUDWidget::RefreshResources()
@@ -730,3 +774,47 @@ void UMatchHUDWidget::UpdateFloatingTexts(float DeltaSeconds)
 	}
 }
 
+
+// --- Crosshair ---
+
+void UMatchHUDWidget::UpdateCrosshair(float DeltaSeconds)
+{
+	if (HitMarkerSecondsLeft > 0.f)
+	{
+		HitMarkerSecondsLeft -= DeltaSeconds;
+		if (HitMarkerSecondsLeft <= 0.f)
+		{
+			HitMarker->SetVisibility(ESlateVisibility::Hidden);
+		}
+	}
+
+	// Gap = where the edge of the spread cone lands on screen (in widget units), at least the base gap.
+	const APlayerCharacter* Player = BoundPlayer.Get();
+	const URangedAttackComponent* Ranged = Player ? Player->GetRangedAttackComponent() : nullptr;
+	const float SpreadDegrees = Ranged ? Ranged->GetCurrentSpreadDegrees() : 0.f;
+	float Gap = CrosshairMinGap;
+	const APlayerController* PlayerController = GetOwningPlayer();
+	if (SpreadDegrees > 0.f && PlayerController && PlayerController->PlayerCameraManager)
+	{
+		const float HalfFov = FMath::DegreesToRadians(PlayerController->PlayerCameraManager->GetFOVAngle() * 0.5f);
+		const float HalfViewportWidth = UWidgetLayoutLibrary::GetViewportSize(this).X * 0.5f / FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), 0.01f);
+		const float SpreadEdge = FMath::Tan(FMath::DegreesToRadians(SpreadDegrees * 0.5f)) / FMath::Tan(HalfFov) * HalfViewportWidth;
+		Gap = FMath::Max(CrosshairMinGap, SpreadEdge);
+	}
+
+	const float Offset = Gap + CrosshairArmLength * 0.5f;
+	const FVector2D Positions[] = {FVector2D(0.f, -Offset), FVector2D(0.f, Offset), FVector2D(-Offset, 0.f), FVector2D(Offset, 0.f)};
+	for (int32 Index = 0; Index < CrosshairArms.Num() && Index < 4; ++Index)
+	{
+		CrosshairArms[Index]->SetPosition(Positions[Index]);
+	}
+}
+
+void UMatchHUDWidget::HandleShotFired(bool bHitEnemy)
+{
+	if (bHitEnemy)
+	{
+		HitMarker->SetVisibility(ESlateVisibility::HitTestInvisible);
+		HitMarkerSecondsLeft = HitMarkerShowSeconds;
+	}
+}

@@ -63,6 +63,14 @@ public:
 
 	void ApplyTalents(APlayerCharacter& Player) const;
 
+	// --- Settings ---
+
+	UFUNCTION(BlueprintPure, Category = "Settings")
+	float GetMasterVolume() const;
+
+	/** Sets the master volume (0 to 1). bSave false while dragging a slider; save on release. */
+	void SetMasterVolume(float NewVolume, bool bSave = true);
+
 	// --- Levels ---
 
 	/** DT_Levels from Project Settings > Test1, or null if not set. */
@@ -78,6 +86,9 @@ public:
 
 	/** The visible level before this one, or None for the first. */
 	FName GetPreviousLevel(FName LevelId) const;
+
+	/** The DT_Levels row of the map being played, or null (map not in the table). */
+	const FLevelRow* GetLevelRowForWorld(const UWorld& World, FName* OutLevelId = nullptr) const;
 
 	/** Called when wave n starts in the current world: saves best wave and unlocks the next level. */
 	void NotifyWaveReached(const UWorld& World, int32 WaveNumber);

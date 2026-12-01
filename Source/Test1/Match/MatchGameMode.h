@@ -79,6 +79,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Match")
 	int32 GetWavesCleared() const { return WavesCleared; }
 
+	/** Talent points each cleared wave gives on this level (DT_Levels). */
+	int32 GetPointsPerWaveCleared() const { return PointsPerWaveCleared; }
+
 	/** Spawned enemies alive plus wave enemies still waiting to spawn. */
 	UFUNCTION(BlueprintPure, Category = "Match")
 	int32 GetEnemiesRemaining() const;
@@ -131,6 +134,7 @@ private:
 	float FrozenAtMatchSeconds = 0.f;
 	int32 WavesStarted = 0;
 	int32 WavesCleared = 0;
+	int32 PointsPerWaveCleared = 1;
 	FTimerHandle UpdateTimerHandle;
 	FTimerHandle LoosePickupTimerHandle;
 	float NavmeshWaitSeconds = 0.f;

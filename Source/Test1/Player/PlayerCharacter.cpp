@@ -26,6 +26,8 @@
 #include "Stats/StatsComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "Items/GunTypes.h"
 
 namespace
@@ -34,6 +36,7 @@ namespace
 	const FVector GunViewOffset(35.f, 18.f, -18.f);
 	/** Muzzle position in the gun model's own space (gun models point along +X). */
 	const FVector GunViewMuzzle(20.f, 0.f, 5.5f);
+	constexpr float MuzzleFlashSeconds = 0.05f;
 }
 
 APlayerCharacter::APlayerCharacter()
@@ -54,6 +57,14 @@ APlayerCharacter::APlayerCharacter()
 	GunViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunViewMesh->SetCastShadow(false);
 	GunViewMesh->SetVisibility(false);
+
+	GunMuzzleFlash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunMuzzleFlash"));
+	GunMuzzleFlash->SetupAttachment(GunViewMesh);
+	GunMuzzleFlash->SetRelativeLocation(GunViewMuzzle);
+	GunMuzzleFlash->SetRelativeScale3D(FVector(0.14f, 0.07f, 0.07f));
+	GunMuzzleFlash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GunMuzzleFlash->SetCastShadow(false);
+	GunMuzzleFlash->SetVisibility(false);
 
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
@@ -85,6 +96,9 @@ void APlayerCharacter::BeginPlay()
 
 	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);
 	RangedAttackComponent->OnRangedStateChanged.AddDynamic(this, &APlayerCharacter::RefreshGunViewMesh);
+	RangedAttackComponent->OnShotFired.AddUObject(this, &APlayerCharacter::HandleShotFired);
+	GunMuzzleFlash->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_FlameCone.SM_FlameCone")));
+	GunMuzzleFlash->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_MuzzleFlash.MI_MuzzleFlash")));
 	RefreshGunViewMesh();
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
 	RefreshMovementSpeed();
@@ -452,4 +466,17 @@ FVector APlayerCharacter::GetGunMuzzleLocation() const
 		return GunViewMesh->GetComponentTransform().TransformPosition(GunViewMuzzle);
 	}
 	return FirstPersonCamera->GetComponentLocation() - FVector(0.f, 0.f, 15.f);
+}
+
+void APlayerCharacter::HandleShotFired(bool /*bHitEnemy*/)
+{
+	if (!GunMuzzleFlash->GetStaticMesh() || !GunViewMesh->IsVisible())
+	{
+		return;
+	}
+	GunMuzzleFlash->SetVisibility(true);
+	GetWorldTimerManager().SetTimer(MuzzleFlashTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		GunMuzzleFlash->SetVisibility(false);
+	}), MuzzleFlashSeconds, false);
 }

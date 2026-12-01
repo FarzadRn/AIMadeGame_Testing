@@ -419,3 +419,36 @@ void AEnemyBase::SetupSprite()
 	SpriteHitbox->SetCapsuleSize(Width * 0.5f * SpriteHitboxScale, Height * 0.5f * SpriteHitboxScale);
 	SpriteHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 }
+
+void AEnemyBase::ShowBurning(float Seconds)
+{
+	if (IsDead())
+	{
+		return;
+	}
+	if (!BurnSprite)
+	{
+		UMaterialInterface* BurnMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"));
+		if (!BurnMaterial)
+		{
+			return;
+		}
+		// Flames over the lower two thirds of the body, in front of the sprite.
+		const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+		BurnSprite = NewObject<UMaterialBillboardComponent>(this);
+		BurnSprite->SetupAttachment(GetCapsuleComponent());
+		BurnSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BurnSprite->SetCastShadow(false);
+		BurnSprite->SetRelativeLocation(FVector(0.f, 0.f, -HalfHeight * 0.35f));
+		BurnSprite->AddElement(BurnMaterial, nullptr, false, HalfHeight * 0.45f, HalfHeight * 0.65f, nullptr);
+		BurnSprite->RegisterComponent();
+	}
+	BurnSprite->SetVisibility(true);
+	GetWorldTimerManager().SetTimer(BurnTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (BurnSprite)
+		{
+			BurnSprite->SetVisibility(false);
+		}
+	}), Seconds, false);
+}

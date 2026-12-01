@@ -1,6 +1,7 @@
 #include "Combat/RangedAttackComponent.h"
 
 #include "Combat/Tracer.h"
+#include "Common/FeedbackSubsystem.h"
 #include "Player/PlayerCharacter.h"
 #include "Common/CombatMath.h"
 #include "Common/DebugDraw.h"
@@ -229,7 +230,10 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	FRotator EyeRotation;
 	Owner->GetActorEyesViewPoint(EyeLocation, EyeRotation);
 
-	const float Spread = FMath::Clamp(GetGunStat(Test1Tags::Stat_Spread, Gun.SpreadDegrees, Gun), 0.f, 45.f);
+	const float BloomBefore = GetBloomNow(Gun);
+	const float Spread = FMath::Clamp(GetBaseSpread(Gun) + BloomBefore, 0.f, 45.f);
+	BloomDegrees = FMath::Min(BloomBefore + BloomPerShotDegrees, GetBaseSpread(Gun));
+	BloomTime = World->GetTimeSeconds();
 	const FVector Direction = FMath::VRandCone(EyeRotation.Vector(), FMath::DegreesToRadians(Spread * 0.5f));
 	const float Range = GetGunStat(Test1Tags::Stat_AttackRange, Gun.RangeCm, Gun);
 	const FVector TraceEnd = EyeLocation + Direction * Range;
@@ -277,6 +281,11 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	// The visible bullet flies from the gun model (or just below the eye) to where the shot ended.
 	const APlayerCharacter* PlayerOwner = Cast<APlayerCharacter>(GetOwner());
 	ATracer::Fire(*World, PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation - FVector(0.f, 0.f, 15.f), ShotEnd);
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->PlaySound(ETest1Sound::GunShot);
+	}
+	OnShotFired.Broadcast(TargetsHit > 0);
 
 	if (Test1Debug::IsDrawAttacksEnabled())
 	{
@@ -305,6 +314,10 @@ void URangedAttackComponent::Reload()
 
 	bReloading = true;
 	ReloadStartTime = GetWorld()->GetTimeSeconds();
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->PlaySound(ETest1Sound::ReloadStart);
+	}
 	ReloadDurationSeconds = Gun->ReloadSeconds;
 	if (ReloadDurationSeconds > 0.f)
 	{
@@ -340,6 +353,10 @@ void URangedAttackComponent::FinishReload()
 		if (RoundsToLoad > 0 && OwnerResources->SpendResource(Gun->AmmoTag, static_cast<float>(RoundsToLoad)))
 		{
 			Loaded += RoundsToLoad;
+			if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+			{
+				Feedback->PlaySound(ETest1Sound::ReloadEnd);
+			}
 		}
 	}
 	OnRangedStateChanged.Broadcast();
@@ -349,4 +366,25 @@ void URangedAttackComponent::FinishReload()
 	{
 		TryFire();
 	}
+}
+
+// --- Spread and bloom ---
+
+float URangedAttackComponent::GetBaseSpread(const FGunRow& Gun) const
+{
+	return FMath::Clamp(GetGunStat(Test1Tags::Stat_Spread, Gun.SpreadDegrees, Gun), 0.f, 45.f);
+}
+
+float URangedAttackComponent::GetBloomNow(const FGunRow& Gun) const
+{
+	// Full bloom equals the base spread and recovers within BloomRecoverySeconds.
+	const float RecoveryPerSecond = GetBaseSpread(Gun) / FMath::Max(BloomRecoverySeconds, 0.05f);
+	const float Elapsed = static_cast<float>(GetWorld()->GetTimeSeconds() - BloomTime);
+	return FMath::Max(0.f, BloomDegrees - RecoveryPerSecond * Elapsed);
+}
+
+float URangedAttackComponent::GetCurrentSpreadDegrees() const
+{
+	const FGunRow* Gun = GetSelectedGun();
+	return Gun ? FMath::Clamp(GetBaseSpread(*Gun) + GetBloomNow(*Gun), 0.f, 45.f) : 0.f;
 }

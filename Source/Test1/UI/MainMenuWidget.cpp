@@ -71,6 +71,7 @@ UWidget* UMainMenuWidget::BuildHomePanel()
 	{
 		AddToVerticalBox(Box, MakeSized(Button, 280.f, 52.f), HAlign_Center, FMargin(0.f, 6.f));
 	}
+	AddToVerticalBox(Box, MakeVolumeRow(), HAlign_Center, FMargin(0.f, 20.f, 0.f, 0.f));
 	return Panel;
 }
 

@@ -1,5 +1,6 @@
 #include "Combat/MeleeAttackComponent.h"
 
+#include "Common/FeedbackSubsystem.h"
 #include "Test1.h"
 #include "Combat/DamageEffectTypes.h"
 #include "Common/CombatMath.h"
@@ -99,6 +100,11 @@ void UMeleeAttackComponent::TrySwing()
 
 void UMeleeAttackComponent::PerformSwing(const FMeleeFormRow& Form)
 {
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->PlaySound(ETest1Sound::MeleeSwing);
+	}
+
 	TArray<UStatsComponent*> Targets;
 	FindTargets(Form, Targets);
 

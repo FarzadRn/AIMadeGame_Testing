@@ -43,3 +43,6 @@ Desktop.ini
 
 # --- Claude local settings ---
 .claude/settings.local.json
+
+# Python caches from editor scripts
+__pycache__/
