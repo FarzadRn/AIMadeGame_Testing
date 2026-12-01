@@ -463,6 +463,8 @@ HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core
 - Turrets have a base and a separate head that turns to the target. Each attack shows a flash at the muzzle: a muzzle flash on the gun turret, a flame cone stretched to range and angle on the flame tower.
 - The pistol has a first-person model (DT_Guns `ViewMesh`), shown while it is selected.
 - Projectiles: arrow (points along its flight), glowing magic orb.
+- Hitscan shots (player guns, gun turret) show a tracer: a glowing streak flying from the muzzle to where the shot ended (150 m/s, Project Settings > Test1 > Effects). Damage stays instant.
+- Navmesh: ruins, props, the Core and buildings are cut out of the navmesh completely (nothing walkable on top); ledges and ramps stay walkable. Enemy spawn spots and loose pickups only use navmesh connected to the Core, picked once the navmesh has finished building.
 - L_Ruins: tiled floor, brick hall walls and ruined walls, carved pillars, rock rubble, wooden ramps. The ceiling no longer blocks indirect light.
 - Later: Niagara effects, real models, sounds.
 

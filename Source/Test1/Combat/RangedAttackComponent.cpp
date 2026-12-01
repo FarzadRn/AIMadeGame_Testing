@@ -1,5 +1,7 @@
 #include "Combat/RangedAttackComponent.h"
 
+#include "Combat/Tracer.h"
+#include "Player/PlayerCharacter.h"
 #include "Common/CombatMath.h"
 #include "Common/DebugDraw.h"
 #include "Common/Test1GameplayTags.h"
@@ -271,6 +273,10 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 		QueryParams.AddIgnoredActor(HitActor);
 		TraceStart = Hit.ImpactPoint;
 	}
+
+	// The visible bullet flies from the gun model (or just below the eye) to where the shot ended.
+	const APlayerCharacter* PlayerOwner = Cast<APlayerCharacter>(GetOwner());
+	ATracer::Fire(*World, PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation - FVector(0.f, 0.f, 15.f), ShotEnd);
 
 	if (Test1Debug::IsDrawAttacksEnabled())
 	{

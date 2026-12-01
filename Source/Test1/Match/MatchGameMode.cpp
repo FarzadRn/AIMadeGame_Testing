@@ -14,6 +14,7 @@
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
 #include "NavigationSystem.h"
+#include "Common/NavigationHelpers.h"
 
 namespace
 {
@@ -222,4 +223,5 @@ void AMatchGameMode::SpawnLoosePickupsWhenNavmeshReady()
 	GetWorldTimerManager().ClearTimer(LoosePickupTimerHandle);
 	UE_LOG(LogTest1, Log, TEXT("Loose pickups: navmesh ready after %.2f s."), NavmeshWaitSeconds);
 	LoosePickupSpawning::SpawnAll(*GetWorld(), LoosePickupSpawns);
+	Test1Nav::LogWalkableTops(*GetWorld());
 }

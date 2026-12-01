@@ -57,6 +57,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	URangedAttackComponent* GetRangedAttackComponent() const { return RangedAttackComponent; }
 
+	/** Tip of the first-person gun model, or just below the eye without one. Tracers start here. */
+	FVector GetGunMuzzleLocation() const;
+
 	UFUNCTION(BlueprintPure, Category = "Player")
 	UResourcesComponent* GetResourcesComponent() const { return ResourcesComponent; }
 

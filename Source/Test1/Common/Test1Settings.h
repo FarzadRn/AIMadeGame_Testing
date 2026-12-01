@@ -10,6 +10,7 @@
 
 class UDataTable;
 class UMaterialInterface;
+class UStaticMesh;
 class UWorld;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Test1"))
@@ -54,6 +55,14 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Maps")
 	TSoftObjectPtr<UWorld> MainMenuMap;
+
+	/** The streak a hitscan shot shows (points along +X, origin at its front tip). */
+	UPROPERTY(Config, EditAnywhere, Category = "Effects")
+	TSoftObjectPtr<UStaticMesh> TracerMesh;
+
+	/** How fast the tracer streak flies. */
+	UPROPERTY(Config, EditAnywhere, Category = "Effects", meta = (ClampMin = "1000", Units = "cm/s"))
+	float TracerSpeed = 15000.f;
 
 	/** DT_Levels (row struct LevelRow): the playable levels, in order. */
 	UPROPERTY(Config, EditAnywhere, Category = "Maps", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.LevelRow"))

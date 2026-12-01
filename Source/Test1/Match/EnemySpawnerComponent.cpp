@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "Common/NavigationHelpers.h"
 #include "TimerManager.h"
 
 namespace
@@ -44,7 +45,7 @@ void UEnemySpawnerComponent::BeginMatch(const UMatchSettings& InSettings, double
 	NextNormalSpawnTime = MatchStartTime;
 	bNormalSpawning = true;
 
-	BuildSpawnSpots();
+	// Spawn spots are sampled on the first update after the runtime navmesh has finished building.
 	GetWorld()->GetTimerManager().SetTimer(UpdateTimerHandle, this, &UEnemySpawnerComponent::UpdateSpawning, UpdateIntervalSeconds, true);
 }
 
@@ -99,6 +100,10 @@ void UEnemySpawnerComponent::UpdateSpawning()
 	if (bPaused)
 	{
 		return;
+	}
+	if (SpawnSpots.IsEmpty())
+	{
+		BuildSpawnSpots();
 	}
 
 	const int32 MaxAlive = Settings->MaxAliveEnemies;
@@ -225,12 +230,15 @@ void UEnemySpawnerComponent::BuildSpawnSpots()
 {
 	SpawnSpots.Reset();
 
-	UNavigationSystemV1* NavigationSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	if (!NavigationSystem)
+	UWorld& World = *GetWorld();
+	if (Test1Nav::IsNavmeshBuilding(World))
 	{
-		UE_LOG(LogTest1, Warning, TEXT("Enemy spawner: no navigation system; no enemies will spawn."));
 		return;
 	}
+
+	// Only navmesh connected to the Core: never on top of ruins or props.
+	FVector CoreLocation = FVector::ZeroVector;
+	const bool bHasCore = Test1Nav::FindCoreNavLocation(World, CoreLocation);
 
 	TArray<FVector> Samples;
 	Samples.Reserve(Settings->EdgeSampleCount);
@@ -238,7 +246,7 @@ void UEnemySpawnerComponent::BuildSpawnSpots()
 	for (int32 Index = 0; Index < Settings->EdgeSampleCount; ++Index)
 	{
 		FNavLocation Sample;
-		if (NavigationSystem->GetRandomPoint(Sample))
+		if (Test1Nav::GetRandomPoint(World, bHasCore, CoreLocation, Sample))
 		{
 			Samples.Add(Sample.Location);
 			Center += Sample.Location;
@@ -246,7 +254,9 @@ void UEnemySpawnerComponent::BuildSpawnSpots()
 	}
 	if (Samples.IsEmpty())
 	{
-		UE_LOG(LogTest1, Warning, TEXT("Enemy spawner: the level has no navmesh; no enemies will spawn."));
+		// Retried every update; warn once.
+		UE_CLOG(!bWarnedNoNavmesh, LogTest1, Warning, TEXT("Enemy spawner: the level has no navmesh; no enemies will spawn."));
+		bWarnedNoNavmesh = true;
 		return;
 	}
 	Center /= Samples.Num();

@@ -2,7 +2,8 @@
 // UEnemySpawnerComponent: spawns every enemy of a match (lives on AMatchGameMode).
 // Uses UMatchSettings for all numbers (see Docs/GDD.md, Match flow).
 //
-// - Spawn spots: at match start, samples random walkable points and keeps the outer band (those
+// - Spawn spots: once the navmesh has finished building, samples random walkable points connected
+//   to the Core and keeps the outer band (those
 //   farthest from the center of the walkable area), so enemies come from the map's edges on small
 //   and huge maps alike. Each spawn picks a spot away from the player and out of their view.
 // - Normal spawning: one enemy at a time; the next delay comes from SpawnsPerMinute(t).
@@ -31,7 +32,7 @@ class TEST1_API UEnemySpawnerComponent : public UActorComponent
 public:
 	UEnemySpawnerComponent();
 
-	/** Builds the spawn spots and starts normal spawning. MatchStartTime is in world seconds. */
+	/** Starts normal spawning (spawn spots are built on the first update with a ready navmesh). MatchStartTime is in world seconds. */
 	void BeginMatch(const UMatchSettings& InSettings, double InMatchStartTime);
 
 	/** Queues wave n: its share of EnemyMix plus its boss. */
@@ -84,6 +85,7 @@ private:
 	TObjectPtr<const UMatchSettings> Settings;
 
 	TArray<FVector> SpawnSpots;
+	bool bWarnedNoNavmesh = false;
 	TArray<FPendingSpawn> WaveQueue;
 	TMap<int32, FWaveProgress> Waves;
 

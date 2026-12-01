@@ -3,8 +3,7 @@
 #include "Test1.h"
 #include "Engine/World.h"
 #include "NavigationSystem.h"
-#include "EngineUtils.h"
-#include "Match/Core.h"
+#include "Common/NavigationHelpers.h"
 #include "Resources/LoosePickup.h"
 
 namespace
@@ -12,9 +11,6 @@ namespace
 	constexpr int32 AttemptsPerPickup = 20;
 	constexpr float GroundTraceUpCm = 100.f;
 	constexpr float GroundTraceDownCm = 300.f;
-	/** Pickups are sampled within this distance of the Core, on navmesh connected to it. */
-	constexpr float ReachableSearchRadiusCm = 20000.f;
-	const FVector CoreProjectExtentCm(1000.f, 1000.f, 100.f);
 
 	bool IsFarEnough(const FVector& Candidate, const TArray<FVector>& Placed, float MinSpacingCm)
 	{
@@ -70,20 +66,8 @@ void LoosePickupSpawning::SpawnAll(UWorld& World, const TArray<FLoosePickupSpawn
 	}
 
 	// Sample only navmesh connected to the Core, so nothing lands on unreachable tops of ruins.
-	// The Core blocks the navmesh under it, so start from the nearest navmesh point next to it.
-	FNavLocation CoreNavLocation;
-	const TActorIterator<ACore> CoreIt(&World);
-	// Project from the Core's base (not its center), so the result is the floor around it, not its top.
-	FVector CoreBase = FVector::ZeroVector;
-	if (CoreIt)
-	{
-		FVector BoundsOrigin;
-		FVector BoundsExtent;
-		(*CoreIt)->GetActorBounds(true, BoundsOrigin, BoundsExtent);
-		CoreBase = BoundsOrigin - FVector(0.f, 0.f, BoundsExtent.Z);
-	}
-	const bool bHasCore = CoreIt && NavigationSystem->ProjectPointToNavigation(CoreBase, CoreNavLocation, CoreProjectExtentCm);
-	const FVector CoreLocation = CoreNavLocation.Location;
+	FVector CoreLocation = FVector::ZeroVector;
+	const bool bHasCore = Test1Nav::FindCoreNavLocation(World, CoreLocation);
 	UE_LOG(LogTest1, Log, TEXT("Loose pickups: %s"), bHasCore
 		? *FString::Printf(TEXT("sampling navmesh reachable from %s"), *CoreLocation.ToCompactString())
 		: TEXT("no Core on the navmesh; sampling the whole navmesh"));
@@ -102,10 +86,7 @@ void LoosePickupSpawning::SpawnAll(UWorld& World, const TArray<FLoosePickupSpawn
 		for (int32 Attempt = 0; Attempt < MaxAttempts && SpawnedCount < Entry.Count; ++Attempt)
 		{
 			FNavLocation NavLocation;
-			const bool bFound = bHasCore
-				? NavigationSystem->GetRandomReachablePointInRadius(CoreLocation, ReachableSearchRadiusCm, NavLocation)
-				: NavigationSystem->GetRandomPoint(NavLocation);
-			if (!bFound || !IsFarEnough(NavLocation.Location, PlacedPoints, Entry.MinSpacingCm))
+			if (!Test1Nav::GetRandomPoint(World, bHasCore, CoreLocation, NavLocation) || !IsFarEnough(NavLocation.Location, PlacedPoints, Entry.MinSpacingCm))
 			{
 				continue;
 			}

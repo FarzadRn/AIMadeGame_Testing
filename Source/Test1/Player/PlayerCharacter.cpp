@@ -32,6 +32,8 @@ namespace
 {
 	/** Where the first-person gun sits relative to the camera (forward, right, up). */
 	const FVector GunViewOffset(35.f, 18.f, -18.f);
+	/** Muzzle position in the gun model's own space (gun models point along +X). */
+	const FVector GunViewMuzzle(20.f, 0.f, 5.5f);
 }
 
 APlayerCharacter::APlayerCharacter()
@@ -441,4 +443,13 @@ void APlayerCharacter::RefreshGunViewMesh()
 		GunViewMesh->SetStaticMesh(ViewMesh);
 	}
 	GunViewMesh->SetVisibility(ViewMesh != nullptr);
+}
+
+FVector APlayerCharacter::GetGunMuzzleLocation() const
+{
+	if (GunViewMesh->GetStaticMesh() && GunViewMesh->IsVisible())
+	{
+		return GunViewMesh->GetComponentTransform().TransformPosition(GunViewMuzzle);
+	}
+	return FirstPersonCamera->GetComponentLocation() - FVector(0.f, 0.f, 15.f);
 }

@@ -263,6 +263,7 @@ def build_materials(t):
         "MagicOrb": instance("MI_MagicOrb", surface, t["T_Crystal"], {"Roughness": 0.2}, {"Tint": (0.6, 0.2, 1.0, 1), "EmissiveColor": (4.0, 1.0, 6.0, 1)}),
         "Fire": instance("MI_Fire", fire_mat, t["T_Fire"], vectors={"Color": (3.0, 1.4, 0.5, 1)}),
         "MuzzleFlash": instance("MI_MuzzleFlash", fire_mat, t["T_Fire"], vectors={"Color": (8.0, 6.0, 2.5, 1)}),
+        "Tracer": instance("MI_Tracer", fire_mat, t["T_Fire"], vectors={"Color": (14.0, 11.0, 5.0, 1)}),
     }
     for kind in ("Melee", "Ranged", "Magic", "Boss"):
         mi["Enemy" + kind] = instance("MI_Enemy_" + kind, sprite, t["T_Enemy_" + kind])
@@ -353,6 +354,16 @@ class Builder:
                 except Exception:
                     log("ART collision option missing: %s" % key)
             unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(self.mesh, static_mesh, hull)
+            # No walkable navmesh on top: as a dynamic obstacle with the Null area the whole
+            # collision shape is cut out of the navmesh, so
+            # enemies never spawn or stand on props and ruins (ledges are separate cubes, still walkable).
+            # (Python cannot set the area class, and the engine default for obstacles is the
+            # walkable "Obstacle" area, so a small C++ helper sets the Null area.)
+            nav = static_mesh.get_editor_property("nav_collision")
+            if nav:
+                nav.set_editor_property("is_dynamic_obstacle", True)
+            if not unreal.Test1EditorScriptLibrary.make_mesh_navmesh_blocker(static_mesh):
+                log("ART no nav collision object on %s" % name)
         assets.save_loaded_asset(static_mesh)
         return static_mesh
 
@@ -508,6 +519,10 @@ def build_meshes(mi):
     b = Builder()                                           # flash / flame cone
     b.cone(0, 0, 0, 0, 1, 50, 100, 16, ALONG_X)
     m["FlameCone"] = b.save("SM_FlameCone", [mi["Fire"]], collision=False)
+
+    b = Builder()                                           # tracer streak: front tip at the origin, tail along -X
+    b.cyl(0, -120, 0, 0, 2.5, 120, 6, ALONG_X)
+    m["Tracer"] = b.save("SM_Tracer", [mi["Tracer"]], collision=False)
 
     b = Builder()                                           # arrow, along +X, centered
     b.cyl(0, -40, 0, 0, 1.5, 68, 6, ALONG_X)
@@ -679,6 +694,12 @@ def assign_level(m, mi):
             continue
         put_bottom_at(actor, old_bottom)
         counts[prefix] = counts.get(prefix, 0) + 1
+    # A navmesh saved by the editor was built from the old meshes and the game would reuse it;
+    # without one, the game builds a fresh navmesh at match start (about a second).
+    actor_subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for actor in actor_subsystem.get_all_level_actors():
+        if isinstance(actor, unreal.RecastNavMesh):
+            actor_subsystem.destroy_actor(actor)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     unreal.EditorLoadingAndSavingUtils.save_map(world, "/Game/Levels/L_Ruins")
     log("ART L_Ruins pieces: %s" % counts)

@@ -1,6 +1,7 @@
 #include "Building/Turret.h"
 
 #include "Test1.h"
+#include "Combat/Tracer.h"
 #include "Common/DebugDraw.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/StaticMeshComponent.h"
@@ -178,6 +179,7 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	{
 		DamageEnemy(Target, Damage, AttackData);
 		ShowAttackFlash(Target.GetActorLocation() - GetMuzzleLocation(), 0.f, 0.f);
+		ATracer::Fire(*GetWorld(), GetMuzzleLocation(), Target.GetActorLocation());
 		if (Test1Debug::IsDrawAttacksEnabled())
 		{
 			DrawDebugLine(GetWorld(), GetMuzzleLocation(), Target.GetActorLocation(), FColor::Yellow, false, DebugShotSeconds, 0, 3.f);
