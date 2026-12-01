@@ -25,7 +25,7 @@ namespace
 	const FLinearColor PointsColor(1.f, 0.78f, 0.1f);
 	const FLinearColor CardColor(0.13f, 0.13f, 0.15f);
 	const FLinearColor LockedCardColor(0.09f, 0.09f, 0.1f);
-	const FLinearColor MutedText(0.6f, 0.6f, 0.62f);
+	const FLinearColor LevelCardMutedText(0.6f, 0.6f, 0.62f);
 	const FLinearColor PreviewPlaceholder(0.25f, 0.2f, 0.12f);
 	const FVector2D LevelCardSize(300.f, 330.f);
 }
@@ -213,13 +213,13 @@ UWidget* UMainMenuWidget::MakeLevelCard(FName LevelId)
 
 	const int32 LevelNumber = Meta->GetVisibleLevels().IndexOfByKey(LevelId) + 1;
 	const FString Title = FString::Printf(TEXT("%d. %s"), LevelNumber, *Row->DisplayName.ToString());
-	AddToVerticalBox(Box, MakeText(Title, 22, bUnlocked ? UIColors::Text : MutedText), HAlign_Left);
+	AddToVerticalBox(Box, MakeText(Title, 22, bUnlocked ? UIColors::Text : LevelCardMutedText), HAlign_Left);
 
 	if (bUnlocked)
 	{
 		const int32 BestWave = Meta->GetBestWaveReached(LevelId);
 		const FString Best = BestWave > 0 ? FString::Printf(TEXT("Best: reached wave %d"), BestWave) : FString(TEXT("Not played yet"));
-		AddToVerticalBox(Box, MakeText(Best, 14, MutedText), HAlign_Left, FMargin(0.f, 2.f, 0.f, 14.f));
+		AddToVerticalBox(Box, MakeText(Best, 14, LevelCardMutedText), HAlign_Left, FMargin(0.f, 2.f, 0.f, 14.f));
 
 		UButton* PlayButton = MakeButton(TEXT("Play"));
 		PlayButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleLevelPlayClicked);
@@ -235,7 +235,7 @@ UWidget* UMainMenuWidget::MakeLevelCard(FName LevelId)
 			? FString::Printf(TEXT("Locked: reach wave %d in %s\n(best so far: wave %d)"), PreviousRow->WaveToUnlockNext,
 				*PreviousRow->DisplayName.ToString(), Meta->GetBestWaveReached(PreviousId))
 			: FString(TEXT("Locked"));
-		UTextBlock* RuleText = MakeText(Rule, 14, MutedText);
+		UTextBlock* RuleText = MakeText(Rule, 14, LevelCardMutedText);
 		RuleText->SetAutoWrapText(true);
 		AddToVerticalBox(Box, RuleText, HAlign_Left, FMargin(0.f, 2.f, 0.f, 0.f));
 	}

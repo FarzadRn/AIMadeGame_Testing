@@ -14,6 +14,7 @@
 // - UnlockedTags holds the class and everything granted by talents (e.g. Mechanic.Melee.SwingArea),
 //   filled by UMetaProgressionSubsystem at match start, and is exposed through
 //   IGameplayTagAssetInterface so components can check them.
+// - GunViewMesh (on the camera) shows the selected gun's ViewMesh; hidden with no gun selected.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
 
 #pragma once
@@ -26,6 +27,7 @@
 
 class UBuildComponent;
 class UCameraComponent;
+class UStaticMeshComponent;
 class UCraftingComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -86,6 +88,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	/** First-person gun model, a child of the camera. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> GunViewMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStatsComponent> StatsComponent;
@@ -167,6 +173,9 @@ private:
 	void HandleRangedAttackStarted();
 	void HandleRangedAttackStopped();
 	void HandleGunSlotPressed(int32 SlotNumber);
+
+	UFUNCTION()
+	void RefreshGunViewMesh();
 
 	/** Creates the code-built 1 to 5 gun slot actions and their mapping context (once). */
 	void CreateGunSlotInput();

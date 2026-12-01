@@ -7,6 +7,9 @@
 #include "Common/CombatMath.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Components/MeshComponent.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/WidgetComponent.h"
 #include "UI/EnemyHealthBarWidget.h"
 #include "Common/Test1GameplayTags.h"
@@ -39,6 +42,11 @@ AEnemyBase::AEnemyBase()
 
 	Stats = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	Stats->SetTeam(ECombatTeam::Enemy);
+
+	Sprite = CreateDefaultSubobject<UMaterialBillboardComponent>(TEXT("Sprite"));
+	Sprite->SetupAttachment(GetCapsuleComponent());
+	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sprite->SetCastShadow(false);
 }
 
 void AEnemyBase::OnConstruction(const FTransform& Transform)
@@ -62,6 +70,7 @@ void AEnemyBase::BeginPlay()
 
 	Stats->OnDeath.AddDynamic(this, &AEnemyBase::HandleDeath);
 	CreateHealthBar();
+	SetupSprite();
 }
 
 void AEnemyBase::CreateHealthBar()
@@ -90,6 +99,11 @@ void AEnemyBase::UpdateHealthBar(float CurrentHealth, float MaxHealth)
 
 void AEnemyBase::ApplyWaveOverlay(UMaterialInterface* OverlayMaterial)
 {
+	if (SpriteMaterialInstance)
+	{
+		SpriteMaterialInstance->SetScalarParameterValue(TEXT("Glow"), 1.f);
+		return;
+	}
 	if (!OverlayMaterial)
 	{
 		return;
@@ -364,4 +378,24 @@ void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 			GameEvents->OnMythicalArmorDropped.Broadcast(Player);
 		}
 	}
+}
+
+void AEnemyBase::SetupSprite()
+{
+	if (!SpriteMaterial)
+	{
+		return;
+	}
+
+	// The Blueprint's mesh parts stay for collision (shots and turrets hit them) but are not drawn.
+	TInlineComponentArray<UStaticMeshComponent*> MeshParts(this);
+	for (UStaticMeshComponent* MeshPart : MeshParts)
+	{
+		MeshPart->SetHiddenInGame(true);
+	}
+
+	// Sizes are in the capsule's local space, so the sprite follows the actor scale (type size, death shrink).
+	const float Height = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 2.f * SpriteHeightScale;
+	SpriteMaterialInstance = UMaterialInstanceDynamic::Create(SpriteMaterial, this);
+	Sprite->AddElement(SpriteMaterialInstance, nullptr, false, Height * SpriteWidthToHeight, Height, nullptr);
 }

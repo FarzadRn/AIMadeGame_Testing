@@ -13,6 +13,8 @@
 #include "GameplayTagContainer.h"
 #include "Resources/ResourceCost.h"
 #include "Stats/StatTypes.h"
+class UStaticMesh;
+
 #include "GunTypes.generated.h"
 
 USTRUCT(BlueprintType)
@@ -59,6 +61,10 @@ struct TEST1_API FGunRow : public FTableRowBase
 	/** Number key that selects this gun (1 to 5). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gun", meta = (ClampMin = "1", ClampMax = "5"))
 	int32 Slot = 1;
+
+	/** First-person model shown while this gun is selected (pivot at the grip, barrel along +X). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
+	TSoftObjectPtr<UStaticMesh> ViewMesh;
 };
 
 USTRUCT(BlueprintType)

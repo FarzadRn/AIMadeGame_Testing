@@ -12,7 +12,10 @@
 //   the row's CorpseSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
 // - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
-// - Wave enemies get the wave overlay material (ApplyWaveOverlay).
+// - Look: a camera-facing sprite (SpriteMaterial, a texture with alpha) sized to the capsule.
+//   When a sprite is set, the Blueprint's own mesh parts are hidden but keep their collision.
+// - Wave enemies get the wave overlay material (ApplyWaveOverlay). With a sprite, the overlay
+//   becomes the sprite material's Glow parameter instead.
 
 #pragma once
 
@@ -24,6 +27,8 @@
 
 class APawn;
 class UMaterialInterface;
+class UMaterialBillboardComponent;
+class UMaterialInstanceDynamic;
 class UStatsComponent;
 class UWidgetComponent;
 
@@ -101,6 +106,20 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStatsComponent> Stats;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UMaterialBillboardComponent> Sprite;
+
+	/** Camera-facing look (masked material with Texture, Glow and GlowColor parameters). Empty = keep the mesh parts. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look")
+	TObjectPtr<UMaterialInterface> SpriteMaterial;
+
+	/** Sprite width divided by its height (the height is the capsule height times SpriteHeightScale). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.1"))
+	float SpriteWidthToHeight = 0.75f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.1"))
+	float SpriteHeightScale = 1.1f;
+
 	/** DT_EnemyTypes row. Set per Blueprint, or per placed/spawned enemy to use another variant. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
 	FDataTableRowHandle EnemyType;
@@ -109,6 +128,10 @@ protected:
 private:
 	void ApplyEnemyType();
 	void CreateHealthBar();
+	void SetupSprite();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SpriteMaterialInstance;
 
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);

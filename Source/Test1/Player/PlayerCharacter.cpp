@@ -24,6 +24,15 @@
 #include "Meta/MetaProgressionSubsystem.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Items/GunTypes.h"
+
+namespace
+{
+	/** Where the first-person gun sits relative to the camera (forward, right, up). */
+	const FVector GunViewOffset(35.f, 18.f, -18.f);
+}
 
 APlayerCharacter::APlayerCharacter()
 {
@@ -36,6 +45,13 @@ APlayerCharacter::APlayerCharacter()
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
 	FirstPersonCamera->bUsePawnControlRotation = true;
+
+	GunViewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunViewMesh"));
+	GunViewMesh->SetupAttachment(FirstPersonCamera);
+	GunViewMesh->SetRelativeLocation(GunViewOffset);
+	GunViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GunViewMesh->SetCastShadow(false);
+	GunViewMesh->SetVisibility(false);
 
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
@@ -66,6 +82,8 @@ void APlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);
+	RangedAttackComponent->OnRangedStateChanged.AddDynamic(this, &APlayerCharacter::RefreshGunViewMesh);
+	RefreshGunViewMesh();
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
 	RefreshMovementSpeed();
 
@@ -412,4 +430,15 @@ void APlayerCharacter::HandleDeath(AActor* Killer)
 	{
 		MatchGameMode->HandlePlayerDeath(this, Killer);
 	}
+}
+
+void APlayerCharacter::RefreshGunViewMesh()
+{
+	const FGunRow* Gun = RangedAttackComponent->GetSelectedGun();
+	UStaticMesh* ViewMesh = Gun ? Gun->ViewMesh.LoadSynchronous() : nullptr;
+	if (GunViewMesh->GetStaticMesh() != ViewMesh)
+	{
+		GunViewMesh->SetStaticMesh(ViewMesh);
+	}
+	GunViewMesh->SetVisibility(ViewMesh != nullptr);
 }

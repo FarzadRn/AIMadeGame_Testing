@@ -3,6 +3,7 @@
 #include "Test1.h"
 #include "Common/DebugDraw.h"
 #include "Common/Test1GameplayTags.h"
+#include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -17,24 +18,31 @@ namespace
 	constexpr float TurretRetargetIntervalSeconds = 0.25f;
 	/** Without a Head part, attacks start this far up the mesh. */
 	constexpr float MuzzleHeightFraction = 0.8f;
-	const FName HeadComponentName(TEXT("Head"));
 	/** How long a Test1.DrawAttacks shot line or cone stays visible. */
 	constexpr float DebugShotSeconds = 0.15f;
+}
+
+ATurret::ATurret()
+{
+	HeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Head"));
+	HeadMesh->SetupAttachment(RootComponent);
+	HeadMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeadMesh->SetCanEverAffectNavigation(false);
+
+	AttackFlash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackFlash"));
+	AttackFlash->SetupAttachment(HeadMesh);
+	AttackFlash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackFlash->SetCanEverAffectNavigation(false);
+	AttackFlash->SetCastShadow(false);
+	AttackFlash->SetHiddenInGame(true);
 }
 
 void ATurret::BeginPlay()
 {
 	Super::BeginPlay();
 
-	TInlineComponentArray<USceneComponent*> SceneComponents(this);
-	for (USceneComponent* Component : SceneComponents)
-	{
-		if (Component->GetFName() == HeadComponentName)
-		{
-			Head = Component;
-			break;
-		}
-	}
+	// Without a head mesh the turret has no turning part; attacks then start from the base mesh.
+	Head = HeadMesh->GetStaticMesh() ? HeadMesh.Get() : nullptr;
 
 	if (AttackRow.IsNull())
 	{
@@ -48,6 +56,7 @@ void ATurret::BeginPlay()
 void ATurret::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(UpdateTimerHandle);
+	GetWorldTimerManager().ClearTimer(AttackFlashTimerHandle);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -67,7 +76,8 @@ FVector ATurret::GetMuzzleLocation() const
 {
 	if (Head)
 	{
-		return Head->GetComponentLocation();
+		// The flash part sits at the muzzle.
+		return AttackFlash->GetStaticMesh() ? AttackFlash->GetComponentLocation() : Head->GetComponentLocation();
 	}
 	const FVector FloorCenter = GetActorLocation() - GetActorRotation().RotateVector(GetPivotOffset());
 	return FloorCenter + FVector(0.f, 0.f, GetMeshHeight() * MuzzleHeightFraction);
@@ -167,6 +177,7 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	if (AttackData.AttackKind == ETurretAttackKind::Hitscan)
 	{
 		DamageEnemy(Target, Damage, AttackData);
+		ShowAttackFlash(Target.GetActorLocation() - GetMuzzleLocation(), 0.f, 0.f);
 		if (Test1Debug::IsDrawAttacksEnabled())
 		{
 			DrawDebugLine(GetWorld(), GetMuzzleLocation(), Target.GetActorLocation(), FColor::Yellow, false, DebugShotSeconds, 0, 3.f);
@@ -199,6 +210,8 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 			}
 		}
 
+		ShowAttackFlash(AimDirection, Range, AttackData.ConeAngleDegrees * 0.5f);
+
 		if (Test1Debug::IsDrawAttacksEnabled())
 		{
 			const float HalfAngle = FMath::DegreesToRadians(AttackData.ConeAngleDegrees * 0.5f);
@@ -223,4 +236,27 @@ void ATurret::DamageEnemy(AEnemyBase& Enemy, float Damage, const FTurretAttackRo
 	DamageInfo.SourceTag = GetBuildingTag();
 	EnemyStats->ApplyDamage(DamageInfo);
 	EnemyStats->ApplyDamageEffectRows(AttackData.OnHitEffects, this);
+}
+
+void ATurret::ShowAttackFlash(const FVector& Direction, float ConeLength, float ConeHalfAngleDegrees)
+{
+	if (!AttackFlash->GetStaticMesh())
+	{
+		return;
+	}
+
+	AttackFlash->SetWorldRotation(Direction.Rotation());
+	if (ConeLength > 0.f)
+	{
+		// The mesh is 100 cm long with a 50 cm end radius.
+		const float EndRadius = ConeLength * FMath::Tan(FMath::DegreesToRadians(ConeHalfAngleDegrees));
+		AttackFlash->SetWorldScale3D(FVector(ConeLength / 100.f, EndRadius / 50.f, EndRadius / 50.f));
+	}
+	AttackFlash->SetHiddenInGame(false);
+	GetWorldTimerManager().SetTimer(AttackFlashTimerHandle, this, &ATurret::HideAttackFlash, AttackFlashSeconds, false);
+}
+
+void ATurret::HideAttackFlash()
+{
+	AttackFlash->SetHiddenInGame(true);
 }

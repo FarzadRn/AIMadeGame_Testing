@@ -7,8 +7,11 @@
 // - Hitscan: instant damage to that enemy. Cone: damage to every visible enemy in the cone toward it.
 // - Damage, attack speed and range use the placing player's talent modifiers, scoped to this
 //   building's tag (for example Stat.Damage scoped to Building.GunTurret).
-// - A Blueprint component named "Head" (optional) turns to face the target; OnAttack fires on
-//   every attack for effects and sounds.
+// - Parts: "Head" (static mesh on top of the base) turns to face the target. "AttackFlash" (on the
+//   head, at the muzzle) is shown for AttackFlashSeconds on every attack: a muzzle flash for
+//   hitscan, and for cone attacks it is stretched to the cone's range and angle (the flame).
+//   Flash mesh convention: apex at its origin, 100 cm long along +X, 50 cm radius at the far end.
+// - OnAttack fires on every attack for extra effects and sounds.
 
 #pragma once
 
@@ -18,11 +21,15 @@
 #include "Turret.generated.h"
 
 class AEnemyBase;
+class UStaticMeshComponent;
 
 UCLASS(Abstract)
 class TEST1_API ATurret : public ABuildingBase
 {
 	GENERATED_BODY()
+
+public:
+	ATurret();
 
 protected:
 	virtual void BeginPlay() override;
@@ -35,6 +42,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Turret", meta = (RowType = "/Script/Test1.TurretAttackRow"))
 	FDataTableRowHandle AttackRow;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HeadMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> AttackFlash;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Turret", meta = (ClampMin = "0.02", Units = "s"))
+	float AttackFlashSeconds = 0.12f;
+
 private:
 	void UpdateTurret();
 	AEnemyBase* FindNearestVisibleEnemy(float Range) const;
@@ -45,6 +61,11 @@ private:
 	/** Base value with the placing player's modifiers for this building type. */
 	float GetModifiedStat(const FGameplayTag& StatTag, float BaseValue) const;
 	FVector GetMuzzleLocation() const;
+
+	/** Shows the flash pointing along Direction. ConeLength > 0 stretches it over a cone. */
+	void ShowAttackFlash(const FVector& Direction, float ConeLength, float ConeHalfAngleDegrees);
+	void HideAttackFlash();
+	FTimerHandle AttackFlashTimerHandle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> Head;
