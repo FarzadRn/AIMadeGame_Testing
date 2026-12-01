@@ -7,6 +7,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Combat/MeleeAttackComponent.h"
+#include "Combat/RangedAttackComponent.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/CanvasPanel.h"
@@ -33,6 +34,8 @@ namespace
 	constexpr float StatBarWidth = 320.f;
 	constexpr float WaveBarWidth = 440.f;
 	constexpr int32 FloatingTextPoolSize = 48;
+	const FLinearColor GunMutedText(0.6f, 0.6f, 0.56f);
+	const FLinearColor GunReloadColor(0.94f, 0.62f, 0.15f);
 	/** Generator "+n" text starts this far above the building's top. */
 	constexpr float WorldGainHeightCm = 40.f;
 	constexpr float MessageDurationSeconds = 3.f;
@@ -161,12 +164,36 @@ void UMatchHUDWidget::BuildEquipment(UCanvasPanel& Root)
 
 	MeleeText = MakeText(TEXT("Fist"), 22);
 	MeleeText->SetJustification(ETextJustify::Right);
-	RangedText = MakeText(TEXT(""), 22);
-	RangedText->SetJustification(ETextJustify::Left);
 
 	UHorizontalBoxSlot* MeleeSlot = Row->AddChildToHorizontalBox(MakeSized(MeleeText, 280.f, 32.f));
 	MeleeSlot->SetPadding(FMargin(0.f, 0.f, 24.f, 0.f));
-	Row->AddChildToHorizontalBox(MakeSized(RangedText, 280.f, 32.f));
+	MeleeSlot->SetVerticalAlignment(VAlign_Bottom);
+
+	// Gun slot: status line, "Pistol 12 / 16   9mm 48", reload bar. Hidden until a gun is owned.
+	RangedSlot = WidgetTree->ConstructWidget<UVerticalBox>();
+	RangedSlot->SetVisibility(ESlateVisibility::Collapsed);
+	RangedStatusText = MakeText(TEXT("Ready"), 12, GunMutedText);
+	AddToVerticalBox(RangedSlot, RangedStatusText, HAlign_Left, FMargin(0.f));
+
+	UHorizontalBox* GunLine = WidgetTree->ConstructWidget<UHorizontalBox>();
+	RangedText = MakeText(TEXT(""), 20);
+	RangedRoundsText = MakeText(TEXT(""), 22);
+	RangedAmmoText = MakeText(TEXT(""), 14, GunMutedText);
+	GunLine->AddChildToHorizontalBox(RangedText)->SetVerticalAlignment(VAlign_Bottom);
+	UHorizontalBoxSlot* RoundsSlot = GunLine->AddChildToHorizontalBox(RangedRoundsText);
+	RoundsSlot->SetPadding(FMargin(10.f, 0.f, 14.f, 0.f));
+	RoundsSlot->SetVerticalAlignment(VAlign_Bottom);
+	UHorizontalBoxSlot* AmmoSlot = GunLine->AddChildToHorizontalBox(RangedAmmoText);
+	AmmoSlot->SetVerticalAlignment(VAlign_Bottom);
+	AmmoSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 3.f));
+	AddToVerticalBox(RangedSlot, GunLine, HAlign_Left, FMargin(0.f));
+
+	ReloadBar = MakeBar(GunReloadColor);
+	ReloadBar->SetVisibility(ESlateVisibility::Hidden);
+	AddToVerticalBox(RangedSlot, MakeSized(ReloadBar, 200.f, 4.f), HAlign_Left, FMargin(0.f, 3.f, 0.f, 0.f));
+
+	UHorizontalBoxSlot* GunSlot = Row->AddChildToHorizontalBox(MakeSized(RangedSlot, 280.f, 58.f));
+	GunSlot->SetVerticalAlignment(VAlign_Bottom);
 }
 
 void UMatchHUDWidget::BuildBuildMode(UCanvasPanel& Root)
@@ -264,12 +291,14 @@ void UMatchHUDWidget::TryBindPlayer()
 	Player->GetBuildComponent()->OnBuildModeChanged.AddDynamic(this, &UMatchHUDWidget::HandleBuildModeChanged);
 	Player->GetBuildComponent()->OnBuildSelectionChanged.AddDynamic(this, &UMatchHUDWidget::RefreshBuildWindow);
 	Player->GetCraftingComponent()->OnCraftingChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
+	Player->GetRangedAttackComponent()->OnRangedStateChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 
 	HandleHealthChanged(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
 	HandleManaChanged(Stats->GetCurrentMana(), Stats->GetMaxMana());
 	HandleStatsChanged();
 	HandleMeleeFormChanged();
 	RefreshResources();
+	RefreshRangedSlot();
 }
 
 void UMatchHUDWidget::TryBindMatch()
@@ -347,11 +376,49 @@ void UMatchHUDWidget::HandleMeleeFormChanged()
 void UMatchHUDWidget::RefreshRangedSlot()
 {
 	const APlayerCharacter* Player = BoundPlayer.Get();
-	const FGunRow* Gun = Player ? Player->GetCraftingComponent()->GetOwnedGun() : nullptr;
-	if (Gun)
+	const URangedAttackComponent* Ranged = Player ? Player->GetRangedAttackComponent() : nullptr;
+	const FGunRow* Gun = Ranged ? Ranged->GetSelectedGun() : nullptr;
+	RangedSlot->SetVisibility(Gun ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (!Gun)
 	{
-		const float AmmoHeld = Player->GetResourcesComponent()->GetResourceAmount(Gun->AmmoTag);
-		RangedText->SetText(FText::FromString(FString::Printf(TEXT("%s  %s"), *Gun->DisplayName.ToString(), *FormatWholeNumber(AmmoHeld))));
+		return;
+	}
+
+	const int32 Loaded = Ranged->GetLoadedRounds();
+	const float AmmoHeld = Player->GetResourcesComponent()->GetResourceAmount(Gun->AmmoTag);
+	const bool bOutOfAmmo = Loaded <= 0 && AmmoHeld < 1.f;
+
+	RangedText->SetText(Gun->DisplayName);
+	RangedRoundsText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Loaded, Gun->MagazineSize)));
+	RangedRoundsText->SetColorAndOpacity(FSlateColor(Loaded > 0 ? UIColors::Text : UIColors::Damage));
+	RangedAmmoText->SetText(FText::FromString(Test1Tags::GetShortName(Gun->AmmoTag) + TEXT(" ") + FormatWholeNumber(AmmoHeld)));
+	RangedAmmoText->SetColorAndOpacity(FSlateColor(bOutOfAmmo ? UIColors::Damage : GunMutedText));
+
+	if (Ranged->IsReloading())
+	{
+		RangedStatusText->SetText(FText::FromString(TEXT("Reloading")));
+		RangedStatusText->SetColorAndOpacity(FSlateColor(GunMutedText));
+	}
+	else if (bOutOfAmmo)
+	{
+		RangedStatusText->SetText(FText::FromString(TEXT("No ammo left")));
+		RangedStatusText->SetColorAndOpacity(FSlateColor(UIColors::Damage));
+	}
+	else
+	{
+		RangedStatusText->SetText(FText::FromString(Loaded > 0 ? TEXT("Ready") : TEXT("Empty: press R")));
+		RangedStatusText->SetColorAndOpacity(FSlateColor(GunMutedText));
+	}
+	ReloadBar->SetVisibility(Ranged->IsReloading() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+}
+
+void UMatchHUDWidget::UpdateReloadBar()
+{
+	const APlayerCharacter* Player = BoundPlayer.Get();
+	const URangedAttackComponent* Ranged = Player ? Player->GetRangedAttackComponent() : nullptr;
+	if (Ranged && Ranged->IsReloading())
+	{
+		SetBarFraction(ReloadBar, Ranged->GetReloadProgress());
 	}
 }
 
@@ -443,6 +510,7 @@ void UMatchHUDWidget::UpdateHUD(float DeltaSeconds)
 	UpdateMessage(DeltaSeconds);
 	UpdateLowHealth(DeltaSeconds);
 	UpdateFloatingTexts(DeltaSeconds);
+	UpdateReloadBar();
 }
 
 void UMatchHUDWidget::RefreshResources()

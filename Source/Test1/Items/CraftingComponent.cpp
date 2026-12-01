@@ -9,6 +9,7 @@
 #include "Building/BuildComponent.h"
 #include "Items/ArmorFormTypes.h"
 #include "Items/DefenseUpgradeTypes.h"
+#include "Combat/RangedAttackComponent.h"
 #include "Player/PlayerCharacter.h"
 #include "Items/GunTypes.h"
 #include "Items/MeleeFormTypes.h"
@@ -309,6 +310,10 @@ bool UCraftingComponent::ApplyOption(const FCraftOption& Option)
 			if (Option.Type == ECraftOptionType::Gun)
 			{
 				OwnedGuns.AddTag(Gun->GunTag);
+				if (URangedAttackComponent* Ranged = GetOwner()->FindComponentByClass<URangedAttackComponent>())
+				{
+					Ranged->HandleGunCrafted(Option.RowName);
+				}
 			}
 			else
 			{
@@ -443,21 +448,4 @@ void UCraftingComponent::GrantMythicalArmor()
 	}
 	Resources->SetArmorForm(*Mythical);
 	OnCraftingChanged.Broadcast();
-}
-
-const FGunRow* UCraftingComponent::GetOwnedGun() const
-{
-	const UDataTable* Table = GunTable();
-	const FGunRow* Found = nullptr;
-	if (Table)
-	{
-		Table->ForeachRow<FGunRow>(TEXT("GetOwnedGun"), [&](const FName&, const FGunRow& Gun)
-		{
-			if (!Found && OwnsGun(Gun.GunTag))
-			{
-				Found = &Gun;
-			}
-		});
-	}
-	return Found;
 }

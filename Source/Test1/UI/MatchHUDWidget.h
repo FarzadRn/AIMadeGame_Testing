@@ -8,7 +8,8 @@
 // - Top right: Wood, Stone, Iron.
 // - Center: hollow "+" crosshair, "[E] ..." interact prompt, pop-up messages
 //   ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
-// - Bottom center: melee form on the left, ranged weapon and its ammo on the right (Phase 10).
+// - Bottom center: melee form on the left; on the right the selected gun: status (Ready,
+//   Reloading, "No ammo left" in red), "Pistol 12 / 16", the ammo held ("9mm 48") and a reload bar.
 // - Build mode only: UBuildWindowWidget at the right edge and a one-line control hint.
 // - Floating text: resource gains ("+5", colored per resource) and damage numbers (red) that rise
 //   and fade. Generator gains float above the generator instead, hidden while off screen or
@@ -128,6 +129,7 @@ private:
 	void UpdateMessage(float DeltaSeconds);
 	void UpdateLowHealth(float DeltaSeconds);
 	void UpdateFloatingTexts(float DeltaSeconds);
+	void UpdateReloadBar();
 	FFloatingText& SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
 		const FVector2D& Position, int32 FontSize, float Lifetime, float RisePixels);
 
@@ -150,6 +152,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MessageText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MeleeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedText;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> RangedSlot;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedStatusText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedRoundsText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> RangedAmmoText;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> ReloadBar;
 	UPROPERTY(Transient) TObjectPtr<UBuildWindowWidget> BuildWindow;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> BuildHintText;
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> LowHealthCanvas;

@@ -6,7 +6,9 @@
 //   The input assets (IA_*, IMC_Default) are made in the editor and assigned in BP_PlayerCharacter.
 // - Stats live on UStatsComponent (starting values from Docs/GDD.md as defaults).
 //   Walk/sprint speed come from Stat.WalkSpeed / Stat.SprintSpeed and refresh when stats change.
-// - Melee is UMeleeAttackComponent. Ranged attack input is bound but does nothing until Phase 10.
+// - Melee is UMeleeAttackComponent; guns are URangedAttackComponent (hold right mouse to fire,
+//   R reloads outside build mode, 1 to 5 or the mouse wheel select a gun). Keys 1 to 5 are mapped
+//   in code (no input assets). A melee attack cancels a reload.
 // - Resources and pickaxe level live on UResourcesComponent. E uses the IInteractable under the crosshair.
 // - Build mode is UBuildComponent. While it's on, left click places and right click leaves it.
 // - UnlockedTags holds the class and everything granted by talents (e.g. Mechanic.Melee.SwingArea),
@@ -28,6 +30,7 @@ class UCraftingComponent;
 class UInputAction;
 class UInputMappingContext;
 class UMeleeAttackComponent;
+class URangedAttackComponent;
 class UResourcesComponent;
 class UStatsComponent;
 struct FInputActionValue;
@@ -48,6 +51,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Player")
 	UMeleeAttackComponent* GetMeleeAttackComponent() const { return MeleeAttackComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Player")
+	URangedAttackComponent* GetRangedAttackComponent() const { return RangedAttackComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Player")
 	UResourcesComponent* GetResourcesComponent() const { return ResourcesComponent; }
@@ -88,6 +94,9 @@ protected:
 	TObjectPtr<UMeleeAttackComponent> MeleeAttackComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<URangedAttackComponent> RangedAttackComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UResourcesComponent> ResourcesComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -126,7 +135,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> BuildAction;
 
-	/** R: rotate the building preview (reload comes in Phase 10). */
+	/** R: rotate the building preview in build mode, otherwise reload the selected gun. */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> RotateAction;
 
@@ -134,7 +143,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> RemoveAction;
 
-	/** Mouse wheel (Axis1D): pick the building in build mode (guns in Phase 10). */
+	/** Mouse wheel (Axis1D): pick the building in build mode, otherwise cycle owned guns. */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> CycleAction;
 
@@ -156,6 +165,17 @@ private:
 	void HandleMeleeAttackStarted();
 	void HandleMeleeAttackStopped();
 	void HandleRangedAttackStarted();
+	void HandleRangedAttackStopped();
+	void HandleGunSlotPressed(int32 SlotNumber);
+
+	/** Creates the code-built 1 to 5 gun slot actions and their mapping context (once). */
+	void CreateGunSlotInput();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputAction>> GunSlotActions;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> GunSlotMappingContext;
 
 	void HandleBuildPressed();
 	void HandleRotatePressed();

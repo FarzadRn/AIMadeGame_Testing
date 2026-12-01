@@ -3,7 +3,8 @@
 //
 // - Creates the HUD (UMatchHUDWidget) and drives its per-frame update.
 // - Esc toggles the pause menu (UPauseMenuWidget). The binding is created in code (no input asset).
-//   In the editor Esc also stops Play-In-Editor, so "]" is a temporary debug key (removed in Phase 10).
+//   In Play-In-Editor Esc stops the session; test the pause menu in Standalone Game, or change the
+//   editor's "Stop" shortcut (Editor Preferences > Keyboard Shortcuts).
 // - When the match ends: pauses the game and shows the end screen (UEndScreenWidget).
 // - Pause menu and end screen stop time completely; the crafting menu slows it to 0.2x and closes
 //   on E, Esc, taking damage or its table being destroyed.

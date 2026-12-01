@@ -7,6 +7,9 @@
 #include "Player/MatchPlayerController.h"
 #include "UI/MatchHUDWidget.h"
 #include "Combat/MeleeAttackComponent.h"
+#include "Combat/RangedAttackComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
 #include "Common/Interactable.h"
 #include "Common/Test1GameplayTags.h"
 #include "Components/CapsuleComponent.h"
@@ -36,6 +39,7 @@ APlayerCharacter::APlayerCharacter()
 
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
+	RangedAttackComponent = CreateDefaultSubobject<URangedAttackComponent>(TEXT("RangedAttack"));
 	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
 	BuildComponent = CreateDefaultSubobject<UBuildComponent>(TEXT("Build"));
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
@@ -87,6 +91,26 @@ void APlayerCharacter::NotifyControllerChanged()
 	if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
 	{
 		InputSubsystem->AddMappingContext(DefaultMappingContext, 0);
+		CreateGunSlotInput();
+		InputSubsystem->AddMappingContext(GunSlotMappingContext, 0);
+	}
+}
+
+void APlayerCharacter::CreateGunSlotInput()
+{
+	if (GunSlotMappingContext)
+	{
+		return;
+	}
+	// Built in code so the designer doesn't need five input assets for number keys.
+	GunSlotMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_GunSlots_Runtime"));
+	const FKey SlotKeys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(SlotKeys); ++Index)
+	{
+		UInputAction* SlotAction = NewObject<UInputAction>(this, *FString::Printf(TEXT("IA_GunSlot%d_Runtime"), Index + 1));
+		SlotAction->ValueType = EInputActionValueType::Boolean;
+		GunSlotMappingContext->MapKey(SlotAction, SlotKeys[Index]);
+		GunSlotActions.Add(SlotAction);
 	}
 }
 
@@ -127,6 +151,12 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	if (RangedAttackAction)
 	{
 		EnhancedInput->BindAction(RangedAttackAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleRangedAttackStarted);
+		EnhancedInput->BindAction(RangedAttackAction, ETriggerEvent::Completed, this, &APlayerCharacter::HandleRangedAttackStopped);
+	}
+	CreateGunSlotInput();
+	for (int32 Index = 0; Index < GunSlotActions.Num(); ++Index)
+	{
+		EnhancedInput->BindAction(GunSlotActions[Index], ETriggerEvent::Started, this, &APlayerCharacter::HandleGunSlotPressed, Index + 1);
 	}
 	if (InteractAction)
 	{
@@ -183,6 +213,7 @@ void APlayerCharacter::SetInputBlockedByMenu(bool bBlocked)
 	if (bBlocked)
 	{
 		MeleeAttackComponent->StopAttacking();
+		RangedAttackComponent->StopFiring();
 		BuildComponent->ExitBuildMode();
 	}
 }
@@ -203,6 +234,7 @@ void APlayerCharacter::HandleMeleeAttackStarted()
 		BuildComponent->TryPlaceSelected();
 		return;
 	}
+	RangedAttackComponent->CancelReload();
 	MeleeAttackComponent->StartAttacking();
 }
 
@@ -222,7 +254,20 @@ void APlayerCharacter::HandleRangedAttackStarted()
 		BuildComponent->ExitBuildMode();
 		return;
 	}
-	// Ranged attacks (guns, spells) are implemented in Phase 10.
+	RangedAttackComponent->StartFiring();
+}
+
+void APlayerCharacter::HandleRangedAttackStopped()
+{
+	RangedAttackComponent->StopFiring();
+}
+
+void APlayerCharacter::HandleGunSlotPressed(int32 SlotNumber)
+{
+	if (!bInputBlockedByMenu)
+	{
+		RangedAttackComponent->SelectSlot(SlotNumber);
+	}
 }
 
 void APlayerCharacter::HandleBuildPressed()
@@ -238,6 +283,7 @@ void APlayerCharacter::HandleBuildPressed()
 	}
 
 	MeleeAttackComponent->StopAttacking();
+	RangedAttackComponent->StopFiring();
 	if (!BuildComponent->EnterBuildMode())
 	{
 		const AMatchPlayerController* MatchController = Cast<AMatchPlayerController>(Controller);
@@ -250,7 +296,18 @@ void APlayerCharacter::HandleBuildPressed()
 
 void APlayerCharacter::HandleRotatePressed()
 {
-	BuildComponent->RotatePreview();
+	if (bInputBlockedByMenu)
+	{
+		return;
+	}
+	if (BuildComponent->IsInBuildMode())
+	{
+		BuildComponent->RotatePreview();
+	}
+	else
+	{
+		RangedAttackComponent->Reload();
+	}
 }
 
 void APlayerCharacter::HandleRemovePressed()
@@ -264,10 +321,19 @@ void APlayerCharacter::HandleRemovePressed()
 void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
 {
 	const float WheelDelta = Value.Get<float>();
-	if (!FMath::IsNearlyZero(WheelDelta))
+	if (FMath::IsNearlyZero(WheelDelta) || bInputBlockedByMenu)
 	{
-		// Wheel up goes to the previous building (the top square), wheel down to the next.
-		BuildComponent->CycleSelection(WheelDelta > 0.f ? -1 : 1);
+		return;
+	}
+	// Wheel up goes to the previous building or gun, wheel down to the next.
+	const int32 Direction = WheelDelta > 0.f ? -1 : 1;
+	if (BuildComponent->IsInBuildMode())
+	{
+		BuildComponent->CycleSelection(Direction);
+	}
+	else
+	{
+		RangedAttackComponent->CycleGun(Direction);
 	}
 }
 
@@ -333,6 +399,7 @@ void APlayerCharacter::RefreshMovementSpeed()
 void APlayerCharacter::HandleDeath(AActor* Killer)
 {
 	MeleeAttackComponent->StopAttacking();
+	RangedAttackComponent->StopFiring();
 	BuildComponent->ExitBuildMode();
 	GetCharacterMovement()->DisableMovement();
 

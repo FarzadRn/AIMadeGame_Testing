@@ -20,7 +20,10 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_SprintSpeed, "Stat.SprintSpeed", "Sprint speed in cm/s.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HarvestDamage, "Stat.HarvestDamage", "Damage per swing to breakable objects (base set by pickaxe level).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HarvestYield, "Stat.HarvestYield", "Multiplier on resources gained from breaking objects (base set by pickaxe level).");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_DropAmount, "Stat.DropAmount", "Player modifiers on enemy drop amounts; scope by drop tag (e.g. Resource.Iron) or enemy type.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Spread, "Stat.Spread", "Gun spread cone in degrees (the gun row's Spread Degrees plus modifiers). Scope by gun tag.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Pierce, "Stat.Pierce", "Extra enemies one bullet passes through (base 0). Scope by gun tag.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_AmmoSaveChance, "Stat.AmmoSaveChance", "Chance (0-1) a shot uses no ammo (base 0). Scope by gun tag.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_DropAmount,"Stat.DropAmount", "Player modifiers on enemy drop amounts; scope by drop tag (e.g. Resource.Iron) or enemy type.");
 
 	// --- Weapons (modifier scopes) ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Weapon, "Weapon", "Any weapon. Scope for modifiers that affect all weapons.");

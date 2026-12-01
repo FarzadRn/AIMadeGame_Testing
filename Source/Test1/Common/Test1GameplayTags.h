@@ -36,6 +36,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestDamage);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HarvestYield);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_DropAmount);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Spread);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Pierce);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_AmmoSaveChance);
 
 	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);

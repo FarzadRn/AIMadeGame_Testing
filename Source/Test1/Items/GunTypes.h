@@ -2,7 +2,7 @@
 // Data for guns (see Docs/GDD.md, Guns). A new gun is a new row, not new code.
 //
 // - FGunRow (DT_Guns): one gun: its unlock tag, ammo type, prices and stats. A gun can be crafted
-//   once the player owns its tag (from a talent). Firing, using the stats, comes in Phase 10.
+//   once the player owns its tag (from a talent). URangedAttackComponent fires it using these stats.
 // - FGunUpgradeRow (DT_GunUpgrades): an upgrade in the crafting table's Upgrades tab. Its stat
 //   modifiers (scope them to the gun's tag) last only for the match.
 
@@ -51,6 +51,14 @@ struct TEST1_API FGunRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "0", Units = "cm"))
 	float RangeCm = 5000.f;
+
+	/** Each shot flies in a random direction within this cone (full angle). Stat.Spread modifiers apply. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "0", ClampMax = "45", Units = "deg"))
+	float SpreadDegrees = 1.5f;
+
+	/** Number key that selects this gun (1 to 5). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gun", meta = (ClampMin = "1", ClampMax = "5"))
+	int32 Slot = 1;
 };
 
 USTRUCT(BlueprintType)

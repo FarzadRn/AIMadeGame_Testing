@@ -6,7 +6,8 @@
 // each unlocked gun not yet made, and one magazine of ammo per owned gun.
 // Upgrades tab: gun upgrades for owned guns; their stat modifiers last only for the match.
 // Defense workshop: DT_DefenseUpgrades rows whose talent is owned; their effects last for the match.
-// Also grants Mythical armor (boss drop) and remembers which guns the player owns.
+// Also grants Mythical armor (boss drop) and remembers which guns the player owns; a crafted gun is
+// handed to URangedAttackComponent with a full magazine.
 
 #pragma once
 
@@ -76,8 +77,8 @@ public:
 	/** Puts on the Mythical armor row (the best non-craftable form). */
 	void GrantMythicalArmor();
 
-	/** The first gun the player owns, or null. Gun selection comes in Phase 10. */
-	const FGunRow* GetOwnedGun() const;
+	/** True once this gun has been crafted this match. */
+	bool OwnsGun(const FGameplayTag& GunTag) const;
 
 	/** Fired after anything is crafted (menus and the HUD refresh). */
 	UPROPERTY(BlueprintAssignable, Category = "Crafting")
@@ -95,7 +96,6 @@ private:
 
 	UMeleeAttackComponent* GetMelee() const;
 	UResourcesComponent* GetResources() const;
-	bool OwnsGun(const FGameplayTag& GunTag) const;
 	bool HasUnlocked(const FGameplayTag& Tag) const;
 
 	/** Tags of the guns made this match. */

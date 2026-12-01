@@ -203,6 +203,16 @@ None → Wood → Stone → Iron        Mythical: drop only
 - Stat to support: chance to not consume ammo per shot (added later by talents).
 - Later: bullets may pierce and hit 2, 3, 4 or more enemies, from talents or crafting table upgrades. Keep the hitscan code (phase 10) open to this.
 - A new gun must be a new data row, not new code.
+- Phase 10 decisions:
+  - Hold right mouse to keep shooting at the gun's fire rate. Shots trace from the crosshair, each in a random direction inside the gun's spread cone (Spread Degrees on the gun row, full angle; pistol 1.5). A Spread stat lets talents or upgrades tighten it. No bloom for now (could be added later as two gun row fields); the crosshair doesn't change.
+  - Each gun keeps its own loaded magazine; reload (R, outside build mode) fills it from the ammo held. Shooting with an empty magazine reloads automatically.
+  - A newly crafted gun comes with one loaded magazine.
+  - Switching guns or a melee attack cancels a reload; sprinting doesn't.
+  - Bullets damage enemies and neutral targets (test dummy), never harvest resources. Walls and buildings stop them. No shooting in build mode.
+  - 1 to 5 select a gun by its Slot (pistol = 1); the mouse wheel cycles owned guns (in build mode it picks the building).
+  - Stats: Ammo save chance (chance a shot uses no ammo) and Pierce (extra enemies a bullet passes through), both 0 until talents add them.
+  - HUD gun slot: "Pistol 12 / 16" with the ammo held ("9mm 48"), a reload bar while reloading, and "No ammo left" in red (still showing "9mm 0") when both are empty.
+  - Real effects (muzzle flash, tracers) come after Phase 10; until then `Test1.DrawAttacks` draws player shots too.
 - Guns are upgraded in the crafting table's Upgrades tab, as data rows (stat modifiers scoped to the gun). These upgrades last only for the match. Talents can also improve guns, permanently.
 
 **Current values** (designer's tuning; the data tables are the source, this is a copy for reference)
@@ -229,9 +239,9 @@ None → Wood → Stone → Iron        Mythical: drop only
 | Iron | 50 | 5 Wood, 15 Iron |
 | Mythical | 100 | boss drop only |
 
-| Gun | Damage | Shots/s | Magazine | Reload (s) | Range (cm) | Cost | Magazine cost |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Pistol | 15 | 2 | 16 | 1.5 | 4000 | 5 Wood, 2 Iron | 2 Stone, 2 Iron |
+| Gun | Slot | Damage | Shots/s | Magazine | Reload (s) | Range (cm) | Spread | Cost | Magazine cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pistol | 1 | 15 | 2 | 16 | 1.5 | 4000 | 1.5 degrees | 5 Wood, 2 Iron | 2 Stone, 2 Iron |
 
 | Gun upgrade | Effect | Cost | Max per match |
 | --- | --- | --- | --- |

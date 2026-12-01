@@ -6,7 +6,6 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
-#include "Components/Spacer.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
@@ -18,7 +17,7 @@
 namespace
 {
 	constexpr int32 CardsPerRow = 3;
-	const FVector2D CraftCardSize(250.f, 170.f);
+	const FVector2D CraftCardSize(250.f, 190.f);
 
 	const FLinearColor CraftCardBackground(0.13f, 0.13f, 0.15f);
 	const FLinearColor AffordableOutline(1.f, 0.78f, 0.1f);
@@ -204,15 +203,22 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 	const bool bAffordable = Resources.CanAfford(Option.Costs);
 	const bool bCanCraft = !Option.bMaxed && bAffordable;
 
+	// Top: the text, which takes the leftover height and is clipped if it's too long.
+	// Bottom: costs and the Craft button, always fully visible.
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	AddToVerticalBox(Content, MakeText(Option.Category.ToString(), 12, CraftMutedText), HAlign_Left, FMargin(0.f));
-	AddToVerticalBox(Content, MakeText(Option.Name.ToString(), 18), HAlign_Left, FMargin(0.f, 2.f));
+	UVerticalBox* Info = WidgetTree->ConstructWidget<UVerticalBox>();
+	Info->SetClipping(EWidgetClipping::ClipToBounds);
+	UVerticalBoxSlot* InfoSlot = Content->AddChildToVerticalBox(Info);
+	InfoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	AddToVerticalBox(Info, MakeText(Option.Category.ToString(), 12, CraftMutedText), HAlign_Left, FMargin(0.f));
+	AddToVerticalBox(Info, MakeText(Option.Name.ToString(), 18), HAlign_Left, FMargin(0.f, 2.f));
 
 	if (!Option.Detail.IsEmpty())
 	{
 		UTextBlock* Detail = MakeText(Option.Detail.ToString(), 12, CraftMutedText);
 		Detail->SetAutoWrapText(true);
-		AddToVerticalBox(Content, Detail, HAlign_Left, FMargin(0.f, 0.f, 0.f, 2.f));
+		AddToVerticalBox(Info, Detail, HAlign_Left, FMargin(0.f, 0.f, 0.f, 2.f));
 	}
 
 	// Costs share one row, so a card looks the same however many resources it costs.
@@ -228,10 +234,6 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 		}
 		AddToVerticalBox(Content, CostRow, HAlign_Left, FMargin(0.f));
 	}
-
-	// Fills the leftover height, which keeps the Craft button at the bottom of the card.
-	UVerticalBoxSlot* SpacerSlot = Content->AddChildToVerticalBox(WidgetTree->ConstructWidget<USpacer>());
-	SpacerSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 	if (bCanCraft)
 	{

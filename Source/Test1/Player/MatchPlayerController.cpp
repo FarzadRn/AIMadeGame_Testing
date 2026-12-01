@@ -77,8 +77,6 @@ void AMatchPlayerController::CreateMenuInput()
 
 	MenuMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Menu_Runtime"));
 	MenuMappingContext->MapKey(PauseAction, EKeys::Escape);
-	// Debug: Esc also stops Play-In-Editor, so "]" opens the menu there. Removed in Phase 10.
-	MenuMappingContext->MapKey(PauseAction, EKeys::RightBracket);
 }
 
 void AMatchPlayerController::SetupInputComponent()
