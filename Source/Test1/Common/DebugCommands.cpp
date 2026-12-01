@@ -4,9 +4,25 @@
 //   Test1.Resource n                            gives n of Wood, Stone and Iron
 //   Test1.PauseTime                             freezes or unfreezes enemies, spawning and the
 //                                               match clock; the player keeps moving and acting
+//   Test1.DrawAttacks                           shows or hides placeholder attack visuals (DebugDraw.h)
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
+#include "Common/DebugDraw.h"
+
+namespace
+{
+	bool bDrawAttacks = false;
+}
+
+bool Test1Debug::IsDrawAttacksEnabled()
+{
+#if UE_BUILD_SHIPPING
+	return false;
+#else
+	return bDrawAttacks;
+#endif
+}
 
 #if !UE_BUILD_SHIPPING
 
@@ -88,6 +104,19 @@ namespace
 			if (Controller && Controller->GetHUDWidget())
 			{
 				Controller->GetHUDWidget()->ShowMessage(MatchGameMode->AreEnemiesFrozen() ? TEXT("Enemies frozen") : TEXT("Enemies unfrozen"));
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs DrawAttacksCommand(
+		TEXT("Test1.DrawAttacks"),
+		TEXT("Test1.DrawAttacks: shows or hides placeholder visuals for turret shots, flame cones and burning enemies."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			bDrawAttacks = !bDrawAttacks;
+			const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(UGameplayStatics::GetPlayerController(World, 0));
+			if (Controller && Controller->GetHUDWidget())
+			{
+				Controller->GetHUDWidget()->ShowMessage(bDrawAttacks ? TEXT("Attack visuals on") : TEXT("Attack visuals off"));
 			}
 		}));
 }

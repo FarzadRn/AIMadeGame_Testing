@@ -5,6 +5,7 @@
 // - Levels (in the Blueprint): level 1 is what gets built; each later level has an upgrade cost.
 // - Each generator upgrades on its own: aiming at it shows "[E] Upgrade: 10 Wood, +2 Stone/s",
 //   and E buys the next level if affordable. Nothing else of the same type changes.
+// - Each gain shows as "+n" floating above the generator, only while it's in view.
 // - Removing it refunds part of everything spent on it, upgrades included.
 
 #pragma once

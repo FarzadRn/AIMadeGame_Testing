@@ -36,9 +36,19 @@ void AResourceGenerator::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void AResourceGenerator::Produce()
 {
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr)
+	UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
+	if (!Resources)
 	{
-		Resources->AddResource(ResourceTag, Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds);
+		return;
+	}
+
+	// The "+n" shows above this generator, not next to the crosshair.
+	const float Amount = Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds;
+	Resources->AddResource(ResourceTag, Amount, false);
+	const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
+	if (Controller && Controller->GetHUDWidget())
+	{
+		Controller->GetHUDWidget()->ShowWorldGain(*this, ResourceTag, Amount);
 	}
 }
 

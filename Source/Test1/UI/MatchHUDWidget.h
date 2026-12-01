@@ -11,7 +11,8 @@
 // - Bottom center: melee form on the left, ranged weapon and its ammo on the right (Phase 10).
 // - Build mode only: UBuildWindowWidget at the right edge and a one-line control hint.
 // - Floating text: resource gains ("+5", colored per resource) and damage numbers (red) that rise
-//   and fade. Red screen edges pulse below 25% health.
+//   and fade. Generator gains float above the generator instead, hidden while off screen or
+//   behind something. Red screen edges pulse below 25% health.
 //
 // Values update from events (stats, resources, melee form, waves, Core health). Per-frame work
 // (timer, prompt, floating text) runs in UpdateHUD, called by AMatchPlayerController::Tick.
@@ -43,6 +44,9 @@ public:
 	void ShowMessage(const FString& Message, const FLinearColor& Color = UIColors::Text);
 	void SetCrosshairVisible(bool bVisible);
 
+	/** "+n" above a building (generators). Shown only while that spot is on screen and not behind anything. */
+	void ShowWorldGain(const AActor& Source, const FGameplayTag& ResourceTag, float Amount);
+
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;
@@ -58,6 +62,11 @@ private:
 		float Age = 0.f;
 		float Lifetime = 0.f;
 		bool bActive = false;
+
+		/** World-anchored entries follow WorldLocation on screen and hide when it is blocked from view. */
+		bool bWorldAnchored = false;
+		FVector WorldLocation = FVector::ZeroVector;
+		TWeakObjectPtr<const AActor> WorldSource;
 	};
 
 	// --- Layout ---
@@ -85,7 +94,7 @@ private:
 	void HandleStatsChanged();
 
 	UFUNCTION()
-	void HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta);
+	void HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta, bool bShowGainPopup);
 
 	UFUNCTION()
 	void HandleMeleeFormChanged();
@@ -119,8 +128,11 @@ private:
 	void UpdateMessage(float DeltaSeconds);
 	void UpdateLowHealth(float DeltaSeconds);
 	void UpdateFloatingTexts(float DeltaSeconds);
-	void SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
+	FFloatingText& SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
 		const FVector2D& Position, int32 FontSize, float Lifetime, float RisePixels);
+
+	/** Screen position of a world-anchored entry; false if it is off screen or something blocks the view. */
+	bool GetVisibleWorldPosition(const FFloatingText& Entry, FVector2D& OutPosition) const;
 
 	// --- Widgets (owned by the widget tree) ---
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> HealthBar;

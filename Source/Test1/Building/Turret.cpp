@@ -1,7 +1,9 @@
 #include "Building/Turret.h"
 
 #include "Test1.h"
+#include "Common/DebugDraw.h"
 #include "Common/Test1GameplayTags.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Enemies/EnemyBase.h"
@@ -16,6 +18,8 @@ namespace
 	/** Without a Head part, attacks start this far up the mesh. */
 	constexpr float MuzzleHeightFraction = 0.8f;
 	const FName HeadComponentName(TEXT("Head"));
+	/** How long a Test1.DrawAttacks shot line or cone stays visible. */
+	constexpr float DebugShotSeconds = 0.15f;
 }
 
 void ATurret::BeginPlay()
@@ -163,6 +167,10 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	if (AttackData.AttackKind == ETurretAttackKind::Hitscan)
 	{
 		DamageEnemy(Target, Damage, AttackData);
+		if (Test1Debug::IsDrawAttacksEnabled())
+		{
+			DrawDebugLine(GetWorld(), GetMuzzleLocation(), Target.GetActorLocation(), FColor::Yellow, false, DebugShotSeconds, 0, 3.f);
+		}
 	}
 	else
 	{
@@ -189,6 +197,12 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 				HitEnemies.Add(Enemy);
 				DamageEnemy(*Enemy, Damage, AttackData);
 			}
+		}
+
+		if (Test1Debug::IsDrawAttacksEnabled())
+		{
+			const float HalfAngle = FMath::DegreesToRadians(AttackData.ConeAngleDegrees * 0.5f);
+			DrawDebugCone(GetWorld(), Muzzle, AimDirection, Range, HalfAngle, HalfAngle, 16, FColor::Orange, false, DebugShotSeconds, 0, 2.f);
 		}
 	}
 

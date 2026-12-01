@@ -56,7 +56,7 @@ private:
 	void Rebuild();
 
 	UFUNCTION()
-	void HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta);
+	void HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta, bool bShowGainPopup);
 
 	UFUNCTION() void HandleCraftTabClicked();
 	UFUNCTION() void HandleUpgradesTabClicked();

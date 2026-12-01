@@ -2,6 +2,8 @@
 
 #include "Test1.h"
 #include "Common/CombatMath.h"
+#include "Common/DebugDraw.h"
+#include "DrawDebugHelpers.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
 #include "Engine/Engine.h"
@@ -65,6 +67,7 @@ float UStatsComponent::CalculateModifiedValue(FGameplayTag StatTag, float BaseVa
 {
 	float FlatTotal = 0.f;
 	float PercentTotal = 0.f;
+	float Multiplier = 1.f;
 
 	for (const FActiveModifier& Active : ActiveModifiers)
 	{
@@ -79,17 +82,21 @@ float UStatsComponent::CalculateModifiedValue(FGameplayTag StatTag, float BaseVa
 			continue;
 		}
 
-		if (Modifier.ModifierType == EStatModifierType::Flat)
+		switch (Modifier.ModifierType)
 		{
+		case EStatModifierType::Flat:
 			FlatTotal += Modifier.Value;
-		}
-		else
-		{
+			break;
+		case EStatModifierType::Percent:
 			PercentTotal += Modifier.Value;
+			break;
+		case EStatModifierType::Multiply:
+			Multiplier *= 1.f + Modifier.Value;
+			break;
 		}
 	}
 
-	return (BaseValue + FlatTotal) * (1.f + PercentTotal);
+	return (BaseValue + FlatTotal) * (1.f + PercentTotal) * Multiplier;
 }
 
 float UStatsComponent::GetBaseStatValue(FGameplayTag StatTag) const
@@ -337,6 +344,27 @@ void UStatsComponent::ApplyDamageEffectRows(const TArray<FDataTableRowHandle>& E
 	}
 }
 
+void UStatsComponent::DrawDamageEffectMarker(const FGameplayTag& EffectTag, int32 MarkerIndex) const
+{
+	const AActor* Owner = GetOwner();
+	FColor Color = FColor::Purple;
+	if (EffectTag.MatchesTag(Test1Tags::Effect_Fire))
+	{
+		Color = FColor::Orange;
+	}
+	else if (EffectTag.MatchesTag(Test1Tags::Effect_Bleed))
+	{
+		Color = FColor::Red;
+	}
+	else if (EffectTag.MatchesTag(Test1Tags::Effect_Poison))
+	{
+		Color = FColor::Green;
+	}
+	// Above the head, stacked if several effects are active; redrawn every update while it lasts.
+	const FVector Location = Owner->GetActorLocation() + FVector(0.f, 0.f, 120.f + 30.f * MarkerIndex);
+	DrawDebugSphere(GetWorld(), Location, 12.f, 8, Color, false, DamageEffectUpdateIntervalSeconds * 1.5f, 0, 2.f);
+}
+
 void UStatsComponent::UpdateDamageEffects()
 {
 	// Copy the damage to deal first: ApplyDamage can kill the owner and clear the array.
@@ -351,6 +379,10 @@ void UStatsComponent::UpdateDamageEffects()
 	for (int32 Index = ActiveDamageEffects.Num() - 1; Index >= 0; --Index)
 	{
 		FActiveDamageEffect& Active = ActiveDamageEffects[Index];
+		if (Test1Debug::IsDrawAttacksEnabled())
+		{
+			DrawDamageEffectMarker(Active.Effect.EffectTag, Index);
+		}
 		const float TickInterval = FMath::Max(Active.Effect.TickIntervalSeconds, DamageEffectUpdateIntervalSeconds);
 
 		Active.SecondsUntilNextTick -= DamageEffectUpdateIntervalSeconds;

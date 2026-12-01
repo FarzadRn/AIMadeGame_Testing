@@ -31,7 +31,7 @@ float UResourcesComponent::GetResourceAmount(FGameplayTag ResourceTag) const
 	return Amount ? *Amount : 0.f;
 }
 
-void UResourcesComponent::AddResource(FGameplayTag ResourceTag, float Amount)
+void UResourcesComponent::AddResource(FGameplayTag ResourceTag, float Amount, bool bShowGainPopup)
 {
 	if (!ResourceTag.IsValid() || Amount <= 0.f)
 	{
@@ -47,7 +47,7 @@ void UResourcesComponent::AddResource(FGameplayTag ResourceTag, float Amount)
 	}
 	if (Current > Previous)
 	{
-		OnResourceChanged.Broadcast(ResourceTag, Current, Current - Previous);
+		OnResourceChanged.Broadcast(ResourceTag, Current, Current - Previous, bShowGainPopup);
 	}
 }
 
@@ -112,7 +112,7 @@ bool UResourcesComponent::SpendResource(FGameplayTag ResourceTag, float Amount)
 
 	float& Current = ResourceAmounts.FindChecked(ResourceTag);
 	Current -= Amount;
-	OnResourceChanged.Broadcast(ResourceTag, Current, -Amount);
+	OnResourceChanged.Broadcast(ResourceTag, Current, -Amount, false);
 	return true;
 }
 

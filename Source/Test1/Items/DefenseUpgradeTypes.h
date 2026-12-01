@@ -3,6 +3,8 @@
 // row per upgrade in DT_DefenseUpgrades. Upgrades last for the match. They sell mechanics for
 // defensive structures (taller towers, ricochet...), each shown only once its talent is owned.
 // Effects reuse the talent effect format: an Unlock tag, or a stat modifier.
+// Repeatable upgrades (MaxPurchases 0) get pricier each time via CostGrowthPerPurchase; with a
+// Multiply modifier each purchase compounds (+10% of the current value).
 
 #pragma once
 
@@ -31,8 +33,13 @@ struct TEST1_API FDefenseUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
 	TArray<FResourceCost> Costs;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "1"))
+	/** How many times it can be bought in a match. 0 = unlimited. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0"))
 	int32 MaxPurchases = 1;
+
+	/** Each purchase raises the price by this fraction of the current price (0.25 = +25%, compounding). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0"))
+	float CostGrowthPerPurchase = 0.f;
 
 	/** Applied to the player for the match, once per purchase. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")

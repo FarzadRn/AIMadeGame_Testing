@@ -19,7 +19,9 @@ enum class EStatModifierType : uint8
 	/** Added to the base value: +10 health. */
 	Flat,
 	/** Summed with other percents, then multiplies: 0.05 = +5%. */
-	Percent
+	Percent,
+	/** Multiplies the final value, compounding with others: 0.1 = x1.1, so two of them give x1.21. */
+	Multiply
 };
 
 USTRUCT(BlueprintType)

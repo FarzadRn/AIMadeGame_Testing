@@ -21,7 +21,8 @@ class UDataTable;
 struct FArmorFormRow;
 struct FPickaxeLevelRow;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnResourceChangedSignature, FGameplayTag, ResourceTag, float, NewAmount, float, Delta);
+/** bShowGainPopup is false when the source shows its own "+n" (generators show it above themselves). */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnResourceChangedSignature, FGameplayTag, ResourceTag, float, NewAmount, float, Delta, bool, bShowGainPopup);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPickaxeLevelChangedSignature, int32, NewLevel);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))
@@ -38,7 +39,7 @@ public:
 	float GetResourceAmount(FGameplayTag ResourceTag) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Resources")
-	void AddResource(FGameplayTag ResourceTag, float Amount);
+	void AddResource(FGameplayTag ResourceTag, float Amount, bool bShowGainPopup = true);
 
 	UFUNCTION(BlueprintPure, Category = "Resources")
 	bool HasEnoughResource(FGameplayTag ResourceTag, float Amount) const;

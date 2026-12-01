@@ -6,6 +6,8 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/Spacer.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/VerticalBox.h"
@@ -128,7 +130,7 @@ void UCraftingMenuWidget::CraftOption(const FCraftOption& Option)
 	}
 }
 
-void UCraftingMenuWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta)
+void UCraftingMenuWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta, bool bShowGainPopup)
 {
 	// Only while open; it stays bound after the menu closes.
 	if (IsInViewport())
@@ -213,15 +215,23 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 		AddToVerticalBox(Content, Detail, HAlign_Left, FMargin(0.f, 0.f, 0.f, 2.f));
 	}
 
-	if (!Option.bMaxed)
+	// Costs share one row, so a card looks the same however many resources it costs.
+	if (!Option.bMaxed && !Option.Costs.IsEmpty())
 	{
+		UHorizontalBox* CostRow = WidgetTree->ConstructWidget<UHorizontalBox>();
 		for (const FResourceCost& Cost : Option.Costs)
 		{
 			const FLinearColor CostColor = Resources.HasEnoughResource(Cost.ResourceTag, Cost.Amount) ? GetResourceColor(Cost.ResourceTag) : UIColors::Danger;
-			const FString CostLine = FString::Printf(TEXT("%s: %d"), *Test1Tags::GetShortName(Cost.ResourceTag), Cost.Amount);
-			AddToVerticalBox(Content, MakeText(CostLine, 13, CostColor), HAlign_Left, FMargin(0.f));
+			const FString CostLabel = FString::Printf(TEXT("%s %d"), *Test1Tags::GetShortName(Cost.ResourceTag), Cost.Amount);
+			UHorizontalBoxSlot* CostSlot = CostRow->AddChildToHorizontalBox(MakeText(CostLabel, 13, CostColor));
+			CostSlot->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
 		}
+		AddToVerticalBox(Content, CostRow, HAlign_Left, FMargin(0.f));
 	}
+
+	// Fills the leftover height, which keeps the Craft button at the bottom of the card.
+	UVerticalBoxSlot* SpacerSlot = Content->AddChildToVerticalBox(WidgetTree->ConstructWidget<USpacer>());
+	SpacerSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 	if (bCanCraft)
 	{
@@ -237,6 +247,7 @@ UWidget* UCraftingMenuWidget::MakeCard(const FCraftOption& Option, const UResour
 	UBorder* Inner = WidgetTree->ConstructWidget<UBorder>();
 	Inner->SetBrushColor(CraftCardBackground);
 	Inner->SetPadding(FMargin(10.f, 8.f));
+	Inner->SetClipping(EWidgetClipping::ClipToBounds);
 	Inner->AddChild(Content);
 
 	UBorder* Outline = WidgetTree->ConstructWidget<UBorder>();

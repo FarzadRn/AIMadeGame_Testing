@@ -367,11 +367,21 @@ TArray<FCraftOption> UCraftingComponent::GetDefenseUpgradeOptions() const
 		FCraftOption& Option = Options.AddDefaulted_GetRef();
 		Option.Type = ECraftOptionType::DefenseUpgrade;
 		Option.RowName = RowName;
-		Option.Category = Text(FString::Printf(TEXT("Defense (%d/%d)"), BoughtCount, Upgrade.MaxPurchases));
+		const bool bUnlimited = Upgrade.MaxPurchases <= 0;
+		Option.Category = Text(bUnlimited
+			? FString::Printf(TEXT("Defense (bought %d)"), BoughtCount)
+			: FString::Printf(TEXT("Defense (%d/%d)"), BoughtCount, Upgrade.MaxPurchases));
 		Option.Name = Upgrade.DisplayName;
 		Option.Detail = Upgrade.Description;
+		Option.bMaxed = !bUnlimited && BoughtCount >= Upgrade.MaxPurchases;
+
+		// Price after BoughtCount purchases: base * (1 + growth)^BoughtCount, rounded.
+		const float PriceScale = FMath::Pow(1.f + Upgrade.CostGrowthPerPurchase, static_cast<float>(BoughtCount));
 		Option.Costs = Upgrade.Costs;
-		Option.bMaxed = BoughtCount >= Upgrade.MaxPurchases;
+		for (FResourceCost& Cost : Option.Costs)
+		{
+			Cost.Amount = FMath::RoundToInt(Cost.Amount * PriceScale);
+		}
 	});
 	return Options;
 }

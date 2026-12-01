@@ -33,6 +33,8 @@ namespace
 	constexpr float StatBarWidth = 320.f;
 	constexpr float WaveBarWidth = 440.f;
 	constexpr int32 FloatingTextPoolSize = 48;
+	/** Generator "+n" text starts this far above the building's top. */
+	constexpr float WorldGainHeightCm = 40.f;
 	constexpr float MessageDurationSeconds = 3.f;
 	constexpr float MessageFadeSeconds = 0.6f;
 	constexpr float CoreAlertCooldownSeconds = 5.f;
@@ -321,13 +323,13 @@ void UMatchHUDWidget::HandleStatsChanged()
 	}
 }
 
-void UMatchHUDWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta)
+void UMatchHUDWidget::HandleResourceChanged(FGameplayTag ResourceTag, float NewAmount, float Delta, bool bShowGainPopup)
 {
 	RefreshResources();
 	RefreshBuildWindow();
 	RefreshRangedSlot();
 
-	if (Delta >= 1.f)
+	if (bShowGainPopup && Delta >= 1.f)
 	{
 		// Scattered to the right of the crosshair, rising and fading.
 		const FVector2D Position(FMath::FRandRange(40.f, 120.f), FMath::FRandRange(-20.f, 30.f));
@@ -541,7 +543,48 @@ void UMatchHUDWidget::SetCrosshairVisible(bool bVisible)
 
 // --- Floating text ---
 
-void UMatchHUDWidget::SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
+void UMatchHUDWidget::ShowWorldGain(const AActor& Source, const FGameplayTag& ResourceTag, float Amount)
+{
+	if (Amount < 1.f)
+	{
+		return;
+	}
+
+	// Just above the top of the building.
+	FVector Origin;
+	FVector Extent;
+	Source.GetActorBounds(true, Origin, Extent);
+
+	FFloatingText& Entry = SpawnFloatingText(TEXT("+") + FormatWholeNumber(Amount), GetResourceColor(ResourceTag),
+		FAnchors(0.f), FVector2D::ZeroVector, 24, 1.4f, 60.f);
+	Entry.bWorldAnchored = true;
+	Entry.WorldLocation = Origin + FVector(0.f, 0.f, Extent.Z + WorldGainHeightCm);
+	Entry.WorldSource = &Source;
+
+	FVector2D ScreenPosition;
+	const bool bVisible = GetVisibleWorldPosition(Entry, ScreenPosition);
+	Entry.StartPosition = ScreenPosition;
+	Entry.CanvasSlot->SetPosition(ScreenPosition);
+	Entry.Text->SetRenderOpacity(bVisible ? 1.f : 0.f);
+}
+
+bool UMatchHUDWidget::GetVisibleWorldPosition(const FFloatingText& Entry, FVector2D& OutPosition) const
+{
+	APlayerController* PlayerController = GetOwningPlayer();
+	if (!PlayerController || !PlayerController->PlayerCameraManager
+		|| !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PlayerController, Entry.WorldLocation, OutPosition, true))
+	{
+		return false;
+	}
+
+	// Hidden behind walls and other buildings (the generator itself and the player don't count).
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldGainVisibility), false, PlayerController->GetPawn());
+	QueryParams.AddIgnoredActor(Entry.WorldSource.Get());
+	return !GetWorld()->LineTraceTestByChannel(PlayerController->PlayerCameraManager->GetCameraLocation(),
+		Entry.WorldLocation, ECC_Visibility, QueryParams);
+}
+
+UMatchHUDWidget::FFloatingText& UMatchHUDWidget::SpawnFloatingText(const FString& Text, const FLinearColor& Color, const FAnchors& Anchors,
 	const FVector2D& Position, int32 FontSize, float Lifetime, float RisePixels)
 {
 	// Use a free entry, or recycle the oldest one.
@@ -574,6 +617,10 @@ void UMatchHUDWidget::SpawnFloatingText(const FString& Text, const FLinearColor&
 
 	Entry->CanvasSlot->SetAnchors(Anchors);
 	Entry->CanvasSlot->SetPosition(Position);
+
+	Entry->bWorldAnchored = false;
+	Entry->WorldSource = nullptr;
+	return *Entry;
 }
 
 void UMatchHUDWidget::UpdateFloatingTexts(float DeltaSeconds)
@@ -596,8 +643,22 @@ void UMatchHUDWidget::UpdateFloatingTexts(float DeltaSeconds)
 
 		// Fast at first, then slowing down; fades out as it rises.
 		const float Eased = 1.f - FMath::Square(1.f - Progress);
+		float Opacity = 1.f - Progress;
+		if (Entry.bWorldAnchored)
+		{
+			// Follows its spot in the world as the camera moves.
+			FVector2D ScreenPosition;
+			if (GetVisibleWorldPosition(Entry, ScreenPosition))
+			{
+				Entry.StartPosition = ScreenPosition;
+			}
+			else
+			{
+				Opacity = 0.f;
+			}
+		}
 		Entry.CanvasSlot->SetPosition(Entry.StartPosition - FVector2D(0.f, Entry.RisePixels * Eased));
-		Entry.Text->SetRenderOpacity(1.f - Progress);
+		Entry.Text->SetRenderOpacity(Opacity);
 	}
 }
 

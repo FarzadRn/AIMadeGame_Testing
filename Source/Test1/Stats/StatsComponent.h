@@ -168,6 +168,8 @@ private:
 	void RestartManaRegenTimerIfNeeded();
 
 	void UpdateDamageEffects();
+	/** Test1.DrawAttacks placeholder: a colored sphere above the owner per active effect. */
+	void DrawDamageEffectMarker(const FGameplayTag& EffectTag, int32 MarkerIndex) const;
 
 	TArray<FActiveModifier> ActiveModifiers;
 	int32 NextModifierHandleId = 0;
