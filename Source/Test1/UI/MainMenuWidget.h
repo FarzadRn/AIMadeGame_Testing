@@ -2,7 +2,9 @@
 // UMainMenuWidget: the main menu, built in C++ (see Docs/GDD.md, UI screens). Three panels:
 // - Home: title, unspent talent points, Play, Talents, Quit.
 // - Class select (after Play, every time): Gunner, Mage (coming soon), Back. Picking a class
-//   stores it in UMetaProgressionSubsystem and opens the match map.
+//   stores it in UMetaProgressionSubsystem and opens level select.
+// - Level select: one card per visible DT_Levels row (image, name, best wave, Play or the
+//   unlock rule). Rebuilt each time it opens. Back returns to class select.
 // - Talents: UTalentTreeWidget.
 
 #pragma once
@@ -11,6 +13,7 @@
 #include "UI/CodeBuiltWidget.h"
 #include "MainMenuWidget.generated.h"
 
+class UHorizontalBox;
 class UTalentTreeWidget;
 class UWidgetSwitcher;
 
@@ -26,6 +29,9 @@ protected:
 private:
 	UWidget* BuildHomePanel();
 	UWidget* BuildClassPanel();
+	UWidget* BuildLevelPanel();
+	void RebuildLevelCards();
+	UWidget* MakeLevelCard(FName LevelId);
 	void ShowPanel(UWidget* Panel);
 
 	UFUNCTION()
@@ -36,10 +42,16 @@ private:
 	UFUNCTION() void HandleQuitClicked();
 	UFUNCTION() void HandleGunnerClicked();
 	UFUNCTION() void HandleBackClicked();
+	UFUNCTION() void HandleBackToClassClicked();
+	/** Shared by all level Play buttons; finds the one under the mouse (or focused). */
+	UFUNCTION() void HandleLevelPlayClicked();
 
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PanelSwitcher;
 	UPROPERTY(Transient) TObjectPtr<UWidget> HomePanel;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ClassPanel;
+	UPROPERTY(Transient) TObjectPtr<UWidget> LevelPanel;
+	UPROPERTY(Transient) TObjectPtr<UHorizontalBox> LevelCardRow;
+	UPROPERTY(Transient) TMap<TObjectPtr<UButton>, FName> LevelPlayButtons;
 	UPROPERTY(Transient) TObjectPtr<UTalentTreeWidget> TalentPanel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PointsText;
 };

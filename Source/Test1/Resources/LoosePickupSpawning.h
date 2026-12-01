@@ -1,5 +1,5 @@
 // LoosePickupSpawning.h
-// Spawns loose planks and pebbles at match start at random points on the navmesh, so only on
+// Spawns loose planks and pebbles at match start at random points on the navmesh connected to the Core, so only on
 // walkable ground (see Docs/GDD.md, Loose objects). Count and minimum spacing come from data
 // (FLoosePickupSpawnEntry list on BP_MatchGameMode). Needs a built navmesh in the level.
 

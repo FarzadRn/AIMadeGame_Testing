@@ -1,0 +1,47 @@
+Level Design — L_Ruins (display name "Dwarven Escape"), level 1 of the game
+
+Grey-box of the v1 match map, built once by an editor Python script, then frozen: after generation the designer edits the map in the editor and the script is never re-run (it would overwrite those edits). Build it now (all phases are done).
+
+BUILD METHOD
+- Editor Python script (Python Editor Script plugin), stored in Test1.
+- Creates a new map: /Game/Levels/L_Ruins. L_Sandbox is not touched.
+- Placement by rules; all values below are parameters at the top of the script.
+- Grey-box only: engine basic shapes and default materials. Normal lighting (darkness is after v1).
+- Gameplay actors (Core, PlayerStart, breakable objects, NavMeshBoundsVolume) use the project's real classes.
+- Enemy spawning is already handled in code: the script places no spawn points.
+
+HALL
+- One big hall, 100 x 100 m, flat floor. Outer walls on all 4 sides. Ceiling at 40 m.
+- Core at the exact center. PlayerStart next to the Core.
+- Clear ring around the Core, radius 20 m: open floor for building, no ruins.
+- One NavMeshBoundsVolume covering the whole hall, including ledge tops.
+
+RUINS (from the ring to the outer walls)
+- Coverage: 35% of the ruins zone floor on average.
+- Density increases gently toward the edges: edges about 1.5x denser than next to the ring.
+- Minimum walkable path width between ruin pieces: 5 m. No area may be sealed off: every edge has a walkable path to the Core.
+- Piece mix by coverage: 60% rubble, 20% broken walls, 20% pillars.
+- Pillars: 3 m wide. 75% intact (floor to ceiling, 40 m), 25% broken (5-20 m high).
+- Broken walls: 3-12 m long, 1.5-8 m high.
+- Rubble piles: 1-4 m in size.
+
+RAMPS AND LEDGES
+- 12 ledges in the ruins zone. Height 2-6 m, top size 4-10 m.
+- Each ledge has a ramp, 3 m wide.
+- 9 resource ledges (1-2 breakable objects each, any type) and 3 vantage ledges (empty).
+- Ledge tops are not buildable. Nor are rubble, ruins, shelves or stone nodes; only the floor is (loose planks/pebbles are fine).
+- Enemies can climb ramps and ledges.
+
+BREAKABLE OBJECTS
+- Totals for the whole level: 60 shelves, 60 stone nodes (chests dropped 2026-12-01). These totals include the ring and ledge objects.
+- Ring: 1 shelf + 1 stone node inside the 20 m ring.
+- Ledges: 1-2 per resource ledge, random type.
+- The rest: spread evenly across the ruins zone floor.
+- Fixed positions: the script places them once; they don't move between matches.
+- Loose planks and pebbles are not placed by the script (they spawn at match start, see GDD).
+
+LEVEL SELECT (designer request, 2026-12-01)
+- Flow: main menu -> Play -> choose class -> choose level -> match.
+- Dwarven Escape is level 1 and always unlocked.
+- Reaching the 10:00 mark (wave 2) in a level unlocks the next level.
+- L_Sandbox stays as a hidden test level (not shown in level select).

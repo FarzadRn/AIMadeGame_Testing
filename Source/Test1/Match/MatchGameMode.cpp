@@ -13,10 +13,13 @@
 #include "Player/PlayerCharacter.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
+#include "NavigationSystem.h"
 
 namespace
 {
 	constexpr float MatchUpdateIntervalSeconds = 0.25f;
+	constexpr float NavmeshPollSeconds = 0.25f;
+	constexpr float MaxNavmeshWaitSeconds = 15.f;
 }
 
 AMatchGameMode::AMatchGameMode()
@@ -33,7 +36,7 @@ void AMatchGameMode::StartPlay()
 	Super::StartPlay();
 
 	MatchStartTime = GetWorld()->GetTimeSeconds();
-	LoosePickupSpawning::SpawnAll(*GetWorld(), LoosePickupSpawns);
+	GetWorldTimerManager().SetTimer(LoosePickupTimerHandle, this, &AMatchGameMode::SpawnLoosePickupsWhenNavmeshReady, NavmeshPollSeconds, true);
 
 	if (!MatchSettings)
 	{
@@ -133,6 +136,11 @@ void AMatchGameMode::StartWave(int32 WaveNumber)
 		MatchState = EMatchState::ClearRemaining;
 	}
 
+	if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
+	{
+		Meta->NotifyWaveReached(*GetWorld(), WaveNumber);
+	}
+
 	UE_LOG(LogTest1, Log, TEXT("Wave %d started."), WaveNumber);
 	OnWaveStarted.Broadcast(WaveNumber);
 }
@@ -199,4 +207,19 @@ void AMatchGameMode::HandlePlayerDeath(APlayerCharacter* DeadPlayer, AActor* Kil
 {
 	UE_LOG(LogTest1, Warning, TEXT("Defeat: %s was killed by %s."), *GetNameSafe(DeadPlayer), *GetNameSafe(Killer));
 	EndMatch(false);
+}
+
+void AMatchGameMode::SpawnLoosePickupsWhenNavmeshReady()
+{
+	// First poll is one interval after StartPlay, so a runtime navmesh build has had time to start.
+	NavmeshWaitSeconds += NavmeshPollSeconds;
+	UNavigationSystemV1* NavigationSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (NavigationSystem && NavigationSystem->IsNavigationBuildInProgress() && NavmeshWaitSeconds < MaxNavmeshWaitSeconds)
+	{
+		return;
+	}
+
+	GetWorldTimerManager().ClearTimer(LoosePickupTimerHandle);
+	UE_LOG(LogTest1, Log, TEXT("Loose pickups: navmesh ready after %.2f s."), NavmeshWaitSeconds);
+	LoosePickupSpawning::SpawnAll(*GetWorld(), LoosePickupSpawns);
 }

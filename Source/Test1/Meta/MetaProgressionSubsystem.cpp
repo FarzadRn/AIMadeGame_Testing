@@ -141,8 +141,10 @@ void UMetaProgressionSubsystem::ResetSave()
 {
 	SaveData->UnspentPoints = 0;
 	SaveData->UnlockedNodes.Reset();
+	SaveData->UnlockedLevels.Reset();
+	SaveData->BestWaveReached.Reset();
 	Save();
-	UE_LOG(LogTest1, Log, TEXT("Talent save reset."));
+	UE_LOG(LogTest1, Log, TEXT("Save reset (talents and level progress)."));
 }
 
 // --- Match start ---
@@ -178,4 +180,85 @@ void UMetaProgressionSubsystem::ApplyTalents(APlayerCharacter& Player) const
 			}
 		}
 	}
+}
+
+// --- Levels ---
+
+const UDataTable* UMetaProgressionSubsystem::GetLevelTable() const
+{
+	return UTest1Settings::Get().LevelTable.LoadSynchronous();
+}
+
+TArray<FName> UMetaProgressionSubsystem::GetVisibleLevels() const
+{
+	TArray<FName> Visible;
+	if (const UDataTable* Table = GetLevelTable())
+	{
+		Table->ForeachRow<FLevelRow>(TEXT("GetVisibleLevels"), [&Visible](const FName& RowName, const FLevelRow& Row)
+		{
+			if (!Row.bHidden)
+			{
+				Visible.Add(RowName);
+			}
+		});
+	}
+	return Visible;
+}
+
+FName UMetaProgressionSubsystem::GetPreviousLevel(FName LevelId) const
+{
+	const TArray<FName> Visible = GetVisibleLevels();
+	const int32 Index = Visible.IndexOfByKey(LevelId);
+	return Index > 0 ? Visible[Index - 1] : NAME_None;
+}
+
+bool UMetaProgressionSubsystem::IsLevelUnlocked(FName LevelId) const
+{
+	const TArray<FName> Visible = GetVisibleLevels();
+	return (!Visible.IsEmpty() && Visible[0] == LevelId) || SaveData->UnlockedLevels.Contains(LevelId);
+}
+
+int32 UMetaProgressionSubsystem::GetBestWaveReached(FName LevelId) const
+{
+	const int32* Best = SaveData->BestWaveReached.Find(LevelId);
+	return Best ? *Best : 0;
+}
+
+void UMetaProgressionSubsystem::NotifyWaveReached(const UWorld& World, int32 WaveNumber)
+{
+	const UDataTable* Table = GetLevelTable();
+	if (!Table)
+	{
+		return;
+	}
+
+	// Find the row whose map is the world being played (PIE adds a prefix to the package name).
+	const FString CurrentPackage = UWorld::RemovePIEPrefix(World.GetOutermost()->GetName());
+	FName CurrentLevel = NAME_None;
+	const FLevelRow* CurrentRow = nullptr;
+	Table->ForeachRow<FLevelRow>(TEXT("NotifyWaveReached"), [&](const FName& RowName, const FLevelRow& Row)
+	{
+		if (!CurrentRow && Row.Map.ToSoftObjectPath().GetLongPackageName() == CurrentPackage)
+		{
+			CurrentLevel = RowName;
+			CurrentRow = &Row;
+		}
+	});
+	if (!CurrentRow || WaveNumber <= GetBestWaveReached(CurrentLevel))
+	{
+		return;
+	}
+
+	SaveData->BestWaveReached.Add(CurrentLevel, WaveNumber);
+	if (!CurrentRow->bHidden && WaveNumber >= CurrentRow->WaveToUnlockNext)
+	{
+		const TArray<FName> Visible = GetVisibleLevels();
+		const int32 Index = Visible.IndexOfByKey(CurrentLevel);
+		if (Visible.IsValidIndex(Index + 1) && !SaveData->UnlockedLevels.Contains(Visible[Index + 1]))
+		{
+			SaveData->UnlockedLevels.Add(Visible[Index + 1]);
+			UE_LOG(LogTest1, Log, TEXT("Level %s unlocked."), *Visible[Index + 1].ToString());
+		}
+	}
+	Save();
 }

@@ -5,7 +5,8 @@
 //   the last wave ends normal spawning, then the match is won once no spawned enemy is left.
 // - Lose: the player dies or the Core is destroyed.
 // - Spawning is done by UEnemySpawnerComponent; the Core grants a point per cleared wave.
-// - Loose pickups are spread over the navmesh at match start (LoosePickupSpawns).
+// - Loose pickups are spread over the navmesh at match start (LoosePickupSpawns), after the
+//   navmesh has finished building.
 // - UI listens to OnWaveStarted / OnWaveCleared / OnMatchEnded and reads the getters.
 // - The player controller is AMatchPlayerController (HUD, pause menu, end screen).
 
@@ -113,6 +114,10 @@ private:
 	void HandleWaveCleared(int32 WaveNumber);
 	void EndMatch(bool bVictory);
 
+	/** Spawns loose pickups once the navmesh has finished building (a level without saved
+	 *  navmesh data builds it at runtime). Gives up waiting after MaxNavmeshWaitSeconds. */
+	void SpawnLoosePickupsWhenNavmeshReady();
+
 	UFUNCTION()
 	void HandleCoreDestroyed(AActor* Killer);
 
@@ -127,4 +132,6 @@ private:
 	int32 WavesStarted = 0;
 	int32 WavesCleared = 0;
 	FTimerHandle UpdateTimerHandle;
+	FTimerHandle LoosePickupTimerHandle;
+	float NavmeshWaitSeconds = 0.f;
 };

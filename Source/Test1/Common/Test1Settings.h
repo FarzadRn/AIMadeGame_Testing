@@ -55,7 +55,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Maps")
 	TSoftObjectPtr<UWorld> MainMenuMap;
 
-	/** The level a match is played in. */
-	UPROPERTY(Config, EditAnywhere, Category = "Maps")
-	TSoftObjectPtr<UWorld> MatchMap;
+	/** DT_Levels (row struct LevelRow): the playable levels, in order. */
+	UPROPERTY(Config, EditAnywhere, Category = "Maps", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.LevelRow"))
+	TSoftObjectPtr<UDataTable> LevelTable;
 };

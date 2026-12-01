@@ -52,7 +52,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 | `Enemies/` | AEnemyBase, AEnemyAIController, projectiles |
 | `Match/` | AMatchGameMode, ACore, AEnemySpawnPoint |
 | `Building/` | UBuildComponent, ABuildingBase + children |
-| `Meta/` | UMetaProgressionSubsystem, USaveGame, talent rows |
+| `Meta/` | UMetaProgressionSubsystem, USaveGame, talent rows, level rows (DT_Levels) |
 | `UI/` | C++ base widgets (designer builds WBP_ layouts) |
 
 ## Performance target
@@ -62,7 +62,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`, `/Game/Match`, `/Game/Enemies`, `/Game/Combat`, `/Game/Items`, `/Game/Resources`, `/Game/Buildings`, `/Game/Meta` (create a feature folder when first needed). Shared folders: `/Game/Levels`, `/Game/Input`, `/Game/Data` (data tables), `/Game/Materials`, `/Game/UI`. Checklists must name these folders. Asset prefixes: `BP_`, `L_`, `M_`, `MI_`, `IA_`, `IMC_`, `DA_`, `DT_`, `WBP_`.
 
 ## Python
-`PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`.
+`PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`. `Scripts/build_L_Ruins.py` generated the L_Ruins grey-box once; it refuses to overwrite the existing map (the designer edits it by hand now). Commandlets have no navigation system, so navmesh cannot be baked headless.
 
 ## Testing notes
-In Play-In-Editor, Esc stops PIE (the `]` debug key was removed in Phase 10); test the pause menu in Standalone Game. `slomo 10` speeds up a match. Cheats (development builds): `Test1.Wood n`, `Test1.Stone n`, `Test1.Iron n`, `Test1.Resource n` (all three), `Test1.PauseTime` (freezes enemies, spawning and the match clock, not the player), `Test1.AddTalentPoints n`, `Test1.ResetSave`, `Test1.DrawAttacks` (toggles placeholder lines/cones/burn markers, player shots included), `Test1.ShowDamageNumbers 1`. Data table values can be read with a Python commandlet (`UnrealEditor-Cmd -run=pythonscript`), even with the editor open.
+In Play-In-Editor, Esc stops PIE (the `]` debug key was removed in Phase 10); test the pause menu in Standalone Game. `slomo 10` speeds up a match. Cheats (development builds): `Test1.Wood n`, `Test1.Stone n`, `Test1.Iron n`, `Test1.Resource n` (all three), `Test1.PauseTime` (freezes enemies, spawning and the match clock, not the player), `Test1.AddTalentPoints n`, `Test1.ResetSave` (talents and level progress), `Test1.DrawAttacks` (toggles placeholder lines/cones/burn markers, player shots included), `Test1.ShowDamageNumbers 1`. Data table values can be read with a Python commandlet (`UnrealEditor-Cmd -run=pythonscript`), even with the editor open.

@@ -23,6 +23,8 @@ namespace
 
 	constexpr float FloorSearchUpCm = 200.f;
 	constexpr float FloorSearchDownCm = 500.f;
+	/** Actor tag on level pieces you can stand on but not build on. */
+	const FName NoBuildActorTag(TEXT("NoBuild"));
 	/** The overlap test floats this far above the floor and stays this far inside the footprint. */
 	constexpr float FootprintLiftCm = 5.f;
 	constexpr float FootprintInsetCm = 2.f;
@@ -284,9 +286,10 @@ bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCe
 	OutFloorCenter = FloorHit.ImpactPoint;
 	OutFloorNormal = FloorHit.ImpactNormal;
 
-	// Standing on something with health (the Core, a resource node) never counts as floor.
+	// Only real floor counts: not things with health (the Core, resource nodes) and not level pieces
+	// tagged NoBuild (ruins, rubble, ledges, ramps; see Docs/GDD.md, Levels).
 	const AActor* FloorActor = FloorHit.GetActor();
-	if (FloorActor && FloorActor->FindComponentByClass<UStatsComponent>())
+	if (FloorActor && (FloorActor->FindComponentByClass<UStatsComponent>() || FloorActor->ActorHasTag(NoBuildActorTag)))
 	{
 		OutFloorNormal = FVector::ForwardVector;
 	}

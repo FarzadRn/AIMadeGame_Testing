@@ -435,6 +435,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 | Screen | When | Content |
 | --- | --- | --- |
 | Main menu | Launch, after a match | Play (choose Gunner or Mage; Mage locked in v1), Talent tree, Quit; unspent points |
+| Level select | After choosing a class | One card per level: preview image, name, best progress; locked cards show their unlock rule and progress; Back returns to class choice |
 | Talent tree | From main menu | v1: a simple list per branch (no drawn lines); locked / buyable / owned state; cost; buy on click |
 | HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
 | Build window | B | Previous, selected and next unlocked building, picked with the mouse wheel (see Building) |
@@ -443,6 +444,16 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 | End screen | Win or lose | Victory/Defeat, time survived, waves cleared, points earned, Continue |
 
 HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack".
+
+## Levels
+
+- Levels are rows in a data table `DT_Levels`: map, display name, preview image, order, hidden flag. The match loads the level picked in level select.
+- Level 1 is **Dwarven Escape** (map `L_Ruins`; Unreal names can't contain spaces). Always unlocked. Layout: `Docs/LevelDesign_Ruins.txt`. Grey-box built once by a script in `Scripts/`, then edited by hand only.
+- Unlock rule: reaching the 10:00 mark (wave 2 spawns) in a level unlocks the next level. Saved forever.
+- `L_Sandbox` is a hidden test level: not shown in level select.
+- Breakables in Dwarven Escape: shelves and stone nodes only (no chests).
+- No building on top of anything but the floor: ruins, rubble, ledges, shelves and stone nodes block placement. Loose planks and pebbles don't. Level pieces carry the actor tag `NoBuild`.
+- Dwarven Escape grey-box (generated 2026-12-01, seed 1201): 703 ruin pieces at 35% coverage (60% rubble, 20% walls, 20% pillars), 12 ledges (9 resource, 3 vantage), 59 shelves (one did not fit) and 60 stone nodes. Navmesh is built at runtime (dynamic); loose pickups wait for it and only use navmesh reachable from the Core.
 
 ## Technical plan
 

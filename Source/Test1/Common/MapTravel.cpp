@@ -22,7 +22,7 @@ void MapTravel::OpenMainMenu(const UObject* WorldContext)
 	OpenMap(WorldContext, UTest1Settings::Get().MainMenuMap, TEXT("Main Menu Map"));
 }
 
-void MapTravel::OpenMatch(const UObject* WorldContext)
+void MapTravel::OpenMatch(const UObject* WorldContext, const TSoftObjectPtr<UWorld>& LevelMap)
 {
-	OpenMap(WorldContext, UTest1Settings::Get().MatchMap, TEXT("Match Map"));
+	OpenMap(WorldContext, LevelMap, TEXT("DT_Levels row Map"));
 }

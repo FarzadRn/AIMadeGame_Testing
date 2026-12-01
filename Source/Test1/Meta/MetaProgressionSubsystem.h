@@ -8,6 +8,8 @@
 //   so starting a match level directly in the editor still works).
 // - ApplyTalents: at match start, gives the player the effects of every unlocked node in Root,
 //   Melee, Builder and the selected class's branch, plus the class tag.
+// - Levels (DT_Levels): unlocked levels and best wave per level. NotifyWaveReached (from the match
+//   game mode) records progress for the level being played and unlocks the next one.
 // - Debug console commands (development builds): Test1.AddTalentPoints N, Test1.ResetSave.
 
 #pragma once
@@ -15,6 +17,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Meta/TalentTypes.h"
+#include "Meta/LevelTypes.h"
 #include "MetaProgressionSubsystem.generated.h"
 
 class APlayerCharacter;
@@ -60,7 +63,26 @@ public:
 
 	void ApplyTalents(APlayerCharacter& Player) const;
 
-	/** Wipes points and unlocked nodes (debug). */
+	// --- Levels ---
+
+	/** DT_Levels from Project Settings > Test1, or null if not set. */
+	const UDataTable* GetLevelTable() const;
+
+	/** Visible (non-hidden) level row names, in table order. */
+	TArray<FName> GetVisibleLevels() const;
+
+	bool IsLevelUnlocked(FName LevelId) const;
+
+	/** Highest wave reached in this level (0 = never reached wave 1). */
+	int32 GetBestWaveReached(FName LevelId) const;
+
+	/** The visible level before this one, or None for the first. */
+	FName GetPreviousLevel(FName LevelId) const;
+
+	/** Called when wave n starts in the current world: saves best wave and unlocks the next level. */
+	void NotifyWaveReached(const UWorld& World, int32 WaveNumber);
+
+	/** Wipes points, unlocked nodes and level progress (debug). */
 	void ResetSave();
 
 	/** Fired after points or owned nodes change (menus refresh). */
