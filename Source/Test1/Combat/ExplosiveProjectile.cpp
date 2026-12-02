@@ -25,6 +25,7 @@ namespace
 	constexpr float ExplosionFlashSeconds = 0.2f;
 	constexpr float ExplosionFlashCandelas = 600.f;   // at LightBrightness 1
 	constexpr float ProjectileFlightCandelas = 30.f;
+	constexpr float CoreGlowFlightCandelas = 60.f;   // glowing-core projectiles (Fireball) light up more
 }
 
 AExplosiveProjectile::AExplosiveProjectile()
@@ -81,7 +82,7 @@ AExplosiveProjectile* AExplosiveProjectile::Fire(UWorld& World, AActor& InShoote
 	{
 		Projectile->BodySprites.Add(Projectile->AddSprite(CoreMaterial, Look.CoreGlowSize, FVector::ZeroVector));
 		Projectile->Light->SetRelativeLocation(FVector::ZeroVector);
-		Projectile->Light->SetIntensity(60.f);
+		Projectile->Light->SetIntensity(CoreGlowFlightCandelas * Look.LightBrightness);
 	}
 	if (UMaterialInterface* ExhaustMaterial = Look.Exhaust.LoadSynchronous())
 	{

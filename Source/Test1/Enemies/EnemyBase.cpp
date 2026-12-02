@@ -32,8 +32,9 @@
 namespace
 {
 	constexpr float DeathShrinkSeconds = 0.15f;
-	constexpr float ElectricGlowCandelas = 40.f;   // electrocuted enemies glow blue
+	constexpr float ElectricGlowCandelas = 8.f;   // electrocuted enemies glow blue
 	constexpr float ElectricGlowRadiusCm = 350.f;
+	constexpr float StatusSpriteBrightness = 0.2f;   // debuff sprites (burning, electrocuted) glow softly in the dark
 	constexpr float DeathShrinkStepSeconds = 1.f / 60.f;
 }
 
@@ -467,12 +468,19 @@ void AEnemyBase::SetupSprite()
 
 // --- Status visuals ---
 
-UMaterialBillboardComponent* AEnemyBase::MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset)
+UMaterialBillboardComponent* AEnemyBase::MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset, float Brightness)
 {
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
-	if (!Material)
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
+	if (!BaseMaterial)
 	{
 		return nullptr;
+	}
+	// Own copy with a dimmer color: the shared material also lights torches and spells.
+	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+	FLinearColor Color;
+	if (Material->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), Color))
+	{
+		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(Color.R * Brightness, Color.G * Brightness, Color.B * Brightness, Color.A));
 	}
 	// Sized from the capsule (local space, so it follows the enemy's scale like the sprite).
 	const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
@@ -495,12 +503,12 @@ void AEnemyBase::UpdateStatusVisuals()
 
 	if (bBurning && !BurnSprite)
 	{
-		BurnSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"), 0.675f, 0.975f, -0.025f);   // bottom edge at the feet
+		BurnSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"), 0.675f, 0.975f, -0.025f, StatusSpriteBrightness);   // bottom edge at the feet
 	}
 	if (bElectrocuted && !ElectricSprite)
 	{
 		// Wider and taller than the enemy, so the sparks show around its whole outline.
-		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 0.83f, 0.97f, 0.05f);
+		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 0.83f, 0.97f, 0.05f, StatusSpriteBrightness);
 	}
 	if (bElectrocuted && !ElectricGlow)
 	{

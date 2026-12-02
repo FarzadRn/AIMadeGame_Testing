@@ -162,7 +162,7 @@ private:
 	/** Shows or hides the debuff visuals to match the active effects (on fire, electrocuted). */
 	void UpdateStatusVisuals();
 	void DropOrbs(const FEnemyTypeRow& Type);
-	UMaterialBillboardComponent* MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset);
+	UMaterialBillboardComponent* MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset, float Brightness = 1.f);
 
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);

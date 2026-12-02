@@ -54,7 +54,8 @@ namespace
 	constexpr float StaffViewScale = 0.55f;
 	const FVector StaffTip(70.f, 0.f, 0.f);
 	constexpr float StaffGlowSize = 11.f;                  // cm (before the staff scale), the glowing orb at the tip
-	constexpr float StaffLightCandelas = 1.5f;
+	constexpr float StaffLightCandelas = 0.3f;
+	constexpr float StaffGlowBrightness = 0.2f;            // scales the tip sprite's color (dark ruins)
 	constexpr float StaffFlareSeconds = 0.15f;
 	const TCHAR* StaffMeshPath = TEXT("/Game/Art/Meshes/SM_Staff.SM_Staff");
 	const TCHAR* StaffGlowMaterialPath = TEXT("/Game/Art/Materials/MI_FX_StaffGlow.MI_FX_StaffGlow");
@@ -142,7 +143,7 @@ APlayerCharacter::APlayerCharacter()
 
 	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
-	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxMana, 5.f);
+	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxMana, 20.f);   // Gunner 20; the Mage talent adds 10
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_ManaRegen, 0.5f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_HealthRegen, 0.5f);
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_Armor, 0.f);
@@ -631,7 +632,8 @@ void APlayerCharacter::SetStaffFlare(float Strength)
 	// Strength 0 = resting glow, 1 = the bright flash of a cast.
 	if (StaffGlowMaterial)
 	{
-		StaffGlowMaterial->SetVectorParameterValue(TEXT("Color"), StaffGlowColor * FMath::Lerp(1.2f, 4.f, Strength));
+		const float GlowScale = StaffGlowBrightness * FMath::Lerp(1.2f, 4.f, Strength);   // color only, alpha untouched
+		StaffGlowMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(StaffGlowColor.R * GlowScale, StaffGlowColor.G * GlowScale, StaffGlowColor.B * GlowScale, StaffGlowColor.A));
 	}
 	StaffTipGlow->SetRelativeScale3D(FVector(FMath::Lerp(1.f, 1.8f, Strength)));
 	StaffTipLight->SetIntensity(StaffLightCandelas * FMath::Lerp(1.f, 10.f, Strength));

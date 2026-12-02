@@ -334,8 +334,8 @@ def build_materials(t):
         "FxManaOrb": instance("MI_FX_ManaOrb", glow, t["T_GlowDot"], vectors={"Color": (0.8, 3.0, 10.0, 1)}),
         "FxMana": instance("MI_FX_Mana", fire_mat, t["T_NeutralNoise"], vectors={"Color": (0.8, 2.6, 9.0, 1)}),
         "FxElectric": instance("MI_FX_Electric", flame, t["T_NeutralNoise"], vectors={"Color": (3.0, 5.0, 12.0, 1)}),
-        "FxLightning": instance("MI_FX_Lightning", fire_mat, t["T_NeutralNoise"], vectors={"Color": (5.0, 7.0, 16.0, 1)}),
-        "FxFireball": instance("MI_FX_Fireball", glow, t["T_GlowDot"], vectors={"Color": (12.0, 4.5, 1.0, 1)}),
+        "FxLightning": instance("MI_FX_Lightning", fire_mat, t["T_NeutralNoise"], vectors={"Color": (1.0, 1.4, 3.2, 1)}),   # dark ruins: 1/5
+        "FxFireball": instance("MI_FX_Fireball", glow, t["T_GlowDot"], vectors={"Color": (2.4, 0.9, 0.2, 1)}),   # dark ruins: 1/5
         "FxStaffGlow": instance("MI_FX_StaffGlow", glow, t["T_GlowDot"], vectors={"Color": (4.0, 4.0, 4.0, 1)}),
         "StaffWood": instance("MI_StaffWood", surface, t["T_WoodDark"], {"Roughness": 0.9}, {"Tint": (0.4, 0.3, 0.24, 1)}),
         # Level 2 (The Sunken Forge)
