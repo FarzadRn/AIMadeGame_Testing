@@ -16,6 +16,7 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 ```
 & "P:\Unreal\UE_5.8\Engine\Build\BatchFiles\Build.bat" Test1Editor Win64 Development "-Project=P:\Claude-Stuff\Test1\Test1.uproject" -WaitMutex -NoHotReloadFromIDE
 ```
+- Before committing, build once with `-DisableAdaptiveUnity`: adaptive unity leaves changed files out of the unity blob, which hides name clashes between anonymous-namespace constants in different .cpp files (prefix such constants with the file's subject, e.g. `BoltFlashCandelas`).
 - Show only errors/warnings from build output (pipe through `Select-String "error|warning|Result:"`).
 - Build after C++ changes that touch headers/UCLASS/UPROPERTY. For `.cpp`-only edits the user can Live Code (Ctrl+Alt+F11) instead.
 - IDE: JetBrains Rider (RiderLink installed in engine). Solution files are generated and not tracked.

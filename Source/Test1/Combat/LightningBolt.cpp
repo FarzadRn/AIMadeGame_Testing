@@ -16,7 +16,7 @@ namespace
 	constexpr float KinkOffsetFraction = 0.08f; // sideways jitter, share of the link length
 	constexpr float MaxKinkOffset = 45.f;
 	constexpr float BoltThickness = 1.6f;      // beam scale across
-	constexpr float FlashCandelas = 250.f;
+	constexpr float BoltFlashCandelas = 250.f;
 }
 
 ALightningBolt::ALightningBolt()
@@ -69,7 +69,7 @@ void ALightningBolt::Spawn(UWorld& World, const TArray<FVector>& InPoints, UMate
 		Flash->SetupAttachment(Bolt->GetRootComponent());
 		Flash->SetUsingAbsoluteLocation(true);
 		Flash->SetIntensityUnits(ELightUnits::Candelas);
-		Flash->SetIntensity(FlashCandelas);
+		Flash->SetIntensity(BoltFlashCandelas);
 		Flash->SetAttenuationRadius(450.f);
 		Flash->SetLightColor(LightColor);
 		Flash->SetCastShadows(false);
@@ -118,6 +118,6 @@ void ALightningBolt::Tick(float DeltaSeconds)
 	const float Fade = FMath::Max(0.f, 1.f - Age / BoltLifetime);
 	for (UPointLightComponent* Flash : Flashes)
 	{
-		Flash->SetIntensity(FlashCandelas * Fade);
+		Flash->SetIntensity(BoltFlashCandelas * Fade);
 	}
 }

@@ -22,8 +22,8 @@ namespace
 {
 	constexpr int32 TrailLength = 10;
 	constexpr float TrailHiddenNearShooterCm = 200.f;
-	constexpr float FlashSeconds = 0.2f;
-	constexpr float FlashCandelas = 600.f;
+	constexpr float ExplosionFlashSeconds = 0.2f;
+	constexpr float ExplosionFlashCandelas = 600.f;
 }
 
 AExplosiveProjectile::AExplosiveProjectile()
@@ -126,7 +126,7 @@ void AExplosiveProjectile::Tick(float DeltaSeconds)
 	if (bExploded)
 	{
 		ExplodedAge += DeltaSeconds;
-		Light->SetIntensity(FlashCandelas * FMath::Max(0.f, 1.f - ExplodedAge / FlashSeconds));
+		Light->SetIntensity(ExplosionFlashCandelas * FMath::Max(0.f, 1.f - ExplodedAge / ExplosionFlashSeconds));
 		return;
 	}
 
@@ -190,8 +190,8 @@ void AExplosiveProjectile::Explode()
 	}
 	Light->SetRelativeLocation(FVector::ZeroVector);
 	Light->SetAttenuationRadius(FMath::Max(800.f, Settings.Radius * 3.f));
-	Light->SetIntensity(FlashCandelas);
-	SetLifeSpan(FlashSeconds);
+	Light->SetIntensity(ExplosionFlashCandelas);
+	SetLifeSpan(ExplosionFlashSeconds);
 }
 
 int32 AExplosiveProjectile::DamageInRadius(const FVector& Center)
