@@ -8,6 +8,8 @@
 // - Not enough points: red outline.
 // - Locked (a parent not owned) and Coming soon: grey with a yellow X across the card.
 // Rebuilds itself whenever points or owned nodes change.
+// Drag the background with the mouse to move the tree (the pan stops once the outermost node
+// reaches the middle of the screen), so nodes outside the window can be reached.
 
 #pragma once
 
@@ -52,8 +54,13 @@ public:
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 private:
+	/** Moves the tree by PanOffset, kept inside PanMin..PanMax. */
+	void ApplyPan();
 	UFUNCTION()
 	void RebuildTree();
 
@@ -71,4 +78,10 @@ private:
 	TObjectPtr<UTextBlock> PointsText;
 
 	bool bBoundToMeta = false;
+
+	// --- Panning (drag the background) ---
+	FVector2D PanOffset = FVector2D::ZeroVector;
+	FVector2D PanMin = FVector2D::ZeroVector;
+	FVector2D PanMax = FVector2D::ZeroVector;
+	bool bDragging = false;
 };

@@ -4,6 +4,8 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -17,8 +19,8 @@
 
 namespace
 {
-	const FVector2D CardSize(180.f, 104.f);
-	const FVector2D CellSpacing(240.f, 160.f);
+	const FVector2D CardSize(200.f, 124.f);
+	const FVector2D CellSpacing(250.f, 170.f);
 
 	const FLinearColor CardBackground(0.13f, 0.13f, 0.15f);
 	const FLinearColor LineColor(0.4f, 0.4f, 0.42f);
@@ -61,6 +63,8 @@ void UTalentTreeWidget::BuildLayout()
 	PointsText = MakeText(TEXT(""), 24, BuyableOutline);
 	AddToCanvas(Root, PointsText, FAnchors(1.f, 0.f), FVector2D(1.f, 0.f), FVector2D(-40.f, 36.f));
 
+	AddToCanvas(Root, MakeText(TEXT("Drag to move the tree"), 14, MutedText), FAnchors(0.5f, 1.f), FVector2D(0.5f, 1.f), FVector2D(0.f, -40.f));
+
 	UButton* BackButton = MakeButton(TEXT("Back"));
 	BackButton->OnClicked.AddDynamic(this, &UTalentTreeWidget::HandleBackClicked);
 	AddToCanvas(Root, MakeSized(BackButton, 200.f, 48.f), FAnchors(0.f, 1.f), FVector2D(0.f, 1.f), FVector2D(40.f, -30.f));
@@ -69,6 +73,7 @@ void UTalentTreeWidget::BuildLayout()
 void UTalentTreeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	SetVisibility(ESlateVisibility::Visible);   // the background must take mouse clicks for dragging
 
 	UMetaProgressionSubsystem* Meta = GetMeta();
 	if (Meta && !bBoundToMeta)
@@ -128,10 +133,56 @@ void UTalentTreeWidget::RebuildTree()
 		}
 	});
 
+	PanMin = PanMax = FVector2D::ZeroVector;
 	Table->ForeachRow<FTalentNodeRow>(TEXT("TalentCards"), [&](const FName& NodeId, const FTalentNodeRow& Node)
 	{
-		AddNodeCard(NodeId, Node, Meta->GetNodeState(NodeId), CellCenter(Node));
+		const FVector2D Center = CellCenter(Node);
+		AddNodeCard(NodeId, Node, Meta->GetNodeState(NodeId), Center);
+		// Any node may be dragged to the middle of the screen, no further.
+		PanMin = FVector2D(FMath::Min(PanMin.X, -Center.X), FMath::Min(PanMin.Y, -Center.Y));
+		PanMax = FVector2D(FMath::Max(PanMax.X, -Center.X), FMath::Max(PanMax.Y, -Center.Y));
 	});
+	ApplyPan();
+}
+
+void UTalentTreeWidget::ApplyPan()
+{
+	PanOffset = FVector2D(FMath::Clamp(PanOffset.X, PanMin.X, PanMax.X), FMath::Clamp(PanOffset.Y, PanMin.Y, PanMax.Y));
+	NodeCanvas->SetRenderTranslation(PanOffset);
+}
+
+FReply UTalentTreeWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// Buttons on the cards handle their own clicks; anything reaching here is the background.
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton || InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		bDragging = true;
+		return FReply::Handled().CaptureMouse(TakeWidget());
+	}
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UTalentTreeWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bDragging)
+	{
+		// Cursor delta is in screen pixels; the tree lives in widget (DPI-scaled) units.
+		const float Scale = FMath::Max(InGeometry.Scale, 0.01f);
+		PanOffset += InMouseEvent.GetCursorDelta() / Scale;
+		ApplyPan();
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+}
+
+FReply UTalentTreeWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bDragging)
+	{
+		bDragging = false;
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
 }
 
 void UTalentTreeWidget::AddLine(const FVector2D& From, const FVector2D& To, const FLinearColor& Color, float Thickness)
@@ -182,7 +233,7 @@ void UTalentTreeWidget::AddNodeCard(FName NodeId, const FTalentNodeRow& Node, ET
 
 	// Content: name, description, footer (or Buy button).
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	AddToVerticalBox(Content, MakeText(Node.DisplayName.ToString(), 15, TitleColor), HAlign_Left, FMargin(0.f));
+	AddToVerticalBox(Content, MakeText(Node.DisplayName.ToString(), 14, TitleColor), HAlign_Left, FMargin(0.f));
 	UTextBlock* Description = MakeText(Node.Description.ToString(), 11, MutedText);
 	Description->SetAutoWrapText(true);
 	AddToVerticalBox(Content, Description, HAlign_Left, FMargin(0.f, 2.f, 0.f, 4.f));
@@ -190,14 +241,17 @@ void UTalentTreeWidget::AddNodeCard(FName NodeId, const FTalentNodeRow& Node, ET
 	if (State == ETalentNodeState::Buyable)
 	{
 		UTalentBuyButton* BuyButton = WidgetTree->ConstructWidget<UTalentBuyButton>();
-		if (Node.MaxRanks > 1)
-		{
-			AddToVerticalBox(Content, MakeText(FString::Printf(TEXT("Rank %d/%d"), Rank, Node.MaxRanks), 12, MutedText), HAlign_Right, FMargin(0.f));
-		}
 		BuyButton->AddChild(MakeText(FString::Printf(TEXT("Buy (%d)"), Node.Cost), 13, FLinearColor(0.05f, 0.05f, 0.05f)));
 		BuyButton->SetBackgroundColor(BuyableOutline);
 		BuyButton->Setup(NodeId, this);
-		AddToVerticalBox(Content, MakeSized(BuyButton, 90.f, 26.f), HAlign_Right, FMargin(0.f));
+		// One row: "Rank 2/5" (multi-rank nodes) on the left, the Buy button on the right.
+		UHorizontalBox* BuyRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		UHorizontalBoxSlot* RankSlot = BuyRow->AddChildToHorizontalBox(
+			MakeText(Node.MaxRanks > 1 ? FString::Printf(TEXT("Rank %d/%d"), Rank, Node.MaxRanks) : FString(), 12, MutedText));
+		RankSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		RankSlot->SetVerticalAlignment(VAlign_Center);
+		BuyRow->AddChildToHorizontalBox(MakeSized(BuyButton, 90.f, 26.f));
+		AddToVerticalBox(Content, BuyRow, HAlign_Fill, FMargin(0.f));
 	}
 	else
 	{

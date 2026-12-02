@@ -23,6 +23,10 @@ class TEST1_API UMainMenuWidget : public UCodeBuiltWidget
 {
 	GENERATED_BODY()
 
+public:
+	/** Shows the talent screen (Talents button; also the Test1.ShowTalents cheat for screenshots). */
+	UFUNCTION() void HandleTalentsClicked();
+
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;
@@ -39,7 +43,6 @@ private:
 	void RefreshPoints();
 
 	UFUNCTION() void HandlePlayClicked();
-	UFUNCTION() void HandleTalentsClicked();
 	UFUNCTION() void HandleQuitClicked();
 	UFUNCTION() void HandleGunnerClicked();
 	UFUNCTION() void HandleMageClicked();

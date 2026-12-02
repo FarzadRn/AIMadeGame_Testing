@@ -22,6 +22,7 @@ FOG_DENSITY = 0.012
 FOG_FALLOFF = 0.06
 FOG_COLOR = (0.06, 0.04, 0.025)
 WARM = (1.0, 0.62, 0.32)
+BRIGHTNESS = 0.6               # every light below is scaled by this (designer: "all lights dimmer")
 FILL = {"candelas": 90.0, "radius": 6000.0, "color": (1.0, 0.78, 0.55)}
 TORCH = {"candelas": 18.0, "radius": 900.0, "flame": (24.0, 36.0), "offset": (26.0, 0.0, 42.0)}
 BRAZIER = {"candelas": 45.0, "radius": 1500.0, "flame": (55.0, 70.0), "offset": (0.0, 0.0, 125.0)}
@@ -43,7 +44,7 @@ def V(x, y, z):
 
 def set_light(component, candelas, radius, color, shadows):
     component.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
-    component.set_intensity(candelas)
+    component.set_intensity(candelas * BRIGHTNESS)
     component.set_attenuation_radius(radius)
     component.set_light_color(unreal.LinearColor(color[0], color[1], color[2], 1.0))
     component.set_cast_shadows(shadows)

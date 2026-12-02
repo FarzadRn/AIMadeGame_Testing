@@ -398,7 +398,7 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 - Typical cost 1 to 3 points; some cost more.
 - No respec or refunds in v1.
 - The class is chosen on the class screen every time Play is pressed (no remembered pick).
-- Talent screen layout: Workshop in the center, Mage to the left, Gunner to the right, Builder up, Melee down; each node placed by its UIPosition, with lines to its parents. Owned: dull green outline. Buyable: gold outline and a Buy button. Parents owned but not enough points: red outline. Locked (a parent not owned) and Coming soon nodes: grey with a yellow X across the card. Nodes with several ranks show "Rank n/5"; each rank is bought separately.
+- Talent screen layout: Workshop in the center, Mage to the left, Gunner to the right, Builder up, Melee down; each node placed by its UIPosition, with lines to its parents. Owned: dull green outline. Buyable: gold outline and a Buy button. Parents owned but not enough points: red outline. Locked (a parent not owned) and Coming soon nodes: grey with a yellow X across the card. Nodes with several ranks show "Rank n/5"; each rank is bought separately. Drag the background to move the tree, so nodes outside the window can be reached. Card texts are 2-3 short lines (e.g. Deep Mana: "+20 max mana / +10% mana/s").
 - At match start, apply the effects of every unlocked node in Root, Melee, Builder and the chosen class's branch (Gunner or Mage).
 
 **The 5 v1 nodes**
@@ -490,7 +490,8 @@ HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core
 - Mood: underground, dark and warm but always readable. No sun or sky; fixed exposure (no eye adaptation); a cheap light haze (no volumetric fog, to keep the frame budget for many enemies and buildings). Target 80+ FPS on an RX 6600 XT: few shadow-casting lights (about 8 per map), limited light radii.
 - Fixtures: wall torches, braziers, hanging lanterns (ALightFixture: mesh, animated flame, warm light with a tiny flicker). Placed by a script, then hand-movable.
 - Emissive lava, furnaces and the Core crystal also light their surroundings; the Core has a cool blue light as a landmark.
-- Player: a soft glow of a few meters around them.
+- Player: a faint glow of a few meters around them (4 cd, 6 m; made much dimmer after play-testing).
+- All level lights were dimmed to 60% after play-testing (build_lighting.py BRIGHTNESS = 0.6).
 - Enemies are lit by the scene (they can hide in shadows). Wave enemies keep a very soft glow so a stuck one can still be found.
 - No ceiling cracks or light shafts in L_Ruins.
 - Built by `Scripts/build_lighting.py` (re-runnable for tuning; replaces what it placed in the "Lighting" folder). Fixed exposure EV100 -2, dim warm fill lights, haze. L_Ruins: 4 shadowed braziers around the Core, 28 wall torches, braziers on the 9 resource ledges and 8 out in the ruins. Sunken Forge: 4 shadowed braziers on the dais, braziers at every bridge entrance, terrace stairs and forge pits, 8 lava glows, furnace glows, torches above the galleries, 14 lanterns, shadowed spotlights on the statues.

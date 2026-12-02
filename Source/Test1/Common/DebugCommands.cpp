@@ -8,6 +8,7 @@
 //   Test1.GiveGuns [slot]                       owns every gun with 200 ammo each, selects a slot
 //   Test1.HoldFire                              starts or stops firing the selected gun (or casting, as a Mage)
 //   Test1.SelectSpell slot                      selects a known spell (Mage)
+//   Test1.ShowTalents                           opens the talent screen in the main menu
 //   Test1.AutoAim                               toggles turning toward the closest enemy (automated tests)
 //   Test1.DelayedShot [seconds] [ui]            takes a screenshot after a delay (visual checks; ui = with HUD)
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
@@ -35,6 +36,8 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #include "Combat/RangedAttackComponent.h"
 #include "Combat/SpellCasterComponent.h"
 #include "Enemies/EnemyBase.h"
+#include "UI/MainMenuWidget.h"
+#include "UObject/UObjectIterator.h"
 #include "EngineUtils.h"
 #include "Stats/StatsComponent.h"
 #include "Player/PlayerCharacter.h"
@@ -193,6 +196,20 @@ namespace
 			{
 				AimAtClosestEnemy(WeakWorld);
 			}), 0.1f, true);
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs ShowTalentsCommand(
+		TEXT("Test1.ShowTalents"),
+		TEXT("Test1.ShowTalents: opens the talent screen in the main menu (automated screenshots)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			for (TObjectIterator<UMainMenuWidget> It; It; ++It)
+			{
+				if (It->GetWorld() == World)
+				{
+					It->HandleTalentsClicked();
+				}
+			}
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs SelectSpellCommand(
