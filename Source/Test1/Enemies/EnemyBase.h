@@ -12,7 +12,8 @@
 //   bosses roll the Mythical armor chance, the body shrinks to half size, then it vanishes after
 //   the row's CorpseSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
-// - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
+// - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget); all other
+//   enemies get a tiny thin one that shows once they are hurt (UEnemyThinHealthBarWidget).
 // - Look: a camera-facing sprite (SpriteMaterial, a texture with alpha) sized to the capsule.
 // - Debuff visuals follow the active effects: flames while on fire, sparks while electrocuted.
 //   When a sprite is set, the Blueprint's own mesh parts are hidden and lose their collision; hits
@@ -166,7 +167,10 @@ private:
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);
 
-	/** Only created for rows with bShowHealthBar. */
+	/** Thin bar (normal enemies, shown once hurt) instead of the always-on boss bar. */
+	bool bThinHealthBar = false;
+
+	/** Big bar for rows with bShowHealthBar, thin bar for the rest. */
 	UPROPERTY(Transient)
 	TObjectPtr<UWidgetComponent> HealthBarComponent;
 	void ResolveAttack();

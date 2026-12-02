@@ -209,6 +209,11 @@ void URangedAttackComponent::TryFire()
 	}
 
 	FireShot(*Gun);
+	if (GetLoadedRounds() <= 0)
+	{
+		// Empty: reload right away (if there is ammo), without waiting for the next trigger pull.
+		Reload();
+	}
 
 	const float ShotsPerSecond = FMath::Max(GetGunStat(Test1Tags::Stat_AttackSpeed, Gun->ShotsPerSecond, *Gun), 0.1f);
 	const float ShotInterval = 1.f / ShotsPerSecond;

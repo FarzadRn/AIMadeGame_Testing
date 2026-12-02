@@ -1,5 +1,7 @@
 #include "Common/FeedbackSubsystem.h"
 
+#include "Test1.h"
+
 #include "Building/BuildingBase.h"
 #include "Common/EffectBurst.h"
 #include "Common/GameEventsSubsystem.h"
@@ -80,7 +82,7 @@ void UFeedbackSubsystem::PlaySound(ETest1Sound Sound, const FVector& Location, b
 	PlaySoundByName(FName(*StaticEnum<ETest1Sound>()->GetNameStringByValue(static_cast<int64>(Sound))), Location, bAtLocation);
 }
 
-void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Location, bool bAtLocation)
+void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Location, bool bAtLocation, float VolumeScale)
 {
 	UWorld* World = GetWorld();
 	if (!World || SoundName.IsNone())
@@ -104,11 +106,12 @@ void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Locatio
 	}
 
 	const UMetaProgressionSubsystem* Meta = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr;
-	const float Volume = Meta ? Meta->GetMasterVolume() : 1.f;
+	const float Volume = (Meta ? Meta->GetMasterVolume() : 1.f) * VolumeScale;
 	if (Volume <= 0.f)
 	{
 		return;
 	}
+	UE_LOG(LogTest1, Verbose, TEXT("Sound %s, volume %.2f."), *Name, Volume);
 	const float Pitch = FMath::FRandRange(0.95f, 1.05f);
 	if (bAtLocation)
 	{

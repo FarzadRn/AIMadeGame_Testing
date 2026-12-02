@@ -93,13 +93,16 @@ void AEnemyBase::BeginPlay()
 void AEnemyBase::CreateHealthBar()
 {
 	const FEnemyTypeRow* Type = GetEnemyType();
-	if (!Type || !Type->bShowHealthBar)
+	if (!Type)
 	{
 		return;
 	}
 
 	// Screen space: always faces the camera and keeps a readable size at any distance.
-	HealthBarComponent = UEnemyHealthBarWidget::AttachTo(*this);
+	// Bosses show the big bar all the time; other enemies a tiny thin one once they are hurt.
+	bThinHealthBar = !Type->bShowHealthBar;
+	HealthBarComponent = UEnemyHealthBarWidget::AttachTo(*this,
+		bThinHealthBar ? UEnemyThinHealthBarWidget::StaticClass() : UEnemyHealthBarWidget::StaticClass());
 	HealthBarComponent->SetRelativeLocation(FVector(0.f, 0.f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 30.f));
 
 	Stats->OnHealthChanged.AddDynamic(this, &AEnemyBase::UpdateHealthBar);
@@ -111,6 +114,10 @@ void AEnemyBase::UpdateHealthBar(float CurrentHealth, float MaxHealth)
 	if (UEnemyHealthBarWidget* HealthBar = HealthBarComponent ? Cast<UEnemyHealthBarWidget>(HealthBarComponent->GetUserWidgetObject()) : nullptr)
 	{
 		HealthBar->SetHealthFraction(MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f);
+	}
+	if (bThinHealthBar && HealthBarComponent)
+	{
+		HealthBarComponent->SetVisibility(!IsDead() && CurrentHealth < MaxHealth);
 	}
 }
 

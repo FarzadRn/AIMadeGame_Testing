@@ -16,7 +16,7 @@ namespace
 	constexpr float KinkOffsetFraction = 0.08f; // sideways jitter, share of the link length
 	constexpr float MaxKinkOffset = 45.f;
 	constexpr float BoltThickness = 1.6f;      // beam scale across
-	constexpr float BoltFlashCandelas = 250.f;
+	constexpr float BoltFlashCandelas = 125.f;
 }
 
 ALightningBolt::ALightningBolt()

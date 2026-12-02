@@ -57,9 +57,17 @@ struct TEST1_API FExplosiveProjectileLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	FLinearColor LightColor = FLinearColor(1.f, 0.55f, 0.2f);
 
+	/** Scales the light in flight and the explosion flash (1 = rocket, 0.25 = a quarter as bright). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0"))
+	float LightBrightness = 1.f;
+
 	/** /Game/Art/Audio/S_<Name>, played where it explodes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	FName ImpactSound = TEXT("Explosion");
+
+	/** Volume of the impact sound (1 = as generated, above 1 louder). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0"))
+	float ImpactVolume = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	ETest1Effect ImpactEffect = ETest1Effect::Explosion;

@@ -48,9 +48,15 @@ struct TEST1_API FGunRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting")
 	TArray<FResourceCost> CraftCosts;
 
-	/** Price of one magazine of ammo (MagazineSize rounds). */
+	/** Price of one ammo purchase (AmmoPerCraft rounds). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting")
 	TArray<FResourceCost> MagazineCraftCosts;
+
+	/** Rounds one ammo purchase gives. 0 = one magazine (MagazineSize). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting", meta = (ClampMin = "0"))
+	int32 AmmoPerCraft = 0;
+
+	int32 GetAmmoPerCraft() const { return AmmoPerCraft > 0 ? AmmoPerCraft : MagazineSize; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "0"))
 	float Damage = 15.f;

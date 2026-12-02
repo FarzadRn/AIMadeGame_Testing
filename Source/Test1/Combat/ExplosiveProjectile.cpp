@@ -23,7 +23,8 @@ namespace
 	constexpr int32 TrailLength = 10;
 	constexpr float TrailHiddenNearShooterCm = 200.f;
 	constexpr float ExplosionFlashSeconds = 0.2f;
-	constexpr float ExplosionFlashCandelas = 600.f;
+	constexpr float ExplosionFlashCandelas = 600.f;   // at LightBrightness 1
+	constexpr float ProjectileFlightCandelas = 30.f;
 }
 
 AExplosiveProjectile::AExplosiveProjectile()
@@ -45,7 +46,7 @@ AExplosiveProjectile::AExplosiveProjectile()
 	Light->SetupAttachment(Collision);
 	Light->SetRelativeLocation(FVector(-40.f, 0.f, 0.f));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
-	Light->SetIntensity(30.f);
+	Light->SetIntensity(ProjectileFlightCandelas);
 	Light->SetAttenuationRadius(600.f);
 	Light->SetLightColor(FLinearColor(1.f, 0.55f, 0.2f));
 	Light->SetCastShadows(false);
@@ -74,6 +75,7 @@ AExplosiveProjectile* AExplosiveProjectile::Fire(UWorld& World, AActor& InShoote
 	Projectile->Mesh->SetStaticMesh(Look.Mesh.LoadSynchronous());
 	Projectile->Movement->Velocity = Direction.GetSafeNormal() * InSettings.Speed;
 	Projectile->Light->SetLightColor(Look.LightColor);
+	Projectile->Light->SetIntensity(ProjectileFlightCandelas * Look.LightBrightness);
 
 	if (UMaterialInterface* CoreMaterial = Look.CoreGlow.LoadSynchronous())
 	{
@@ -126,7 +128,7 @@ void AExplosiveProjectile::Tick(float DeltaSeconds)
 	if (bExploded)
 	{
 		ExplodedAge += DeltaSeconds;
-		Light->SetIntensity(ExplosionFlashCandelas * FMath::Max(0.f, 1.f - ExplodedAge / ExplosionFlashSeconds));
+		Light->SetIntensity(ExplosionFlashCandelas * Settings.Look.LightBrightness * FMath::Max(0.f, 1.f - ExplodedAge / ExplosionFlashSeconds));
 		return;
 	}
 
@@ -167,7 +169,7 @@ void AExplosiveProjectile::Explode()
 
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySoundByName(Settings.Look.ImpactSound, Center, true);
+		Feedback->PlaySoundByName(Settings.Look.ImpactSound, Center, true, Settings.Look.ImpactVolume);
 		Feedback->SpawnEffect(Settings.Look.ImpactEffect, Center);
 		if (Settings.Look.bImpactDust)
 		{
@@ -190,7 +192,7 @@ void AExplosiveProjectile::Explode()
 	}
 	Light->SetRelativeLocation(FVector::ZeroVector);
 	Light->SetAttenuationRadius(FMath::Max(800.f, Settings.Radius * 3.f));
-	Light->SetIntensity(ExplosionFlashCandelas);
+	Light->SetIntensity(ExplosionFlashCandelas * Settings.Look.LightBrightness);
 	SetLifeSpan(ExplosionFlashSeconds);
 }
 

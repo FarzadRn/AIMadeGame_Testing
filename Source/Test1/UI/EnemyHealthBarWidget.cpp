@@ -5,13 +5,17 @@
 #include "Components/SizeBox.h"
 #include "Components/WidgetComponent.h"
 
-UWidgetComponent* UEnemyHealthBarWidget::AttachTo(AActor& Owner)
+UWidgetComponent* UEnemyHealthBarWidget::AttachTo(AActor& Owner, TSubclassOf<UEnemyHealthBarWidget> BarClass)
 {
+	if (!BarClass)
+	{
+		BarClass = UEnemyHealthBarWidget::StaticClass();
+	}
 	UWidgetComponent* Component = NewObject<UWidgetComponent>(&Owner, TEXT("HealthBar"));
 	Component->SetupAttachment(Owner.GetRootComponent());
 	Component->SetWidgetSpace(EWidgetSpace::Screen);
-	Component->SetWidgetClass(UEnemyHealthBarWidget::StaticClass());
-	Component->SetDrawSize(FVector2D(160.f, 15.f));
+	Component->SetWidgetClass(BarClass);
+	Component->SetDrawSize(BarClass->GetDefaultObject<UEnemyHealthBarWidget>()->GetBarSize());
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Component->RegisterComponent();
 	Component->InitWidget();
@@ -21,7 +25,8 @@ UWidgetComponent* UEnemyHealthBarWidget::AttachTo(AActor& Owner)
 void UEnemyHealthBarWidget::BuildLayout()
 {
 	HealthBar = MakeBar(UIColors::Danger);
-	WidgetTree->RootWidget = MakeSized(HealthBar, 160.f, 15.f);
+	const FVector2D Size = GetBarSize();
+	WidgetTree->RootWidget = MakeSized(HealthBar, Size.X, Size.Y);
 }
 
 void UEnemyHealthBarWidget::SetHealthFraction(float Fraction)

@@ -214,8 +214,10 @@ void UCraftingComponent::AddGunOptions(TArray<FCraftOption>& Options) const
 			const FString AmmoName = Test1Tags::GetShortName(Gun.AmmoTag);
 			Option.Type = ECraftOptionType::Ammo;
 			Option.Category = Text(FString::Printf(TEXT("Ammo: %s (have %d)"), *AmmoName, FMath::FloorToInt(Resources->GetResourceAmount(Gun.AmmoTag))));
-			Option.Name = Text(FString::Printf(TEXT("+%d %s"), Gun.MagazineSize, *AmmoName));
-			Option.Detail = Text(FString::Printf(TEXT("One %s magazine"), *Gun.DisplayName.ToString()));
+			Option.Name = Text(FString::Printf(TEXT("+%d %s"), Gun.GetAmmoPerCraft(), *AmmoName));
+			Option.Detail = Gun.AmmoPerCraft > 0
+				? Text(FString::Printf(TEXT("%d rounds for the %s"), Gun.AmmoPerCraft, *Gun.DisplayName.ToString()))
+				: Text(FString::Printf(TEXT("One %s magazine"), *Gun.DisplayName.ToString()));
 			Option.Costs = Gun.MagazineCraftCosts;
 		}
 		else
@@ -317,7 +319,7 @@ bool UCraftingComponent::ApplyOption(const FCraftOption& Option)
 			}
 			else
 			{
-				Resources->AddResource(Gun->AmmoTag, static_cast<float>(Gun->MagazineSize));
+				Resources->AddResource(Gun->AmmoTag, static_cast<float>(Gun->GetAmmoPerCraft()));
 			}
 			return true;
 		}

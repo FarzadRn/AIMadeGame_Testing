@@ -68,7 +68,7 @@ public:
 	void PlaySound(ETest1Sound Sound, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false);
 
 	/** Same, by asset name (/Game/Art/Audio/S_<Name>): data rows such as guns name their sounds. */
-	void PlaySoundByName(FName SoundName, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false);
+	void PlaySoundByName(FName SoundName, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false, float VolumeScale = 1.f);
 
 	void SpawnEffect(ETest1Effect Effect, const FVector& Location, const FVector& Direction = FVector::UpVector);
 
