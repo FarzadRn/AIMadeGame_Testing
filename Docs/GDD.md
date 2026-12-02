@@ -10,7 +10,7 @@ Single-player, first-person survival roguelite in giant underground dwarven ruin
 - Project: Test1. Unreal Engine 5.8.4. C++. IDE: Rider.
 - Single-player only. No networking code.
 - Performance target: 80+ fps on an AMD RX 6600 XT. Hardware ray tracing and Substrate are off. Keep code cheap per frame.
-- v1 scope: systems and functionality only. Placeholder visuals. Magic is not built: the Mage class is shown but locked.
+- v1 scope: systems and functionality only. Placeholder visuals. Magic arrived in Phase 2: the Mage class is unlocked by its talent node.
 - All numeric values are placeholders, default 1 unless this spec gives a value. The designer tunes them.
 
 **Spec conventions**
@@ -98,7 +98,7 @@ Own C++ character (APlayerCharacter, derived from ACharacter). Do **not** use th
 | E | Interact: pick up loose objects, use crafting table |
 | Esc | Pause |
 
-**Class:** before each match the player picks Gunner or Mage. v1: Gunner only; Mage is shown but locked.
+**Class:** before each match the player picks Gunner or Mage. Gunner is always available; Mage once the Mage talent node is owned (the button says "Mage (unlock in Talents)" until then).
 
 **Melee:** a swing hits one enemy until the Melee branch unlock node (Swing area) is bought; after that a swing hits every enemy in an arc. Melee must be viable against hundreds of enemies (arc size, swing speed, damage and effects all scale through talents).
 
@@ -384,7 +384,7 @@ Permanent: points and unlocked nodes are saved forever and are only spent or cha
 
 ```
 Workshop (root)
-├── Mage: locked in v1                  (applies to Mage class only)
+├── Mage: Chain Lightning, Deep Mana   (applies to Mage class only)
 ├── Gunner: Pistol      → 50+ nodes later (applies to Gunner class only)
 ├── Melee: Swing area   → 50+ nodes later (applies to both classes)
 └── Builder: Gun turret → 50+ nodes later (applies to both classes)
@@ -398,7 +398,7 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 - Typical cost 1 to 3 points; some cost more.
 - No respec or refunds in v1.
 - The class is chosen on the class screen every time Play is pressed (no remembered pick).
-- Talent screen layout: Workshop in the center, Mage to the left, Gunner to the right, Builder up, Melee down; each node placed by its UIPosition, with lines to its parents. Owned: dull green outline. Buyable: gold outline and a Buy button. Parents owned but not enough points: red outline. Locked (a parent not owned) and Mage ("Coming soon"): grey with a yellow X across the card.
+- Talent screen layout: Workshop in the center, Mage to the left, Gunner to the right, Builder up, Melee down; each node placed by its UIPosition, with lines to its parents. Owned: dull green outline. Buyable: gold outline and a Buy button. Parents owned but not enough points: red outline. Locked (a parent not owned) and Coming soon nodes: grey with a yellow X across the card. Nodes with several ranks show "Rank n/5"; each rank is bought separately.
 - At match start, apply the effects of every unlocked node in Root, Melee, Builder and the chosen class's branch (Gunner or Mage).
 
 **The 5 v1 nodes**
@@ -409,7 +409,9 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 | Gunner: Pistol | 1 | Workshop | Unlock crafting the pistol and its ammo |
 | Melee: Swing area | 1 | Workshop | Swings hit every enemy in an arc |
 | Builder: Gun turret | 1 | Workshop | Unlock building the gun turret |
-| Mage | not buyable | Workshop | Shown locked, "Coming later" |
+| Mage | 2 | Workshop | Unlocks the Mage class and Fireball; Mage mana 80, 3 per second; +5% mana orb chance, bosses drop 5 mana orbs |
+| Mage: Chain Lightning | 1 | Mage | Unlocks Chain Lightning |
+| Mage: Deep Mana | 1 per rank, 5 ranks | Mage | Each rank: +20 max mana, +10% mana regen (compounding), hidden +2% mana orb chance |
 
 **Node data row** (Data Table)
 
@@ -419,12 +421,13 @@ Weapon- or building-specific nodes branch from that weapon's or building's unloc
 | DisplayName | Steady Hands | UI text |
 | Description | +10% pistol damage | UI text |
 | Branch | Gunner | Root, Mage, Gunner, Melee, Builder |
-| Cost | 2 | Meta points |
+| Cost | 2 | Meta points (per rank) |
+| MaxRanks | 5 | How many times it can be bought; stat effects stack per rank, unlocks apply once |
 | Parents | Gunner\_Pistol | One or more node IDs |
 | Effects | StatModifier: Damage, +10%, Weapon.Gun.Pistol | List. Each is Unlock (GameplayTag of an item/building/mechanic) or StatModifier (stat, flat/percent, value, optional GameplayTag scope) |
 | UIPosition | (3, 5) | Reserved for a drawn tree UI later; unused by the v1 list UI |
 
-**Saving:** one USaveGame with unspent points and unlocked node IDs. Save whenever points are earned or spent.
+**Saving:** one USaveGame with unspent points and the owned rank of each node (older saves with a plain list of unlocked nodes load as rank 1). Save whenever points are earned or spent.
 
 ## UI screens
 
@@ -443,7 +446,7 @@ UMG, built entirely in C++ (layouts created in code; no WBP\_ assets needed). Fu
 
 | Screen | When | Content |
 | --- | --- | --- |
-| Main menu | Launch, after a match | Play (choose Gunner or Mage; Mage locked in v1), Talent tree, Quit; unspent points |
+| Main menu | Launch, after a match | Play (choose Gunner or Mage; Mage needs its talent node), Talent tree, Quit; unspent points |
 | Level select | After choosing a class | One card per level: preview image, name, best progress; locked cards show their unlock rule and progress; Back returns to class choice |
 | Talent tree | From main menu | v1: a simple list per branch (no drawn lines); locked / buyable / owned state; cost; buy on click |
 | HUD | In match | Health, mana, armor; match timer; next wave countdown; Core health; Stone, Wood, Iron, ammo per gun (UI later); crosshair; selected gun and its magazine ammo |
@@ -558,7 +561,7 @@ Next phases (decided 2026-12-01, each needs the designer's go):
 
 - **Phase 0. Health drop (built 2026-12-01).** Health orbs on the ground where an enemy died (chance per enemy type: Melee 20%, Ranged 15%, Magic 8%, Boss always 3 orbs). Each heals 10% of max health (Stat.DropAmount scoped to Pickup.Health can raise it later). Within about 2.5 m the orb becomes a tiny green ball with a fading tail that flies to the player like a slow homing missile and heals on arrival (popup, soft chime, green sparkle). Orbs wait on the ground at full health and fade after 30 s (blinking the last 5 s). The player regenerates 0.5 health per second by default (talents may raise it later).
 - **Phase 1. More guns (built 2026-12-01):** Uzi (slot 2, fast hitscan, shares 9mm with the pistol), flamethrower (slot 3, cone that sets enemies burning, fuel ammo), RPG (slot 4, rocket that explodes, rocket ammo). Each is unlocked by a Gunner talent node, then crafted at the crafting table. Pistol costs no Iron any more; the Uzi also costs 5 Stone. Enemies randomly drop ammo only for guns the player has crafted in this match. New gun upgrades: Uzi bigger magazine, flamethrower range, RPG blast radius; new building upgrades: gun turret range and flame tower range. All upgrades move to the Defense Workshop, which gets two tabs: Guns and Buildables; the crafting table only crafts. No friendly fire (the RPG never hurts the player, buildings or the Core). No gun harvests resources: only the pickaxe does.
-- **Phase 2. Mage class:** a fire attack and a lightning attack to start.
+- **Phase 2. Mage class:** unlocked by the Mage talent node (2 points), which also gives Fireball; Chain Lightning is a 1-point node after it. Spells are data rows (DT_Spells), cast with right mouse, picked with 1-5, paid with mana (no crafting, no reload). Fireball: projectile, 25 damage, 2 m blast, sets burning, 8 mana, 1.5 casts/s, 30 m. Chain Lightning: instant bolt, 18 damage then 20% less per jump, 3 jumps within 6 m, 25 m reach, 12 mana, 1.2 casts/s, makes enemies Electrocuted (they take more damage from all sources for a while). Mage mana: 80 max, 3 per second. First-person staff whose tip glows in the spell's color. HUD spell slot. Mana orbs work like health orbs and drop for both classes; the Mage gets better mana orb drops (+5% chance, 5 orbs from bosses). Defense Workshop "Guns" tab becomes "Spells" for the Mage (Fireball blast radius, Chain Lightning +1 jump). Mana talent node after Mage: 5 ranks, 1 point each; each rank +20 max mana and +10% mana regen (compounding: 3, 3.3, 3.63...) and a hidden +2% mana orb chance. Mage mana orb chances: +5% on every enemy type (Magic 25% becomes 30%, others 8% becomes 13%, future enemies too), bosses drop 5 mana orbs instead of 3. Electrocuted: +25% damage taken from all sources for 4 s, refreshed by hits, not stacking. Enemies show a visual for each debuff (on fire, electrocuted, or both). Spell visuals and sounds are part of this phase. Later: every spell adds a debuff, and spells react to existing debuffs (more damage, new debuffs). Built: talent screen positions Mage (-1,0), Chain Lightning (-2,0), Deep Mana (-1,1). Spell upgrades live in DT_GunUpgrades (WeaponTag is a gun or spell tag): Wider blast (+20% fireball blast radius, 10 Iron + 5 Stone, 3 times), Forked bolt (+1 chain jump, 10 Iron + 10 Stone, 2 times). Fireball flies at 22 m/s and deals 60% at the blast edge. The bolt picks the closest unhit enemy in sight for each jump. Enemy orb drops (DT_EnemyTypes OrbDrops): health Melee 20%, Ranged 15%, Magic 8%, bosses 3; mana Melee 8%, Ranged 8%, Magic 25%, bosses 3. Orb types are DT_OrbTypes rows (health restores 10% of max, mana 20%).
 - **Phase 3. Power:** power does not gate buildings; it makes them stronger. Inside a power generator's radius the player can place lamps, and buildings get unique buffs, for example: gun turret shoots faster and its shots arc lightning to 1 or 2 nearby enemies; walls damage nearby enemies; resource generators produce 15% faster; traps briefly stun enemies on contact. (This replaces the old "only work when powered" idea.)
 - Talent tree expansion waits until the designer has planned the nodes.
 

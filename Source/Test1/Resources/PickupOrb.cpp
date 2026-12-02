@@ -1,23 +1,25 @@
-#include "Resources/HealthOrb.h"
+#include "Resources/PickupOrb.h"
 
 #include "Test1.h"
 
 #include "Common/FeedbackSubsystem.h"
 #include "Common/Test1GameplayTags.h"
+#include "Common/Test1Settings.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/SceneComponent.h"
+#include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Player/MatchPlayerController.h"
+#include "Resources/PickupOrbTypes.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
 #include "UI/MatchHUDWidget.h"
 
 namespace
 {
-	const TCHAR* OrbMaterialPath = TEXT("/Game/Art/Materials/MI_FX_HealthOrb.MI_FX_HealthOrb");
 	constexpr float RestingSize = 34.f;          // cm, the glowing orb on the ground
 	constexpr float FlyingScale = 0.35f;         // the tiny ball in flight
 	constexpr float RestHeight = 35.f;           // above the ground
@@ -32,14 +34,38 @@ namespace
 	constexpr float ScatterRadius = 80.f;
 }
 
-AHealthOrb::AHealthOrb()
+APickupOrb::APickupOrb()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
-void AHealthOrb::SpawnOrbs(UWorld& World, const FVector& Location, int32 Count)
+const FPickupOrbRow* APickupOrb::FindOrbType(const FGameplayTag& InOrbTag)
 {
+	const UDataTable* Table = UTest1Settings::Get().OrbTypeTable.LoadSynchronous();
+	if (!Table)
+	{
+		return nullptr;
+	}
+	const FPickupOrbRow* Found = nullptr;
+	Table->ForeachRow<FPickupOrbRow>(TEXT("FindOrbType"), [&](const FName&, const FPickupOrbRow& Row)
+	{
+		if (!Found && Row.OrbTag == InOrbTag)
+		{
+			Found = &Row;
+		}
+	});
+	return Found;
+}
+
+void APickupOrb::SpawnOrbs(UWorld& World, const FVector& Location, const FGameplayTag& InOrbTag, int32 Count)
+{
+	if (!FindOrbType(InOrbTag))
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Pickup orb: no DT_OrbTypes row for %s."), *InOrbTag.ToString());
+		return;
+	}
+
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const FVector2D Offset = Count > 1 ? FVector2D(FMath::RandPointInCircle(ScatterRadius)) : FVector2D::ZeroVector;
@@ -54,13 +80,18 @@ void AHealthOrb::SpawnOrbs(UWorld& World, const FVector& Location, int32 Count)
 		}
 		Point.Z += RestHeight;
 
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		World.SpawnActor<AHealthOrb>(AHealthOrb::StaticClass(), Point, FRotator::ZeroRotator, SpawnParams);
+		const FTransform SpawnTransform(Point);
+		APickupOrb* Orb = World.SpawnActorDeferred<APickupOrb>(APickupOrb::StaticClass(), SpawnTransform, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (Orb)
+		{
+			Orb->OrbTag = InOrbTag;
+			Orb->FinishSpawning(SpawnTransform);
+		}
 	}
 }
 
-UMaterialBillboardComponent* AHealthOrb::MakeSprite(UMaterialInterface* Material, float Size)
+UMaterialBillboardComponent* APickupOrb::MakeSprite(UMaterialInterface* Material, float Size)
 {
 	UMaterialBillboardComponent* Sprite = NewObject<UMaterialBillboardComponent>(this);
 	Sprite->SetupAttachment(GetRootComponent());
@@ -71,29 +102,42 @@ UMaterialBillboardComponent* AHealthOrb::MakeSprite(UMaterialInterface* Material
 	return Sprite;
 }
 
-void AHealthOrb::BeginPlay()
+void APickupOrb::BeginPlay()
 {
 	Super::BeginPlay();
 
 	RestLocation = GetActorLocation();
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, OrbMaterialPath);
-	if (!Material)
+	const FPickupOrbRow* Type = FindOrbType(OrbTag);
+	OrbMaterial = Type ? Type->Material.LoadSynchronous() : nullptr;
+	if (!OrbMaterial)
 	{
 		Destroy();
 		return;
 	}
-	Ball = MakeSprite(Material, RestingSize);
-	GetWorldTimerManager().SetTimer(CheckTimerHandle, this, &AHealthOrb::CheckPlayer, CheckIntervalSeconds, true,
+	Ball = MakeSprite(OrbMaterial, RestingSize);
+	GetWorldTimerManager().SetTimer(CheckTimerHandle, this, &APickupOrb::CheckPlayer, CheckIntervalSeconds, true,
 		FMath::FRandRange(0.f, CheckIntervalSeconds));
 }
 
-void AHealthOrb::CheckPlayer()
+bool APickupOrb::PlayerNeedsIt(const UStatsComponent& Stats) const
+{
+	const FPickupOrbRow* Type = FindOrbType(OrbTag);
+	if (!Type || Stats.IsDead())
+	{
+		return false;
+	}
+	return Type->Restores == EOrbRestores::Health
+		? Stats.GetCurrentHealth() < Stats.GetMaxHealth()
+		: Stats.GetCurrentMana() < Stats.GetMaxMana();
+}
+
+void APickupOrb::CheckPlayer()
 {
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	const UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-	if (!Stats || Stats->IsDead() || Stats->GetCurrentHealth() >= Stats->GetMaxHealth())
+	if (!Stats || !PlayerNeedsIt(*Stats))
 	{
-		return;   // at full health the orb waits for later
+		return;   // full: the orb waits for later
 	}
 	if (FVector::Dist(Player->GetActorLocation(), GetActorLocation()) <= PickupRadius)
 	{
@@ -101,7 +145,7 @@ void AHealthOrb::CheckPlayer()
 	}
 }
 
-void AHealthOrb::StartFlight()
+void APickupOrb::StartFlight()
 {
 	bFlying = true;
 	GetWorldTimerManager().ClearTimer(CheckTimerHandle);
@@ -109,10 +153,9 @@ void AHealthOrb::StartFlight()
 	Ball->SetRelativeScale3D(FVector(FlyingScale));
 
 	// The tail: the same glow, smaller and smaller toward the end.
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, OrbMaterialPath);
 	for (int32 Index = 0; Index < TailLength; ++Index)
 	{
-		UMaterialBillboardComponent* Piece = MakeSprite(Material, RestingSize);
+		UMaterialBillboardComponent* Piece = MakeSprite(OrbMaterial, RestingSize);
 		Piece->SetUsingAbsoluteLocation(true);
 		Piece->SetRelativeScale3D(FVector(FlyingScale * (1.f - (Index + 1.f) / (TailLength + 1.f))));
 		Piece->SetWorldLocation(GetActorLocation());
@@ -125,7 +168,7 @@ void AHealthOrb::StartFlight()
 	Age = 0.f;
 }
 
-void AHealthOrb::Tick(float DeltaSeconds)
+void APickupOrb::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
@@ -173,7 +216,7 @@ void AHealthOrb::Tick(float DeltaSeconds)
 	}
 }
 
-void AHealthOrb::UpdateBlink()
+void APickupOrb::UpdateBlink()
 {
 	const float Remaining = LifetimeSeconds - Age;
 	if (Ball)
@@ -182,26 +225,29 @@ void AHealthOrb::UpdateBlink()
 	}
 }
 
-void AHealthOrb::Arrive()
+void APickupOrb::Arrive()
 {
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-	if (Stats)
+	const FPickupOrbRow* Type = FindOrbType(OrbTag);
+	if (Stats && Type)
 	{
-		const float Multiplier = Stats->ApplyModifiers(Test1Tags::Stat_DropAmount, 1.f, FGameplayTagContainer(Test1Tags::Pickup_Health));
-		const float Healed = Stats->Heal(Stats->GetMaxHealth() * HealFraction * Multiplier);
-		UE_LOG(LogTest1, Log, TEXT("Health orb: healed %.1f (health %.0f / %.0f)."), Healed, Stats->GetCurrentHealth(), Stats->GetMaxHealth());
-		if (const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController()))
+		const float Multiplier = Stats->ApplyModifiers(Test1Tags::Stat_DropAmount, 1.f, FGameplayTagContainer(OrbTag));
+		const bool bHealth = Type->Restores == EOrbRestores::Health;
+		const float Max = bHealth ? Stats->GetMaxHealth() : Stats->GetMaxMana();
+		const float Amount = Max * Type->RestoreFraction * Multiplier;
+		const float Restored = bHealth ? Stats->Heal(Amount) : Stats->RestoreMana(Amount);
+		UE_LOG(LogTest1, Log, TEXT("Pickup orb %s: restored %.1f."), *OrbTag.ToString(), Restored);
+
+		const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
+		if (Controller && Controller->GetHUDWidget() && Restored >= 1.f)
 		{
-			if (Controller->GetHUDWidget() && Healed >= 1.f)
-			{
-				Controller->GetHUDWidget()->ShowHealPopup(Healed);
-			}
+			Controller->GetHUDWidget()->ShowOrbPopup(Restored, Type->PopupSuffix, Type->PopupColor);
 		}
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
-			Feedback->PlaySound(ETest1Sound::Heal);
-			Feedback->SpawnEffect(ETest1Effect::HealSparkle, Player->GetActorLocation());
+			Feedback->PlaySoundByName(Type->PickupSound);
+			Feedback->SpawnEffect(Type->SparkleEffect, Player->GetActorLocation());
 		}
 	}
 	Destroy();

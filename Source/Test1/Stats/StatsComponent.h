@@ -7,7 +7,9 @@
 //   Modifiers with a ScopeTag only count when the query's context tags match the scope,
 //   e.g. a "+10% Stat.Damage, scope Weapon.Gun.Pistol" talent only affects pistol queries.
 // - Health and mana: current values, clamped to Stat.MaxHealth / Stat.MaxMana. Both regenerate
-//   on one timer (Stat.HealthRegen, Stat.ManaRegen per second). Heal() restores health.
+//   on one timer (Stat.HealthRegen, Stat.ManaRegen per second). Heal() restores health. SpendMana /
+//   RestoreMana for spells and mana orbs.
+// - Debuffs: active effects with DamageTakenBonus raise all damage taken (before armor).
 // - Damage taken: ApplyDamage() runs the armor formula, then fires OnHealthChanged and OnDeath.
 // - Damage over time: ApplyDamageEffect() runs bleed/poison/fire rows (FDamageOverTimeRow)
 //   on this actor using a single low-rate timer, only while effects are active.
@@ -27,6 +29,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChangedSignature, float, C
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnManaChangedSignature, float, CurrentMana, float, MaxMana);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDeathSignature, AActor*, Killer);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStatsChangedSignature);
+/** An effect started or ended (visuals such as flames or sparks follow the active effects). */
+DECLARE_MULTICAST_DELEGATE(FOnEffectsChangedNative);
 DECLARE_DELEGATE_RetVal_OneParam(float, FIncomingDamageFilter, const FDamageInfo& /*DamageInfo*/);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))
@@ -103,6 +107,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Stats|Damage")
 	float ApplyDamage(const FDamageInfo& DamageInfo);
 
+	/** Spends mana if there is enough. Returns false (and spends nothing) otherwise. */
+	bool SpendMana(float Amount);
+
+	/** Restores mana (clamped to max), fires OnManaChanged. Returns the mana actually gained. */
+	float RestoreMana(float Amount);
+
+	/** True while an effect with this tag (or a child tag) is active. */
+	bool HasActiveEffect(const FGameplayTag& EffectTag) const;
+
+	/** Fired when an effect starts or ends. */
+	FOnEffectsChangedNative OnEffectsChanged;
+
 	/** Starts (or stacks/refreshes) a damage-over-time effect on this actor. */
 	void ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor* EffectInstigator);
 
@@ -168,6 +184,8 @@ private:
 	void HandleStatsChanged();
 	void HandleDeath(AActor* Killer);
 
+	/** 1 + the DamageTakenBonus of the active debuffs. */
+	float GetDamageTakenMultiplier() const;
 	void UpdateManaRegen();
 	void RestartManaRegenTimerIfNeeded();
 

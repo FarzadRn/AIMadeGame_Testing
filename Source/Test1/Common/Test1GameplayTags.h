@@ -27,6 +27,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_HealthRegen);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_MagazineSize);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ExplosionRadius);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_OrbDropChance);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_OrbDropCount);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ChainJumps);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Armor);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritChance);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_CritMultiplier);
@@ -90,9 +93,16 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Bleed);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Poison);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Fire);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Electrocuted);
 
 	/** Health orbs dropped by enemies (scope for Stat.DropAmount: bigger heals). */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pickup_Health);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pickup_Mana);
+
+	/** Mage spells (unlocked by talents; scope for spell stat modifiers). */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Spell);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Spell_Fireball);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Spell_ChainLightning);
 
 	// --- Enemy types ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enemy_Type);

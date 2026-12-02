@@ -240,7 +240,7 @@ TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
 
 	Table->ForeachRow<FGunUpgradeRow>(TEXT("GetUpgradeOptions"), [&](const FName& RowName, const FGunUpgradeRow& Upgrade)
 	{
-		if (!OwnsGun(Upgrade.GunTag))
+		if (!OwnsGun(Upgrade.WeaponTag) && !(Upgrade.WeaponTag.MatchesTag(Test1Tags::Spell) && HasUnlocked(Upgrade.WeaponTag)))
 		{
 			return;
 		}
@@ -251,7 +251,7 @@ TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
 		FCraftOption& Option = Options.AddDefaulted_GetRef();
 		Option.Type = ECraftOptionType::GunUpgrade;
 		Option.RowName = RowName;
-		Option.Category = Text(FString::Printf(TEXT("%s (%d/%d)"), *Test1Tags::GetShortName(Upgrade.GunTag), BoughtCount, Upgrade.MaxPurchases));
+		Option.Category = Text(FString::Printf(TEXT("%s (%d/%d)"), *Test1Tags::GetShortName(Upgrade.WeaponTag), BoughtCount, Upgrade.MaxPurchases));
 		Option.Name = Upgrade.DisplayName;
 		Option.Detail = Upgrade.Description;
 		Option.Costs = Upgrade.Costs;

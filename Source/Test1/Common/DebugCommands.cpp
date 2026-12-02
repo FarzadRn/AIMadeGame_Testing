@@ -6,8 +6,10 @@
 //                                               match clock; the player keeps moving and acting
 //   Test1.DrawAttacks                           shows or hides placeholder attack visuals (DebugDraw.h)
 //   Test1.GiveGuns [slot]                       owns every gun with 200 ammo each, selects a slot
-//   Test1.HoldFire                              starts or stops firing the selected gun
-//   Test1.DelayedShot [seconds]                 takes a screenshot after a delay (visual checks)
+//   Test1.HoldFire                              starts or stops firing the selected gun (or casting, as a Mage)
+//   Test1.SelectSpell slot                      selects a known spell (Mage)
+//   Test1.AutoAim                               toggles turning toward the closest enemy (automated tests)
+//   Test1.DelayedShot [seconds] [ui]            takes a screenshot after a delay (visual checks; ui = with HUD)
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -31,6 +33,11 @@ bool Test1Debug::IsDrawAttacksEnabled()
 
 #include "Common/Test1GameplayTags.h"
 #include "Combat/RangedAttackComponent.h"
+#include "Combat/SpellCasterComponent.h"
+#include "Enemies/EnemyBase.h"
+#include "EngineUtils.h"
+#include "Stats/StatsComponent.h"
+#include "Player/PlayerCharacter.h"
 #include "Items/CraftingComponent.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -116,21 +123,93 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs HoldFireCommand(
 		TEXT("Test1.HoldFire"),
-		TEXT("Test1.HoldFire: starts or stops firing the selected gun (testing without a mouse)."),
+		TEXT("Test1.HoldFire: starts or stops firing the selected gun, or casting the selected spell as a Mage (testing without a mouse)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 		{
 			static bool bFiring = false;
 			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
-			if (URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr)
+			bFiring = !bFiring;
+			USpellCasterComponent* Caster = Player ? Player->FindComponentByClass<USpellCasterComponent>() : nullptr;
+			const APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(Player);
+			if (Caster && PlayerCharacter && PlayerCharacter->IsMage())
 			{
-				bFiring = !bFiring;
+				bFiring ? Caster->StartCasting() : Caster->StopCasting();
+			}
+			else if (URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr)
+			{
 				bFiring ? Ranged->StartFiring() : Ranged->StopFiring();
+			}
+		}));
+
+	// Test1.AutoAim: every 0.1 s the player turns toward the closest living enemy (automated tests).
+	FTimerHandle AutoAimTimerHandle;
+
+	void AimAtClosestEnemy(TWeakObjectPtr<UWorld> WeakWorld)
+	{
+		UWorld* World = WeakWorld.Get();
+		APlayerController* Controller = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
+		const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+		if (!Player)
+		{
+			return;
+		}
+		const AEnemyBase* Closest = nullptr;
+		float ClosestDistanceSquared = TNumericLimits<float>::Max();
+		for (TActorIterator<AEnemyBase> It(World); It; ++It)
+		{
+			const UStatsComponent* Stats = It->FindComponentByClass<UStatsComponent>();
+			const float DistanceSquared = FVector::DistSquared(It->GetActorLocation(), Player->GetActorLocation());
+			if (Stats && !Stats->IsDead() && DistanceSquared < ClosestDistanceSquared)
+			{
+				Closest = *It;
+				ClosestDistanceSquared = DistanceSquared;
+			}
+		}
+		if (Closest)
+		{
+			FVector Eye;
+			FRotator Unused;
+			Player->GetActorEyesViewPoint(Eye, Unused);
+			Controller->SetControlRotation((Closest->GetActorLocation() - Eye).Rotation());
+		}
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs AutoAimCommand(
+		TEXT("Test1.AutoAim"),
+		TEXT("Test1.AutoAim: toggles turning the player toward the closest enemy every 0.1 s (automated tests)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			FTimerManager& Timers = World->GetTimerManager();
+			if (Timers.IsTimerActive(AutoAimTimerHandle))
+			{
+				Timers.ClearTimer(AutoAimTimerHandle);
+				return;
+			}
+			Timers.SetTimer(AutoAimTimerHandle, FTimerDelegate::CreateLambda([WeakWorld = TWeakObjectPtr<UWorld>(World)]()
+			{
+				AimAtClosestEnemy(WeakWorld);
+			}), 0.1f, true);
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs SelectSpellCommand(
+		TEXT("Test1.SelectSpell"),
+		TEXT("Test1.SelectSpell slot: selects the known spell in that slot (1-5), as a Mage."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (USpellCasterComponent* Caster = Player ? Player->FindComponentByClass<USpellCasterComponent>() : nullptr)
+			{
+				Caster->SelectSlot(Args.IsEmpty() ? 1 : FCString::Atoi(*Args[0]));
 			}
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs DelayedShotCommand(
 		TEXT("Test1.DelayedShot"),
-		TEXT("Test1.DelayedShot seconds: takes a 1600x900 HighResShot after the delay (automated visual checks)."),
+		TEXT("Test1.DelayedShot seconds [ui]: takes a 1600x900 HighResShot after the delay (automated visual checks); with ui, a normal screenshot including the HUD."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (!World)
@@ -139,13 +218,15 @@ namespace
 			}
 			FTimerHandle Handle;
 			TWeakObjectPtr<UWorld> WeakWorld(World);
-			World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld]()
+			// "ui" as the second argument: a normal screenshot with the HUD (window resolution).
+			const bool bWithUI = Args.Num() > 1 && Args[1].Equals(TEXT("ui"), ESearchCase::IgnoreCase);
+			World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld, bWithUI]()
 			{
-				// Through the player controller's console, so the game viewport handles HighResShot.
+				// Through the player controller's console, so the game viewport handles the shot.
 				APlayerController* Controller = WeakWorld.IsValid() ? UGameplayStatics::GetPlayerController(WeakWorld.Get(), 0) : nullptr;
 				if (Controller)
 				{
-					Controller->ConsoleCommand(TEXT("HighResShot 1600x900"));
+					Controller->ConsoleCommand(bWithUI ? TEXT("Shot showui") : TEXT("HighResShot 1600x900"));
 				}
 			}), Args.IsEmpty() ? 2.f : FCString::Atof(*Args[0]), false);
 		}));

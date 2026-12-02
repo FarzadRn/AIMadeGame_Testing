@@ -8,6 +8,10 @@
 #include "UI/MatchHUDWidget.h"
 #include "Combat/MeleeAttackComponent.h"
 #include "Combat/RangedAttackComponent.h"
+#include "Combat/SpellCasterComponent.h"
+#include "Combat/SpellTypes.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Common/Interactable.h"
@@ -44,6 +48,16 @@ namespace
 	constexpr float FlameStreamSeconds = 0.15f;
 	/** First-person flame stream: shorter than the real 7 m cone, so it doesn't fill the screen. */
 	const FVector GunFlameScale(2.6f, 0.9f, 0.9f);
+	// Staff (Mage). The staff model points along +X with its tip at StaffTip.
+	const FVector StaffViewOffset(40.f, 27.f, -38.f);
+	const FRotator StaffViewRotation(38.f, -6.f, 0.f);    // tilted up and slightly inward
+	constexpr float StaffViewScale = 0.55f;
+	const FVector StaffTip(70.f, 0.f, 0.f);
+	constexpr float StaffGlowSize = 11.f;                  // cm (before the staff scale), the glowing orb at the tip
+	constexpr float StaffLightCandelas = 1.5f;
+	constexpr float StaffFlareSeconds = 0.15f;
+	const TCHAR* StaffMeshPath = TEXT("/Game/Art/Meshes/SM_Staff.SM_Staff");
+	const TCHAR* StaffGlowMaterialPath = TEXT("/Game/Art/Materials/MI_FX_StaffGlow.MI_FX_StaffGlow");
 	constexpr float PlayerGlowCandelas = 16.f;
 	constexpr float PlayerGlowRadiusCm = 850.f;
 }
@@ -84,6 +98,31 @@ APlayerCharacter::APlayerCharacter()
 	GunFlame->SetCastShadow(false);
 	GunFlame->SetVisibility(false);
 
+	StaffViewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaffViewMesh"));
+	StaffViewMesh->SetupAttachment(FirstPersonCamera);
+	StaffViewMesh->SetRelativeLocation(StaffViewOffset);
+	StaffViewMesh->SetRelativeRotation(StaffViewRotation);
+	StaffViewMesh->SetRelativeScale3D(FVector(StaffViewScale));
+	StaffViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StaffViewMesh->SetCastShadow(false);
+	StaffViewMesh->SetVisibility(false);
+
+	StaffTipGlow = CreateDefaultSubobject<UMaterialBillboardComponent>(TEXT("StaffTipGlow"));
+	StaffTipGlow->SetupAttachment(StaffViewMesh);
+	StaffTipGlow->SetRelativeLocation(StaffTip);
+	StaffTipGlow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StaffTipGlow->SetCastShadow(false);
+	StaffTipGlow->SetVisibility(false);
+
+	StaffTipLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StaffTipLight"));
+	StaffTipLight->SetupAttachment(StaffViewMesh);
+	StaffTipLight->SetRelativeLocation(StaffTip);
+	StaffTipLight->SetIntensityUnits(ELightUnits::Candelas);
+	StaffTipLight->SetIntensity(StaffLightCandelas);
+	StaffTipLight->SetAttenuationRadius(300.f);
+	StaffTipLight->SetCastShadows(false);
+	StaffTipLight->SetVisibility(false);
+
 	PlayerGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("PlayerGlow"));
 	PlayerGlow->SetupAttachment(GetCapsuleComponent());
 	PlayerGlow->SetRelativeLocation(FVector(0.f, 0.f, 40.f));
@@ -96,6 +135,7 @@ APlayerCharacter::APlayerCharacter()
 	StatsComponent = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	MeleeAttackComponent = CreateDefaultSubobject<UMeleeAttackComponent>(TEXT("MeleeAttack"));
 	RangedAttackComponent = CreateDefaultSubobject<URangedAttackComponent>(TEXT("RangedAttack"));
+	SpellCasterComponent = CreateDefaultSubobject<USpellCasterComponent>(TEXT("SpellCaster"));
 	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
 	BuildComponent = CreateDefaultSubobject<UBuildComponent>(TEXT("Build"));
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
@@ -130,6 +170,15 @@ void APlayerCharacter::BeginPlay()
 	GunFlame->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_FlameCone.SM_FlameCone")));
 	GunFlame->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_Fire.MI_Fire")));
 	RefreshGunViewMesh();
+	SpellCasterComponent->OnSpellStateChanged.AddDynamic(this, &APlayerCharacter::RefreshStaff);
+	SpellCasterComponent->OnSpellCast.AddUObject(this, &APlayerCharacter::HandleSpellCast);
+	StaffViewMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, StaffMeshPath));
+	if (UMaterialInterface* GlowMaterial = LoadObject<UMaterialInterface>(nullptr, StaffGlowMaterialPath))
+	{
+		StaffGlowMaterial = UMaterialInstanceDynamic::Create(GlowMaterial, this);
+		StaffTipGlow->AddElement(StaffGlowMaterial, nullptr, false, StaffGlowSize * 0.5f, StaffGlowSize * 0.5f, nullptr);   // half sizes
+	}
+	RefreshStaff();
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
 	RefreshMovementSpeed();
 
@@ -277,9 +326,20 @@ void APlayerCharacter::SetInputBlockedByMenu(bool bBlocked)
 	if (bBlocked)
 	{
 		MeleeAttackComponent->StopAttacking();
-		RangedAttackComponent->StopFiring();
+		StopRangedAttacks();
 		BuildComponent->ExitBuildMode();
 	}
+}
+
+void APlayerCharacter::StopRangedAttacks()
+{
+	RangedAttackComponent->StopFiring();
+	SpellCasterComponent->StopCasting();
+}
+
+bool APlayerCharacter::IsMage() const
+{
+	return UnlockedTags.HasTagExact(Test1Tags::Class_Mage);
 }
 
 bool APlayerCharacter::CanJumpInternal_Implementation() const
@@ -318,17 +378,32 @@ void APlayerCharacter::HandleRangedAttackStarted()
 		BuildComponent->ExitBuildMode();
 		return;
 	}
-	RangedAttackComponent->StartFiring();
+	if (IsMage())
+	{
+		SpellCasterComponent->StartCasting();
+	}
+	else
+	{
+		RangedAttackComponent->StartFiring();
+	}
 }
 
 void APlayerCharacter::HandleRangedAttackStopped()
 {
-	RangedAttackComponent->StopFiring();
+	StopRangedAttacks();
 }
 
 void APlayerCharacter::HandleGunSlotPressed(int32 SlotNumber)
 {
-	if (!bInputBlockedByMenu)
+	if (bInputBlockedByMenu)
+	{
+		return;
+	}
+	if (IsMage())
+	{
+		SpellCasterComponent->SelectSlot(SlotNumber);
+	}
+	else
 	{
 		RangedAttackComponent->SelectSlot(SlotNumber);
 	}
@@ -347,7 +422,7 @@ void APlayerCharacter::HandleBuildPressed()
 	}
 
 	MeleeAttackComponent->StopAttacking();
-	RangedAttackComponent->StopFiring();
+	StopRangedAttacks();
 	if (!BuildComponent->EnterBuildMode())
 	{
 		const AMatchPlayerController* MatchController = Cast<AMatchPlayerController>(Controller);
@@ -394,6 +469,10 @@ void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
 	if (BuildComponent->IsInBuildMode())
 	{
 		BuildComponent->CycleSelection(Direction);
+	}
+	else if (IsMage())
+	{
+		SpellCasterComponent->CycleSpell(Direction);
 	}
 	else
 	{
@@ -463,7 +542,7 @@ void APlayerCharacter::RefreshMovementSpeed()
 void APlayerCharacter::HandleDeath(AActor* Killer)
 {
 	MeleeAttackComponent->StopAttacking();
-	RangedAttackComponent->StopFiring();
+	StopRangedAttacks();
 	BuildComponent->ExitBuildMode();
 	GetCharacterMovement()->DisableMovement();
 
@@ -496,6 +575,10 @@ void APlayerCharacter::RefreshGunViewMesh()
 
 FVector APlayerCharacter::GetGunMuzzleLocation() const
 {
+	if (StaffViewMesh->IsVisible())
+	{
+		return StaffTipGlow->GetComponentLocation();
+	}
 	if (GunViewMesh->GetStaticMesh() && GunViewMesh->IsVisible())
 	{
 		return GunViewMesh->GetComponentTransform().TransformPosition(CurrentMuzzleOffset);
@@ -523,4 +606,42 @@ void APlayerCharacter::HandleShotFired(bool /*bHitEnemy*/)
 		GunMuzzleFlash->SetVisibility(false);
 		GunFlame->SetVisibility(false);
 	}), ShowSeconds, false);
+}
+
+// --- Staff (Mage) ---
+
+void APlayerCharacter::RefreshStaff()
+{
+	const FSpellRow* Spell = IsMage() ? SpellCasterComponent->GetSelectedSpell() : nullptr;
+	const bool bShowStaff = Spell != nullptr;
+	StaffViewMesh->SetVisibility(bShowStaff);
+	StaffTipGlow->SetVisibility(bShowStaff);
+	StaffTipLight->SetVisibility(bShowStaff);
+	if (!Spell)
+	{
+		return;
+	}
+	StaffGlowColor = Spell->GlowColor;
+	StaffTipLight->SetLightColor(StaffGlowColor);
+	SetStaffFlare(0.f);
+}
+
+void APlayerCharacter::SetStaffFlare(float Strength)
+{
+	// Strength 0 = resting glow, 1 = the bright flash of a cast.
+	if (StaffGlowMaterial)
+	{
+		StaffGlowMaterial->SetVectorParameterValue(TEXT("Color"), StaffGlowColor * FMath::Lerp(1.2f, 4.f, Strength));
+	}
+	StaffTipGlow->SetRelativeScale3D(FVector(FMath::Lerp(1.f, 1.8f, Strength)));
+	StaffTipLight->SetIntensity(StaffLightCandelas * FMath::Lerp(1.f, 10.f, Strength));
+}
+
+void APlayerCharacter::HandleSpellCast(const FSpellRow& /*Spell*/)
+{
+	SetStaffFlare(1.f);
+	GetWorldTimerManager().SetTimer(StaffFlareTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		SetStaffFlare(0.f);
+	}), StaffFlareSeconds, false);
 }

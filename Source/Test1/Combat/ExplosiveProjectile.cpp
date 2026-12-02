@@ -1,4 +1,4 @@
-#include "Combat/Rocket.h"
+#include "Combat/ExplosiveProjectile.h"
 
 #include "Test1.h"
 
@@ -20,16 +20,13 @@
 
 namespace
 {
-	const TCHAR* RocketMeshPath = TEXT("/Game/Art/Meshes/SM_Rocket.SM_Rocket");
-	const TCHAR* SmokeMaterialPath = TEXT("/Game/Art/Materials/MI_FX_Smoke.MI_FX_Smoke");
-	const TCHAR* FlameMaterialPath = TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn");
-	constexpr int32 SmokeLength = 10;
-	constexpr float SmokeSize = 45.f;
+	constexpr int32 TrailLength = 10;
+	constexpr float TrailHiddenNearShooterCm = 200.f;
 	constexpr float FlashSeconds = 0.2f;
 	constexpr float FlashCandelas = 600.f;
 }
 
-ARocket::ARocket()
+AExplosiveProjectile::AExplosiveProjectile()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -58,53 +55,71 @@ ARocket::ARocket()
 	Movement->bRotationFollowsVelocity = true;
 }
 
-ARocket* ARocket::Fire(UWorld& World, AActor& InShooter, const FVector& Start, const FVector& Direction, const FRocketSettings& InSettings)
+AExplosiveProjectile* AExplosiveProjectile::Fire(UWorld& World, AActor& InShooter, const FVector& Start, const FVector& Direction,
+	const FExplosiveProjectileSettings& InSettings)
 {
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	SpawnParams.Owner = &InShooter;
-	ARocket* Rocket = World.SpawnActor<ARocket>(ARocket::StaticClass(), Start, Direction.Rotation(), SpawnParams);
-	if (!Rocket)
+	AExplosiveProjectile* Projectile = World.SpawnActor<AExplosiveProjectile>(AExplosiveProjectile::StaticClass(), Start, Direction.Rotation(), SpawnParams);
+	if (!Projectile)
 	{
 		return nullptr;
 	}
-	Rocket->Shooter = &InShooter;
-	Rocket->Settings = InSettings;
-	Rocket->Collision->IgnoreActorWhenMoving(&InShooter, true);
-	Rocket->Collision->OnComponentHit.AddDynamic(Rocket, &ARocket::HandleHit);
-	Rocket->Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, RocketMeshPath));
-	Rocket->Movement->Velocity = Direction.GetSafeNormal() * InSettings.Speed;
+	const FExplosiveProjectileLook& Look = InSettings.Look;
+	Projectile->Shooter = &InShooter;
+	Projectile->Settings = InSettings;
+	Projectile->Collision->IgnoreActorWhenMoving(&InShooter, true);
+	Projectile->Collision->OnComponentHit.AddDynamic(Projectile, &AExplosiveProjectile::HandleHit);
+	Projectile->Mesh->SetStaticMesh(Look.Mesh.LoadSynchronous());
+	Projectile->Movement->Velocity = Direction.GetSafeNormal() * InSettings.Speed;
+	Projectile->Light->SetLightColor(Look.LightColor);
 
-	// Exhaust flame at the back and a smoky tail along the flight path.
-	if (UMaterialInterface* FlameMaterial = LoadObject<UMaterialInterface>(nullptr, FlameMaterialPath))
+	if (UMaterialInterface* CoreMaterial = Look.CoreGlow.LoadSynchronous())
 	{
-		Rocket->ExhaustFlame = NewObject<UMaterialBillboardComponent>(Rocket);
-		Rocket->ExhaustFlame->SetupAttachment(Rocket->Collision);
-		Rocket->ExhaustFlame->SetRelativeLocation(FVector(-45.f, 0.f, 0.f));
-		Rocket->ExhaustFlame->AddElement(FlameMaterial, nullptr, false, 14.f, 18.f, nullptr);
-		Rocket->ExhaustFlame->RegisterComponent();
+		Projectile->BodySprites.Add(Projectile->AddSprite(CoreMaterial, Look.CoreGlowSize, FVector::ZeroVector));
+		Projectile->Light->SetRelativeLocation(FVector::ZeroVector);
+		Projectile->Light->SetIntensity(60.f);
 	}
-	if (UMaterialInterface* SmokeMaterial = LoadObject<UMaterialInterface>(nullptr, SmokeMaterialPath))
+	if (UMaterialInterface* ExhaustMaterial = Look.Exhaust.LoadSynchronous())
 	{
-		for (int32 Index = 0; Index < SmokeLength; ++Index)
+		UMaterialBillboardComponent* Exhaust = Projectile->AddSprite(ExhaustMaterial, 0.f, FVector(-45.f, 0.f, 0.f));
+		Exhaust->AddElement(ExhaustMaterial, nullptr, false, 14.f, 18.f, nullptr);   // half sizes
+		Projectile->BodySprites.Add(Exhaust);
+	}
+	if (UMaterialInterface* TrailMaterial = Look.Trail.LoadSynchronous())
+	{
+		for (int32 Index = 0; Index < TrailLength; ++Index)
 		{
-			UMaterialBillboardComponent* Puff = NewObject<UMaterialBillboardComponent>(Rocket);
-			Puff->SetupAttachment(Rocket->Collision);
-			Puff->SetUsingAbsoluteLocation(true);
-			const float Size = SmokeSize * (0.5f + 0.5f * Index / SmokeLength);   // puffs widen as they trail off
-			Puff->AddElement(SmokeMaterial, nullptr, false, Size * 0.5f, Size * 0.5f, nullptr);
-			Puff->SetWorldLocation(Start);
-			Puff->RegisterComponent();
-			Rocket->Smoke.Add(Puff);
+			const float Size = Look.TrailSize * (0.5f + 0.5f * Index / TrailLength);   // widens as it trails off
+			UMaterialBillboardComponent* Piece = Projectile->AddSprite(TrailMaterial, Size, FVector::ZeroVector);
+			Piece->SetUsingAbsoluteLocation(true);
+			Piece->SetWorldLocation(Start);
+			Projectile->TrailSprites.Add(Piece);
 		}
 	}
 
-	World.GetTimerManager().SetTimer(Rocket->RangeTimerHandle, Rocket, &ARocket::Explode,
+	World.GetTimerManager().SetTimer(Projectile->RangeTimerHandle, Projectile, &AExplosiveProjectile::Explode,
 		FMath::Max(0.05f, InSettings.Range / FMath::Max(InSettings.Speed, 1.f)), false);
-	return Rocket;
+	return Projectile;
 }
 
-void ARocket::Tick(float DeltaSeconds)
+UMaterialBillboardComponent* AExplosiveProjectile::AddSprite(UMaterialInterface* Material, float Size, const FVector& RelativeLocation)
+{
+	UMaterialBillboardComponent* Sprite = NewObject<UMaterialBillboardComponent>(this);
+	Sprite->SetupAttachment(Collision);
+	Sprite->SetRelativeLocation(RelativeLocation);
+	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sprite->SetCastShadow(false);
+	if (Size > 0.f)
+	{
+		Sprite->AddElement(Material, nullptr, false, Size * 0.5f, Size * 0.5f, nullptr);   // half sizes
+	}
+	Sprite->RegisterComponent();
+	return Sprite;
+}
+
+void AExplosiveProjectile::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
@@ -116,22 +131,28 @@ void ARocket::Tick(float DeltaSeconds)
 	}
 
 	PathHistory.Insert(GetActorLocation() - GetActorForwardVector() * 50.f, 0);
-	if (PathHistory.Num() > SmokeLength * 2)
+	if (PathHistory.Num() > TrailLength * 2)
 	{
-		PathHistory.SetNum(SmokeLength * 2);
+		PathHistory.SetNum(TrailLength * 2);
 	}
-	for (int32 Index = 0; Index < Smoke.Num(); ++Index)
+	// Pieces show only along the path flown so far, and not right in front of the shooter's eyes.
+	const FVector ShooterLocation = Shooter.IsValid() ? Shooter->GetActorLocation() : FVector(TNumericLimits<float>::Max());
+	for (int32 Index = 0; Index < TrailSprites.Num(); ++Index)
 	{
-		Smoke[Index]->SetWorldLocation(PathHistory[FMath::Min(Index * 2, PathHistory.Num() - 1)]);
+		const int32 PathIndex = Index * 2;
+		const bool bReached = PathIndex < PathHistory.Num();
+		const FVector Location = PathHistory[FMath::Min(PathIndex, PathHistory.Num() - 1)];
+		TrailSprites[Index]->SetWorldLocation(Location);
+		TrailSprites[Index]->SetVisibility(bReached && FVector::DistSquared(Location, ShooterLocation) > FMath::Square(TrailHiddenNearShooterCm));
 	}
 }
 
-void ARocket::HandleHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit)
+void AExplosiveProjectile::HandleHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit)
 {
 	Explode();
 }
 
-void ARocket::Explode()
+void AExplosiveProjectile::Explode()
 {
 	if (bExploded)
 	{
@@ -142,27 +163,30 @@ void ARocket::Explode()
 
 	const FVector Center = GetActorLocation();
 	const int32 TargetsHit = DamageInRadius(Center);
-	UE_LOG(LogTest1, Log, TEXT("Rocket exploded: %d target(s) hit."), TargetsHit);
+	UE_LOG(LogTest1, Log, TEXT("%s exploded: %d target(s) hit."), *Settings.SourceTag.ToString(), TargetsHit);
 
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySound(ETest1Sound::Explosion, Center, true);
-		Feedback->SpawnEffect(ETest1Effect::Explosion, Center);
-		Feedback->SpawnEffect(ETest1Effect::DeathPuff, Center);
+		Feedback->PlaySoundByName(Settings.Look.ImpactSound, Center, true);
+		Feedback->SpawnEffect(Settings.Look.ImpactEffect, Center);
+		if (Settings.Look.bImpactDust)
+		{
+			Feedback->SpawnEffect(ETest1Effect::DeathPuff, Center);
+		}
 	}
 
-	// Leave a short bright flash, hide the rocket.
+	// Leave a short bright flash, hide the projectile.
 	Movement->StopMovementImmediately();
 	Movement->Deactivate();
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetVisibility(false);
-	if (ExhaustFlame)
+	for (UMaterialBillboardComponent* Sprite : BodySprites)
 	{
-		ExhaustFlame->SetVisibility(false);
+		Sprite->SetVisibility(false);
 	}
-	for (UMaterialBillboardComponent* Puff : Smoke)
+	for (UMaterialBillboardComponent* Sprite : TrailSprites)
 	{
-		Puff->SetVisibility(false);
+		Sprite->SetVisibility(false);
 	}
 	Light->SetRelativeLocation(FVector::ZeroVector);
 	Light->SetAttenuationRadius(FMath::Max(800.f, Settings.Radius * 3.f));
@@ -170,7 +194,7 @@ void ARocket::Explode()
 	SetLifeSpan(FlashSeconds);
 }
 
-int32 ARocket::DamageInRadius(const FVector& Center)
+int32 AExplosiveProjectile::DamageInRadius(const FVector& Center)
 {
 	UWorld* World = GetWorld();
 	AActor* ShooterActor = Shooter.Get();
@@ -179,7 +203,7 @@ int32 ARocket::DamageInRadius(const FVector& Center)
 	Objects.AddObjectTypesToQuery(ECC_Pawn);
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	World->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, Objects, FCollisionShape::MakeSphere(Settings.Radius),
-		FCollisionQueryParams(SCENE_QUERY_STAT(RocketBlast), false, this));
+		FCollisionQueryParams(SCENE_QUERY_STAT(ExplosiveBlast), false, this));
 
 	TSet<UStatsComponent*> Damaged;
 	for (const FOverlapResult& Overlap : Overlaps)
@@ -195,7 +219,7 @@ int32 ARocket::DamageInRadius(const FVector& Center)
 		// Walls shield targets behind them.
 		const FVector TargetCenter = Target->GetActorLocation();
 		FHitResult Block;
-		FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(RocketBlastSight), false, this);
+		FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(ExplosiveBlastSight), false, this);
 		TraceParams.AddIgnoredActor(Target);
 		if (World->LineTraceSingleByObjectType(Block, Center + FVector(0.f, 0.f, 30.f), TargetCenter, FCollisionObjectQueryParams(ECC_WorldStatic), TraceParams))
 		{

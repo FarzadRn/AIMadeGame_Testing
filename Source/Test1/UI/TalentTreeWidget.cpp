@@ -152,7 +152,7 @@ void UTalentTreeWidget::AddNodeCard(FName NodeId, const FTalentNodeRow& Node, ET
 	{
 	case ETalentNodeState::Owned:
 		OutlineColor = OwnedOutline;
-		Footer = TEXT("Owned");
+		Footer = Node.MaxRanks > 1 ? FString::Printf(TEXT("Rank %d/%d"), Node.MaxRanks, Node.MaxRanks) : TEXT("Owned");
 		break;
 	case ETalentNodeState::Buyable:
 		OutlineColor = BuyableOutline;
@@ -170,6 +170,13 @@ void UTalentTreeWidget::AddNodeCard(FName NodeId, const FTalentNodeRow& Node, ET
 		Footer = FString::Printf(TEXT("Cost %d"), Node.Cost);
 		break;
 	}
+	// Multi-rank nodes show progress in front of the footer / Buy button: "Rank 2/5".
+	const UMetaProgressionSubsystem* Meta = GetMeta();
+	const int32 Rank = Meta ? Meta->GetNodeRank(NodeId) : 0;
+	if (Node.MaxRanks > 1 && State != ETalentNodeState::Owned)
+	{
+		Footer = FString::Printf(TEXT("Rank %d/%d   %s"), Rank, Node.MaxRanks, *Footer);
+	}
 	const bool bCrossedOut = State == ETalentNodeState::Locked || State == ETalentNodeState::ComingSoon;
 	const FLinearColor TitleColor = bCrossedOut ? MutedText : UIColors::Text;
 
@@ -183,6 +190,10 @@ void UTalentTreeWidget::AddNodeCard(FName NodeId, const FTalentNodeRow& Node, ET
 	if (State == ETalentNodeState::Buyable)
 	{
 		UTalentBuyButton* BuyButton = WidgetTree->ConstructWidget<UTalentBuyButton>();
+		if (Node.MaxRanks > 1)
+		{
+			AddToVerticalBox(Content, MakeText(FString::Printf(TEXT("Rank %d/%d"), Rank, Node.MaxRanks), 12, MutedText), HAlign_Right, FMargin(0.f));
+		}
 		BuyButton->AddChild(MakeText(FString::Printf(TEXT("Buy (%d)"), Node.Cost), 13, FLinearColor(0.05f, 0.05f, 0.05f)));
 		BuyButton->SetBackgroundColor(BuyableOutline);
 		BuyButton->Setup(NodeId, this);

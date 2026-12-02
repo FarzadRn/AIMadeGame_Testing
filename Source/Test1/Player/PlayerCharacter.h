@@ -16,6 +16,9 @@
 //   IGameplayTagAssetInterface so components can check them.
 // - PlayerGlow: a soft light of a few meters around the player.
 // - GunViewMesh (on the camera) shows the selected gun's ViewMesh; hidden with no gun selected.
+// - Mage: spells are USpellCasterComponent. Right mouse, 1 to 5 and the wheel go to it instead of
+//   the guns. StaffViewMesh (on the camera) replaces the gun; its tip glows in the selected
+//   spell's color and flares on each cast. Spells leave from the staff tip.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
 
 #pragma once
@@ -35,6 +38,10 @@ class UInputAction;
 class UInputMappingContext;
 class UMeleeAttackComponent;
 class URangedAttackComponent;
+class UMaterialBillboardComponent;
+class UMaterialInstanceDynamic;
+class USpellCasterComponent;
+struct FSpellRow;
 class UResourcesComponent;
 class UStatsComponent;
 struct FInputActionValue;
@@ -59,7 +66,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	URangedAttackComponent* GetRangedAttackComponent() const { return RangedAttackComponent; }
 
-	/** Tip of the first-person gun model, or just below the eye without one. Tracers start here. */
+	UFUNCTION(BlueprintPure, Category = "Player")
+	USpellCasterComponent* GetSpellCasterComponent() const { return SpellCasterComponent; }
+
+	/** True when playing the Mage class (spells instead of guns). */
+	UFUNCTION(BlueprintPure, Category = "Player")
+	bool IsMage() const;
+
+	/** Tip of the first-person gun model (or the staff tip for a Mage), or just below the eye
+	 *  without one. Tracers and spells start here. */
 	FVector GetGunMuzzleLocation() const;
 
 	UFUNCTION(BlueprintPure, Category = "Player")
@@ -106,6 +121,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> GunFlame;
 
+	/** Mage: first-person staff, a child of the camera. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> StaffViewMesh;
+
+	/** Glow at the staff tip, in the selected spell's color. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UMaterialBillboardComponent> StaffTipGlow;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UPointLightComponent> StaffTipLight;
+
 	/** Soft light of a few meters around the player (Docs/GDD.md, Lighting). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> PlayerGlow;
@@ -118,6 +144,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<URangedAttackComponent> RangedAttackComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USpellCasterComponent> SpellCasterComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UResourcesComponent> ResourcesComponent;
@@ -195,6 +224,20 @@ private:
 	void RefreshGunViewMesh();
 
 	void HandleShotFired(bool bHitEnemy);
+
+	/** Mage: shows the staff and colors its tip for the selected spell. */
+	UFUNCTION()
+	void RefreshStaff();
+	void HandleSpellCast(const FSpellRow& Spell);
+	void SetStaffFlare(float Strength);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> StaffGlowMaterial;
+	FLinearColor StaffGlowColor = FLinearColor::White;
+	FTimerHandle StaffFlareTimerHandle;
+
+	/** Stops guns and spells (menus, build mode, death). */
+	void StopRangedAttacks();
 	FTimerHandle MuzzleFlashTimerHandle;
 	FVector CurrentMuzzleOffset = FVector(20.f, 0.f, 5.5f);
 

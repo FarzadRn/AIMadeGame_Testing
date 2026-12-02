@@ -252,6 +252,47 @@ def flame_shape(path, size=128):
         return (k, k, k)
     render_rgb(path, size, shade)
 
+def neutral_noise(path, size=128):
+    """Grey flickering noise (no color of its own), for effects whose color comes only from the
+    material's Color: lightning, mana sparkles, electrocuted markers. T_Fire would tint them orange."""
+    n = TileNoise(size, 31, base_period=4, octaves=3)
+    def shade(x, y):
+        k = 0.45 + 0.55 * n(x, y)
+        return (k, k, k)
+    render_rgb(path, size, shade)
+
+
+def electric_shape(path, size=128, seed=7):
+    """Crackling sparks on black (additive): a few bright zigzag arcs around the center, fading
+    toward the edge. Used as the Shape of MI_FX_Electric (electrocuted enemies)."""
+    rng = random.Random(seed)
+    segments = []
+    for _ in range(7):
+        angle = rng.uniform(0, 2 * math.pi)
+        x, y = 0.5 + math.cos(angle) * 0.1, 0.5 + math.sin(angle) * 0.1
+        heading = angle + rng.uniform(-0.6, 0.6)
+        for _ in range(6):
+            heading += rng.uniform(-1.2, 1.2)
+            step = rng.uniform(0.04, 0.08)
+            nx, ny = x + math.cos(heading) * step, y + math.sin(heading) * step
+            segments.append((x, y, nx, ny))
+            x, y = nx, ny
+
+    def shade(px, py):
+        u, v = (px + 0.5) / size, (py + 0.5) / size
+        best = 1.0
+        for x1, y1, x2, y2 in segments:
+            dx, dy = x2 - x1, y2 - y1
+            t = max(0.0, min(1.0, ((u - x1) * dx + (v - y1) * dy) / (dx * dx + dy * dy or 1)))
+            best = min(best, math.hypot(u - (x1 + dx * t), v - (y1 + dy * t)))
+        core = math.exp(-(best / 0.008) ** 2)
+        halo = math.exp(-(best / 0.03) ** 2) * 0.35
+        edge = max(0.0, 1.0 - math.hypot(u - 0.5, v - 0.5) / 0.5)
+        k = min(1.0, (core + halo) * edge)
+        return (k, k, k)
+    render_rgb(path, size, shade)
+
+
 # ---------------------------------------------------------------- enemy sprites
 
 class Shape:
@@ -424,6 +465,8 @@ ALL = {
     "T_Fire": fire,
     "T_FlameShape": flame_shape,
     "T_GlowDot": lambda p: glow_dot(p),
+    "T_Electric": electric_shape,
+    "T_NeutralNoise": neutral_noise,
     "T_Enemy_Melee": sprite_melee,
     "T_Enemy_Ranged": sprite_ranged,
     "T_Enemy_Magic": sprite_magic,

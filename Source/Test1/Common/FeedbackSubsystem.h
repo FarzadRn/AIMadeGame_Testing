@@ -21,7 +21,7 @@ class UStatsComponent;
 class USoundAttenuation;
 struct FDamageInfo;
 
-UENUM()
+UENUM(BlueprintType)
 enum class ETest1Sound : uint8
 {
 	GunShot,
@@ -42,7 +42,7 @@ enum class ETest1Sound : uint8
 	Explosion,
 };
 
-UENUM()
+UENUM(BlueprintType)
 enum class ETest1Effect : uint8
 {
 	HitSparks,
@@ -50,6 +50,8 @@ enum class ETest1Effect : uint8
 	BuildingDust,
 	HarvestSparks,
 	HealSparkle,
+	ManaSparkle,
+	LightningSparks,
 	Explosion,
 };
 

@@ -81,6 +81,10 @@ float UStatsComponent::CalculateModifiedValue(FGameplayTag StatTag, float BaseVa
 		{
 			continue;
 		}
+		if (Modifier.ExtraScopeTag.IsValid() && !ContextTags.HasTag(Modifier.ExtraScopeTag))
+		{
+			continue;
+		}
 
 		switch (Modifier.ModifierType)
 		{
@@ -245,11 +249,13 @@ float UStatsComponent::ApplyDamage(const FDamageInfo& DamageInfo)
 		return 0.f;
 	}
 
-	const float IncomingDamage = IncomingDamageFilter.IsBound() ? IncomingDamageFilter.Execute(DamageInfo) : DamageInfo.Amount;
-	if (IncomingDamage <= 0.f)
+	const float FilteredDamage = IncomingDamageFilter.IsBound() ? IncomingDamageFilter.Execute(DamageInfo) : DamageInfo.Amount;
+	if (FilteredDamage <= 0.f)
 	{
 		return 0.f;
 	}
+	// Debuffs (e.g. Electrocuted) raise all damage taken, before armor.
+	const float IncomingDamage = FilteredDamage * GetDamageTakenMultiplier();
 
 	const float Armor = GetStatValue(Test1Tags::Stat_Armor, FGameplayTagContainer::EmptyContainer);
 	const float DamageTaken = FMath::Min(CombatMath::ComputeDamageTaken(IncomingDamage, Armor), CurrentHealth);
@@ -340,6 +346,7 @@ void UStatsComponent::ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor
 		NewEffect.EffectInstigator = EffectInstigator;
 		NewEffect.RemainingSeconds = Effect.DurationSeconds;
 		NewEffect.SecondsUntilNextTick = Effect.TickIntervalSeconds;
+		OnEffectsChanged.Broadcast();
 	}
 
 	FTimerManager& TimerManager = World->GetTimerManager();
@@ -395,6 +402,7 @@ void UStatsComponent::UpdateDamageEffects()
 		FGameplayTag EffectTag;
 	};
 	TArray<FPendingTick, TInlineAllocator<8>> PendingTicks;
+	bool bEffectEnded = false;
 
 	for (int32 Index = ActiveDamageEffects.Num() - 1; Index >= 0; --Index)
 	{
@@ -411,19 +419,27 @@ void UStatsComponent::UpdateDamageEffects()
 		while (Active.SecondsUntilNextTick <= KINDA_SMALL_NUMBER)
 		{
 			const float TickDamage = Active.Effect.DamagePerSecond * TickInterval * Active.StackCount;
-			PendingTicks.Add({TickDamage, Active.EffectInstigator, Active.Effect.EffectTag});
+			if (TickDamage > 0.f)   // pure debuffs (Electrocuted) deal no damage
+			{
+				PendingTicks.Add({TickDamage, Active.EffectInstigator, Active.Effect.EffectTag});
+			}
 			Active.SecondsUntilNextTick += TickInterval;
 		}
 
 		if (Active.RemainingSeconds <= KINDA_SMALL_NUMBER)
 		{
 			ActiveDamageEffects.RemoveAtSwap(Index);
+			bEffectEnded = true;
 		}
 	}
 
 	if (ActiveDamageEffects.IsEmpty())
 	{
 		GetWorld()->GetTimerManager().ClearTimer(DamageEffectTimerHandle);
+	}
+	if (bEffectEnded)
+	{
+		OnEffectsChanged.Broadcast();
 	}
 
 	// Damage over time is reduced by armor (inside ApplyDamage) and never crits.
@@ -439,4 +455,59 @@ void UStatsComponent::UpdateDamageEffects()
 		DamageInfo.SourceTag = Tick.EffectTag;
 		ApplyDamage(DamageInfo);
 	}
+}
+
+// --- Mana and debuffs ---
+
+bool UStatsComponent::SpendMana(float Amount)
+{
+	if (Amount <= 0.f)
+	{
+		return true;
+	}
+	if (bIsDead || CurrentMana < Amount)
+	{
+		return false;
+	}
+	CurrentMana -= Amount;
+	OnManaChanged.Broadcast(CurrentMana, GetMaxMana());
+	return true;
+}
+
+float UStatsComponent::RestoreMana(float Amount)
+{
+	const float MaxMana = GetMaxMana();
+	if (bIsDead || Amount <= 0.f || CurrentMana >= MaxMana)
+	{
+		return 0.f;
+	}
+	const float Before = CurrentMana;
+	CurrentMana = FMath::Min(MaxMana, CurrentMana + Amount);
+	OnManaChanged.Broadcast(CurrentMana, MaxMana);
+	return CurrentMana - Before;
+}
+
+bool UStatsComponent::HasActiveEffect(const FGameplayTag& EffectTag) const
+{
+	return ActiveDamageEffects.ContainsByPredicate([&EffectTag](const FActiveDamageEffect& Active)
+	{
+		return Active.Effect.EffectTag.MatchesTag(EffectTag);
+	});
+}
+
+float UStatsComponent::GetDamageTakenMultiplier() const
+{
+	// Each effect type counts once (its strongest instance); different debuffs add up.
+	TMap<FGameplayTag, float> BonusPerEffect;
+	for (const FActiveDamageEffect& Active : ActiveDamageEffects)
+	{
+		float& Bonus = BonusPerEffect.FindOrAdd(Active.Effect.EffectTag, 0.f);
+		Bonus = FMath::Max(Bonus, Active.Effect.DamageTakenBonus);
+	}
+	float Total = 1.f;
+	for (const TPair<FGameplayTag, float>& Entry : BonusPerEffect)
+	{
+		Total += Entry.Value;
+	}
+	return Total;
 }

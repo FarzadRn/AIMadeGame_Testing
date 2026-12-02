@@ -8,12 +8,13 @@
 // - Attack: TryAttack starts a windup, then hits directly (Melee, if the target is still in range)
 //   or fires the row's projectile (Projectile). Driven by AEnemyAIController.
 // - Death: collision and movement off, drops go straight to the player (any distance, any killer);
-//   health orbs (HealthOrbChance) are left on the ground instead,
+//   orbs (OrbDrops: health, mana) are left on the ground instead,
 //   bosses roll the Mythical armor chance, the body shrinks to half size, then it vanishes after
 //   the row's CorpseSeconds.
 // - Blueprint hooks for visuals: OnAttackStarted, OnDied, OnDropsCollected, OnMythicalArmorDropped.
 // - Rows with bShowHealthBar get a camera-facing health bar (UEnemyHealthBarWidget).
 // - Look: a camera-facing sprite (SpriteMaterial, a texture with alpha) sized to the capsule.
+// - Debuff visuals follow the active effects: flames while on fire, sparks while electrocuted.
 //   When a sprite is set, the Blueprint's own mesh parts are hidden and lose their collision; hits
 //   use SpriteHitbox instead: an upright capsule SpriteHitboxScale times the sprite's size. The sprite
 //   always faces the camera and a capsule looks the same from every side, so they always match.
@@ -55,8 +56,6 @@ public:
 	/** Puts the wave glow on every mesh of this enemy (call after spawning). */
 	void ApplyWaveOverlay(UMaterialInterface* OverlayMaterial);
 
-	/** Shows flames on the enemy for Seconds (refreshed by each fire damage tick). */
-	void ShowBurning(float Seconds);
 
 	/** Fired once when this enemy dies (the spawner counts enemies and waves with it). */
 	FOnEnemyDiedNative OnEnemyDied;
@@ -150,7 +149,14 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialBillboardComponent> BurnSprite;
-	FTimerHandle BurnTimerHandle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialBillboardComponent> ElectricSprite;
+
+	/** Shows or hides the debuff visuals to match the active effects (on fire, electrocuted). */
+	void UpdateStatusVisuals();
+	void DropOrbs(const FEnemyTypeRow& Type);
+	UMaterialBillboardComponent* MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset);
 
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);

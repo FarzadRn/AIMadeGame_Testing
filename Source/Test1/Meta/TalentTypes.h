@@ -5,6 +5,8 @@
 // - FTalentEffect: an Unlock (a building, weapon, mechanic tag) or a StatModifier.
 // - ETalentBranch: Root (Workshop), Mage, Gunner, Melee, Builder. At match start the effects of
 //   unlocked nodes in Root, Melee, Builder and the chosen class's branch are applied.
+// - MaxRanks: a node can be bought several times (e.g. Mana, 5 ranks); stat effects apply once per
+//   rank, unlocks once. A class branch's first node unlocks its Class tag (Mage).
 // - UIPosition: grid cell on the talent screen. Workshop is (0,0); X grows right, Y grows down.
 
 #pragma once
@@ -28,7 +30,7 @@ enum class ETalentBranch : uint8
 UENUM(BlueprintType)
 enum class ETalentEffectType : uint8
 {
-	/** Grants a tag: a building, weapon or mechanic becomes available. */
+	/** Grants a tag: a building, weapon, mechanic, class or spell becomes available. */
 	Unlock,
 	/** Adds a stat modifier to the player for the match. */
 	StatModifier
@@ -38,7 +40,9 @@ enum class ETalentEffectType : uint8
 UENUM(BlueprintType)
 enum class ETalentNodeState : uint8
 {
+	/** Every rank owned. */
 	Owned,
+	/** Next rank can be bought now. */
 	Buyable,
 	/** Parents owned, but not enough points. */
 	NotEnoughPoints,
@@ -55,7 +59,7 @@ struct TEST1_API FTalentEffect
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent")
 	ETalentEffectType EffectType = ETalentEffectType::Unlock;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent", meta = (Categories = "Building,Weapon,Mechanic", EditCondition = "EffectType == ETalentEffectType::Unlock", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent", meta = (Categories = "Building,Weapon,Mechanic,Class,Spell", EditCondition = "EffectType == ETalentEffectType::Unlock", EditConditionHides))
 	FGameplayTag UnlockTag;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent", meta = (EditCondition = "EffectType == ETalentEffectType::StatModifier", EditConditionHides))
@@ -76,8 +80,13 @@ struct TEST1_API FTalentNodeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent")
 	ETalentBranch Branch = ETalentBranch::Root;
 
+	/** Points per rank. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent", meta = (ClampMin = "0"))
 	int32 Cost = 1;
+
+	/** How many times the node can be bought. Stat effects stack once per rank; unlocks apply once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent", meta = (ClampMin = "1"))
+	int32 MaxRanks = 1;
 
 	/** Row names of the nodes that must be owned first. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent")
@@ -90,7 +99,7 @@ struct TEST1_API FTalentNodeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent")
 	FIntPoint UIPosition = FIntPoint::ZeroValue;
 
-	/** Shown but never buyable (Mage in v1). */
+	/** Shown but never buyable. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talent")
 	bool bComingSoon = false;
 };

@@ -8,6 +8,8 @@
 #include "Blueprint/WidgetTree.h"
 #include "Combat/MeleeAttackComponent.h"
 #include "Combat/RangedAttackComponent.h"
+#include "Combat/SpellCasterComponent.h"
+#include "Combat/SpellTypes.h"
 #include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
 #include "Common/Test1Settings.h"
@@ -318,6 +320,7 @@ void UMatchHUDWidget::TryBindPlayer()
 	Player->GetCraftingComponent()->OnCraftingChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 	Player->GetRangedAttackComponent()->OnRangedStateChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 	Player->GetRangedAttackComponent()->OnShotFired.AddUObject(this, &UMatchHUDWidget::HandleShotFired);
+	Player->GetSpellCasterComponent()->OnSpellStateChanged.AddDynamic(this, &UMatchHUDWidget::RefreshRangedSlot);
 
 	HandleHealthChanged(Stats->GetCurrentHealth(), Stats->GetMaxHealth());
 	HandleManaChanged(Stats->GetCurrentMana(), Stats->GetMaxMana());
@@ -367,6 +370,10 @@ void UMatchHUDWidget::HandleHealthChanged(float CurrentHealth, float MaxHealth)
 void UMatchHUDWidget::HandleManaChanged(float CurrentMana, float MaxMana)
 {
 	SetBarFraction(ManaBar, MaxMana > 0.f ? CurrentMana / MaxMana : 0.f);
+	if (BoundPlayer.IsValid() && BoundPlayer->IsMage())
+	{
+		RefreshSpellSlot(*BoundPlayer);   // "Not enough mana" comes and goes with the mana
+	}
 }
 
 void UMatchHUDWidget::HandleStatsChanged()
@@ -402,6 +409,11 @@ void UMatchHUDWidget::HandleMeleeFormChanged()
 void UMatchHUDWidget::RefreshRangedSlot()
 {
 	const APlayerCharacter* Player = BoundPlayer.Get();
+	if (Player && Player->IsMage())
+	{
+		RefreshSpellSlot(*Player);
+		return;
+	}
 	const URangedAttackComponent* Ranged = Player ? Player->GetRangedAttackComponent() : nullptr;
 	const FGunRow* Gun = Ranged ? Ranged->GetSelectedGun() : nullptr;
 	RangedSlot->SetVisibility(Gun ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -451,6 +463,40 @@ void UMatchHUDWidget::RefreshRangedSlot()
 	}
 	OtherGunsText->SetText(FText::FromString(TEXT("Other guns") + OtherGuns));
 	OtherGunsText->SetVisibility(OtherGuns.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+}
+
+void UMatchHUDWidget::RefreshSpellSlot(const APlayerCharacter& Player)
+{
+	const USpellCasterComponent* Caster = Player.GetSpellCasterComponent();
+	const FSpellRow* Spell = Caster->GetSelectedSpell();
+	RangedSlot->SetVisibility(Spell ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (!Spell)
+	{
+		return;
+	}
+
+	const bool bAffordable = Caster->CanAfford(*Spell);
+	RangedStatusText->SetText(FText::FromString(bAffordable ? TEXT("Ready") : TEXT("Not enough mana")));
+	RangedStatusText->SetColorAndOpacity(FSlateColor(bAffordable ? GunMutedText : UIColors::Damage));
+	RangedText->SetText(Spell->DisplayName);
+	RangedRoundsText->SetText(FText::FromString(FString::Printf(TEXT("%s mana"), *FormatWholeNumber(Caster->GetManaCost(*Spell)))));
+	RangedRoundsText->SetColorAndOpacity(FSlateColor(bAffordable ? UIColors::Text : UIColors::Damage));
+	RangedAmmoText->SetText(FText::GetEmpty());
+	ReloadBar->SetVisibility(ESlateVisibility::Hidden);
+
+	// The other known spells and their keys.
+	FString OtherSpells;
+	const UDataTable* SpellTable = UTest1Settings::Get().SpellTable.LoadSynchronous();
+	for (const FName& RowName : Caster->GetKnownSpellRows())
+	{
+		const FSpellRow* Other = SpellTable ? SpellTable->FindRow<FSpellRow>(RowName, TEXT("HUD other spells"), false) : nullptr;
+		if (Other && Other != Spell)
+		{
+			OtherSpells += FString::Printf(TEXT("\n%d  %s"), Other->Slot, *Other->DisplayName.ToString());
+		}
+	}
+	OtherGunsText->SetText(FText::FromString(TEXT("Other spells") + OtherSpells));
+	OtherGunsText->SetVisibility(OtherSpells.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }
 
 void UMatchHUDWidget::UpdateReloadBar()
@@ -819,9 +865,9 @@ void UMatchHUDWidget::HandleShotFired(bool bHitEnemy)
 	}
 }
 
-void UMatchHUDWidget::ShowHealPopup(float Amount)
+void UMatchHUDWidget::ShowOrbPopup(float Amount, const FString& Suffix, const FLinearColor& Color)
 {
 	// Left of the crosshair (resource gains go to the right), rising and fading.
 	const FVector2D Position(FMath::FRandRange(-130.f, -60.f), FMath::FRandRange(-20.f, 20.f));
-	SpawnFloatingText(TEXT("+") + FormatWholeNumber(Amount) + TEXT(" HP"), UIColors::Health, FAnchors(0.5f), Position, 24, 1.4f, 90.f);
+	SpawnFloatingText(TEXT("+") + FormatWholeNumber(Amount) + TEXT(" ") + Suffix, Color, FAnchors(0.5f), Position, 24, 1.4f, 90.f);
 }

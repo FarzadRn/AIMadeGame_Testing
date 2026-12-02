@@ -46,6 +46,11 @@ struct FStatModifier
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stat")
 	FGameplayTag ScopeTag;
+
+	/** Optional second scope: when set, the query context must also contain this tag (e.g. scope
+	 *  Pickup.Mana + extra scope Enemy.Type.Boss = only mana orbs from bosses). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stat")
+	FGameplayTag ExtraScopeTag;
 };
 
 USTRUCT(BlueprintType)

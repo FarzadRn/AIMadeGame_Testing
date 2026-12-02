@@ -69,6 +69,9 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
 	UPROPERTY(Transient) TObjectPtr<UHorizontalBox> Tabs;
+
+	/** "Guns", or "Spells" for a Mage. */
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FirstTabLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ResourcesText;
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> TabSwitcher;
 	UPROPERTY(Transient) TObjectPtr<UUniformGridPanel> CraftGrid;

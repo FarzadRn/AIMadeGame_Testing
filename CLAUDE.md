@@ -1,4 +1,4 @@
-, ATracer, ARocket (RPG), AHealthOrb (health drops), ALavaPool, UFeedbackSubsystem (sounds/effects), AEffectBurst, navmesh helpers, editor-script helpers# Test1 — Project Guide for Claude
+# Test1 — Project Guide for Claude
 
 Unreal Engine **5.8.4** C++ project. The user is the **game designer** (knows C++, reviews code, does asset/Blueprint work). Claude is the **game developer** (writes C++ and config).
 
@@ -43,14 +43,14 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 
 | Folder | Classes |
 | --- | --- |
-| `Common/` | Native GameplayTags, shared damage formulas/types |
+| `Common/` | Native GameplayTags, shared damage formulas/types, UFeedbackSubsystem (sounds/effects), AEffectBurst, navmesh helpers, editor-script helpers, debug cheats |
 | `Player/` | APlayerCharacter (movement, sprint, camera, attack input, gun/spell select, interact, death) |
 | `Stats/` | UStatsComponent (stats, modifiers, health, damage taken) |
-| `Combat/` | Melee/ranged attack logic, damage-over-time effects |
+| `Combat/` | Melee/ranged attack logic, damage-over-time effects and debuffs, ATracer, AExplosiveProjectile (RPG rocket, Fireball), USpellCasterComponent + FSpellRow (DT_Spells), ALightningBolt |
 | `Items/` | Melee form, armor form and gun data rows (no inventory) |
-| `Resources/` | UResourcesComponent (resource numbers, ammo per gun, pickaxe level), AResourceNode, loose pickups |
+| `Resources/` | UResourcesComponent (resource numbers, ammo per gun, pickaxe level), AResourceNode, loose pickups, APickupOrb (health/mana orbs) |
 | `Enemies/` | AEnemyBase, AEnemyAIController, projectiles |
-| `Match/` | AMatchGameMode, ACore, AEnemySpawnPoint |
+| `Match/` | AMatchGameMode, ACore, AEnemySpawnPoint, ALavaPool, ALightFixture |
 | `Building/` | UBuildComponent, ABuildingBase + children |
 | `Meta/` | UMetaProgressionSubsystem, USaveGame, talent rows, level rows (DT_Levels) |
 | `UI/` | C++ base widgets (designer builds WBP_ layouts) |
@@ -65,4 +65,4 @@ Blueprints are grouped by feature, mirroring the Source folders: `/Game/Player`,
 `PythonScriptPlugin` is enabled (editor only) for editor automation scripts if ever needed; keep scripts in `Scripts/`. `Scripts/build_L_Ruins.py` generated the L_Ruins grey-box once; it refuses to overwrite the existing map (the designer edits it by hand now). Commandlets have no navigation system, so navmesh cannot be baked headless.  The match game mode rebuilds the navmesh at the start of every match anyway, so a saved navmesh can never be stale. Development builds log "Nav check: n of m ruins/props have navmesh on top" at match start (should be 0). `Scripts/build_art.py` (Geometry Script plugin) makes the grey-box art. Sounds come from `Scripts/art_sounds.py` (generated WAVs, quiet on purpose). `Scripts/build_L_SunkenForge.py` built level 2 once (refuses to overwrite). `Scripts/build_lighting.py` lights both match maps (re-runnable; it replaces its own "Lighting" folder, so hand-moved fixtures are lost if re-run). Frame time check: run the game with `-ExecCmds="t.MaxFPS 0,r.VSync 0,CsvProfile Frames=900"` and read Saved/Profiling/CSV. Screenshots for checking visuals: run the game with `-RenderOffscreen -ExecCmds="HighResShot 1600x900"` twice (the first run compiles shaders).
 
 ## Testing notes
-In Play-In-Editor, Esc stops PIE (the `]` debug key was removed in Phase 10); test the pause menu in Standalone Game. `slomo 10` speeds up a match. Cheats (development builds): `Test1.Wood n`, `Test1.Stone n`, `Test1.Iron n`, `Test1.Resource n` (all three), `Test1.PauseTime` (freezes enemies, spawning and the match clock, not the player), `Test1.AddTalentPoints n`, `Test1.ResetSave` (talents and level progress), `Test1.DrawAttacks` (toggles placeholder lines/cones/burn markers, player shots included), `Test1.ShowDamageNumbers 1`, `Test1.GiveGuns [slot]` (every gun, 200 ammo each), `Test1.HoldFire` (toggle firing without a mouse), `Test1.DelayedShot [s]` (screenshot after a delay, for automated visual checks; HighResShot on the first frame misses the player view). Data table values can be read with a Python commandlet (`UnrealEditor-Cmd -run=pythonscript`), even with the editor open.
+In Play-In-Editor, Esc stops PIE (the `]` debug key was removed in Phase 10); test the pause menu in Standalone Game. `slomo 10` speeds up a match. Cheats (development builds): `Test1.Wood n`, `Test1.Stone n`, `Test1.Iron n`, `Test1.Resource n` (all three), `Test1.PauseTime` (freezes enemies, spawning and the match clock, not the player), `Test1.AddTalentPoints n`, `Test1.ResetSave` (talents and level progress), `Test1.DrawAttacks` (toggles placeholder lines/cones/burn markers, player shots included), `Test1.ShowDamageNumbers 1`, `Test1.GiveGuns [slot]` (every gun, 200 ammo each), `Test1.HoldFire` (toggle firing without a mouse), `Test1.DelayedShot [s] [ui]` (screenshot after a delay, for automated visual checks; HighResShot on the first frame misses the player view; `ui` takes a normal screenshot with the HUD), `Test1.PlayAsMage` (restarts the level as a Mage owning every Mage talent; the save is untouched; the `-PlayAsMage` command-line switch does it from the start), `Test1.SelectSpell n`, `Test1.AutoAim` (turns toward the closest enemy every 0.1 s; with `Test1.HoldFire` it tests spells and guns headless). From Git Bash, launch the game with `MSYS_NO_PATHCONV=1` or `/Game/...` map paths get rewritten. Data table values can be read with a Python commandlet (`UnrealEditor-Cmd -run=pythonscript`), even with the editor open.

@@ -330,6 +330,14 @@ def build_materials(t):
         "FxHeal": instance("MI_FX_Heal", fire_mat, t["T_Fire"], vectors={"Color": (1.0, 8.0, 2.0, 1)}),
         "FxSmoke": instance("MI_FX_Smoke", glow, t["T_GlowDot"], vectors={"Color": (0.35, 0.32, 0.28, 1)}),
         "FxDust": instance("MI_FX_Dust", surface, t["T_Rock"], {"Roughness": 1.0}, {"Tint": (0.9, 0.85, 0.78, 1)}),
+        # Phase 2 (Mage): mana orbs, spells, debuff markers, staff
+        "FxManaOrb": instance("MI_FX_ManaOrb", glow, t["T_GlowDot"], vectors={"Color": (0.8, 3.0, 10.0, 1)}),
+        "FxMana": instance("MI_FX_Mana", fire_mat, t["T_NeutralNoise"], vectors={"Color": (0.8, 2.6, 9.0, 1)}),
+        "FxElectric": instance("MI_FX_Electric", flame, t["T_NeutralNoise"], vectors={"Color": (3.0, 5.0, 12.0, 1)}),
+        "FxLightning": instance("MI_FX_Lightning", fire_mat, t["T_NeutralNoise"], vectors={"Color": (5.0, 7.0, 16.0, 1)}),
+        "FxFireball": instance("MI_FX_Fireball", glow, t["T_GlowDot"], vectors={"Color": (12.0, 4.5, 1.0, 1)}),
+        "FxStaffGlow": instance("MI_FX_StaffGlow", glow, t["T_GlowDot"], vectors={"Color": (4.0, 4.0, 4.0, 1)}),
+        "StaffWood": instance("MI_StaffWood", surface, t["T_WoodDark"], {"Roughness": 0.9}, {"Tint": (0.4, 0.3, 0.24, 1)}),
         # Level 2 (The Sunken Forge)
         "Lava": instance("MI_Lava", surface, t["T_Fire"], {"Roughness": 0.6, "UVScale": 1.5}, {"EmissiveColor": (6.0, 2.2, 0.6, 1)}),
         "ForgeFloor": instance("MI_ForgeFloor", world, t["T_StoneTiles"], {"TileSize": 400}, {"Tint": (0.72, 0.68, 0.64, 1)}),
@@ -340,6 +348,9 @@ def build_materials(t):
         "ForgeIron": instance("MI_ForgeIron", world, t["T_Metal"], {"TileSize": 150, "Metallic": 0.8, "Roughness": 0.45}),
         "ForgeGold": instance("MI_ForgeGold", world, t["T_Metal"], {"TileSize": 150, "Metallic": 0.9, "Roughness": 0.35}, {"Tint": (2.2, 1.6, 0.7, 1)}),
     }
+    # The electric marker uses crackling sparks as its shape instead of the flame teardrop.
+    MEL.set_material_instance_texture_parameter_value(mi["FxElectric"], "Shape", t["T_Electric"])
+    assets.save_loaded_asset(mi["FxElectric"])
     for kind in ("Melee", "Ranged", "Magic", "Boss"):
         mi["Enemy" + kind] = instance("MI_Enemy_" + kind, sprite, t["T_Enemy_" + kind])
     log("ART materials: %d" % len(mi))
@@ -686,6 +697,19 @@ def build_meshes(mi):
     for roll in (0, 90):
         b.box(0, -21, 0, -6, 10, 1, 12, R(roll=roll))       # fins
     m["Rocket"] = b.save("SM_Rocket", [mi["Iron"], mi["Brass"]], uv_size=20, collision=False)
+
+    # Phase 2 (Mage)
+    b = Builder()                                           # lightning bolt segment: 100 cm along +X from the origin
+    b.cyl(0, 0, 0, 0, 1.0, 100, 6, ALONG_X)
+    m["Beam"] = b.save("SM_Beam", [mi["FxLightning"]], collision=False)
+
+    b = Builder()                                           # staff: shaft along +X; the tip (70, 0, 0) holds a glow sprite
+    b.cyl(0, -60, 0, 0, 2.2, 122, 8, ALONG_X)               # shaft
+    b.cyl(1, 56, 0, 0, 3.0, 5, 10, ALONG_X)                 # brass collar
+    b.cyl(1, -10, 0, 0, 2.6, 7, 10, ALONG_X)                # grip ring
+    for roll in (0, 120, 240):                              # three brass prongs cradling the glowing orb
+        b.cone(1, 60, 0, 0, 1.4, 0.5, 15, 6, R(pitch=-65.0, roll=roll))
+    m["Staff"] = b.save("SM_Staff", [mi["StaffWood"], mi["Brass"]], uv_size=20, collision=False)
 
     log("ART meshes: %d (%s)" % (len([v for v in m.values() if v]), ", ".join(k for k, v in m.items() if not v) or "all ok"))
     return m

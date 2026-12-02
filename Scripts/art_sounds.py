@@ -205,7 +205,51 @@ def harvest():
     return normalize(mix(chip, [p * 0.7 for p in ping]), 0.24)
 
 
+def fireball_cast():
+    """Soft rising whoosh with a little roar under it."""
+    count = int(RATE * 0.45)
+    hiss = lowpass(noise(0.45, 21), 0.75)
+    envelope = [math.sin(math.pi * min(1.0, i / count)) ** 1.5 for i in range(count)]
+    roar = scale(tone(0.45, 120, 180), [e * 0.5 for e in envelope])
+    return normalize(mix(scale(hiss, envelope), roar), 0.24)
+
+
+def fireball_impact():
+    """A smaller, softer explosion: a fiery puff."""
+    count = int(RATE * 0.7)
+    rumble = lowpass(lowpass(noise(0.7, 22), 0.75), 0.5)
+    envelope = [min(1.0, i / (RATE * 0.008)) * math.exp(-i / RATE / 0.18) for i in range(count)]
+    boom = scale(tone(0.35, 95, 50), env_exp(int(RATE * 0.35), 0.1))
+    return normalize(mix(scale(rumble, envelope), [b * 0.7 for b in boom]), 0.28)
+
+
+def lightning_cast():
+    """Sharp electric crackle: bursts of bright noise with a buzzing tone."""
+    count = int(RATE * 0.35)
+    rng = random.Random(23)
+    crackle = noise(0.35, 24)
+    gate = []
+    level = 0.0
+    for i in range(count):
+        if i % int(RATE * 0.012) == 0:
+            level = rng.uniform(0.2, 1.0)
+        gate.append(level * math.exp(-i / RATE / 0.12))
+    buzz = scale(tone(0.35, 180, 140, shape="saw"), env_exp(count, 0.1))
+    return normalize(mix(scale(crackle, gate), [b * 0.35 for b in buzz]), 0.26)
+
+
+def mana_pickup():
+    """Like the heal chime, a little higher and glassier."""
+    first = scale(tone(0.16, 880), [math.sin(math.pi * i / (RATE * 0.16)) * math.exp(-i / RATE / 0.1) for i in range(int(RATE * 0.16))])
+    second = scale(tone(0.3, 1320), [min(1.0, i / (RATE * 0.01)) * math.exp(-i / RATE / 0.12) for i in range(int(RATE * 0.3))])
+    return normalize(mix(first, [0.0] * int(RATE * 0.08) + second), 0.16)
+
+
 ALL = {
+    "FireballCast": fireball_cast,
+    "FireballImpact": fireball_impact,
+    "LightningCast": lightning_cast,
+    "ManaPickup": mana_pickup,
     "GunShot": gun_shot,
     "TurretShot": turret_shot,
     "FlameWhoosh": flame_whoosh,

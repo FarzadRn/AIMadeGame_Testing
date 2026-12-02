@@ -1,6 +1,6 @@
 // Test1SaveGame.h
 // UTest1SaveGame: the permanent save (see Docs/GDD.md, Saving): unspent talent points and the
-// IDs (row names) of unlocked talent nodes. Also level progress: unlocked levels and
+// owned rank of each talent node (row name -> rank). Also level progress: unlocked levels and
 // the best wave reached per level (DT_Levels row names). Read and written only by UMetaProgressionSubsystem.
 
 #pragma once
@@ -18,6 +18,11 @@ public:
 	UPROPERTY()
 	int32 UnspentPoints = 0;
 
+	/** Owned rank per talent node (row name). Missing = not owned. */
+	UPROPERTY()
+	TMap<FName, int32> NodeRanks;
+
+	/** Old saves (before ranks): moved into NodeRanks at rank 1 on load. */
 	UPROPERTY()
 	TArray<FName> UnlockedNodes;
 

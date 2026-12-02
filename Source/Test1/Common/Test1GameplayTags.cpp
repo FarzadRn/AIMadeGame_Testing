@@ -12,7 +12,14 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HealthRegen, "Stat.HealthRegen", "Health regenerated per second.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_MagazineSize, "Stat.MagazineSize", "Magazine size of a gun (scope by gun tag).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ExplosionRadius, "Stat.ExplosionRadius", "Blast radius of explosive guns (scope by gun tag).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_OrbDropChance, "Stat.OrbDropChance", "Added to enemy orb drop chances (scope by orb tag and enemy type).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_OrbDropCount, "Stat.OrbDropCount", "Added to how many orbs an enemy drops (scope by orb tag and enemy type).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ChainJumps, "Stat.ChainJumps", "Extra jumps of chaining spells (scope by spell tag).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pickup_Health, "Pickup.Health", "Health orb dropped by enemies; scope Stat.DropAmount to it for bigger heals.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pickup_Mana, "Pickup.Mana", "Mana orb dropped by enemies.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Spell, "Spell", "All Mage spells (scope for spell modifiers).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Spell_Fireball, "Spell.Fireball", "Fire projectile that bursts and sets enemies burning.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Spell_ChainLightning, "Spell.ChainLightning", "Instant bolt that jumps between enemies and electrocutes them.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Armor, "Stat.Armor", "Damage taken = Incoming * 100 / (100 + Armor).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritChance, "Stat.CritChance", "Crit chance as a fraction (0.01 = 1%).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_CritMultiplier, "Stat.CritMultiplier", "Damage multiplier on a crit (2 = double).");
@@ -65,7 +72,7 @@ namespace Test1Tags
 	// --- Player classes ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class, "Class", "Player class chosen before a match.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class_Gunner, "Class.Gunner", "Uses guns on right click.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class_Mage, "Class.Mage", "Casts spells on right click. Locked in v1.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Class_Mage, "Class.Mage", "Casts spells on right click. Unlocked by the Mage talent node.");
 
 	// --- Mechanics ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Mechanic, "Mechanic", "A gameplay mechanic unlocked by a talent.");
@@ -76,6 +83,7 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Bleed, "Effect.Bleed", "Bleed damage over time.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Poison, "Effect.Poison", "Poison damage over time.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Fire, "Effect.Fire", "Fire damage over time.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Effect_Electrocuted, "Effect.Electrocuted", "Debuff from Chain Lightning: the target takes more damage from all sources.");
 
 	// --- Enemy types ---
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enemy_Type, "Enemy.Type", "Any enemy type.");

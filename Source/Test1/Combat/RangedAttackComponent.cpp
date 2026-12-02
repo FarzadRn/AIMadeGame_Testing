@@ -1,7 +1,7 @@
 #include "Combat/RangedAttackComponent.h"
 
 #include "Combat/Tracer.h"
-#include "Combat/Rocket.h"
+#include "Combat/ExplosiveProjectile.h"
 #include "Engine/OverlapResult.h"
 #include "Common/FeedbackSubsystem.h"
 #include "Player/PlayerCharacter.h"
@@ -476,7 +476,7 @@ bool URangedAttackComponent::FireRocket(const FGunRow& Gun, const FVector& EyeLo
 	const APlayerCharacter* PlayerOwner = Cast<APlayerCharacter>(Owner);
 	const FVector Start = PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation;
 
-	FRocketSettings Settings;
+	FExplosiveProjectileSettings Settings;
 	Settings.Damage = Damage;
 	Settings.CritChance = CritChance;
 	Settings.CritMultiplier = CritMultiplier;
@@ -486,7 +486,8 @@ bool URangedAttackComponent::FireRocket(const FGunRow& Gun, const FVector& EyeLo
 	Settings.Range = Range;
 	Settings.SourceTag = Gun.GunTag;
 	Settings.HitEffects = Gun.HitEffects;
-	ARocket::Fire(*World, *Owner, Start, AimPoint - Start, Settings);
+	Settings.Look = Gun.ProjectileLook;
+	AExplosiveProjectile::Fire(*World, *Owner, Start, AimPoint - Start, Settings);
 	return false;   // the hit marker shows for hitscan and cone hits
 }
 

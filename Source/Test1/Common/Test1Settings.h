@@ -64,6 +64,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Effects", meta = (ClampMin = "1000", Units = "cm/s"))
 	float TracerSpeed = 15000.f;
 
+	/** DT_OrbTypes (row struct PickupOrbRow): health and mana orbs. */
+	UPROPERTY(Config, EditAnywhere, Category = "Pickups", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.PickupOrbRow"))
+	TSoftObjectPtr<UDataTable> OrbTypeTable;
+
+	/** DT_Spells: the Mage's spells (FSpellRow). */
+	UPROPERTY(Config, EditAnywhere, Category = "Combat", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.SpellRow"))
+	TSoftObjectPtr<UDataTable> SpellTable;
+
 	/** DT_Levels (row struct LevelRow): the playable levels, in order. */
 	UPROPERTY(Config, EditAnywhere, Category = "Maps", meta = (RequiredAssetDataTags = "RowStructure=/Script/Test1.LevelRow"))
 	TSoftObjectPtr<UDataTable> LevelTable;

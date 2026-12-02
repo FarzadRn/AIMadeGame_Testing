@@ -87,8 +87,8 @@ UWidget* UMainMenuWidget::BuildClassPanel()
 	GunnerButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleGunnerClicked);
 	AddToVerticalBox(Box, MakeSized(GunnerButton, 280.f, 52.f), HAlign_Center, FMargin(0.f, 6.f));
 
-	UButton* MageButton = MakeButton(TEXT("Mage (coming soon)"));
-	MageButton->SetIsEnabled(false);
+	MageButton = MakeButton(TEXT("Mage"));
+	MageButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleMageClicked);
 	AddToVerticalBox(Box, MakeSized(MageButton, 280.f, 52.f), HAlign_Center, FMargin(0.f, 6.f));
 
 	UButton* BackButton = MakeButton(TEXT("Back"));
@@ -113,6 +113,13 @@ void UMainMenuWidget::RefreshPoints()
 {
 	const UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>();
 	PointsText->SetText(FText::FromString(FString::Printf(TEXT("Talent points: %d"), Meta ? Meta->GetUnspentPoints() : 0)));
+
+	const bool bMageUnlocked = Meta && Meta->IsClassUnlocked(ETalentBranch::Mage);
+	MageButton->SetIsEnabled(bMageUnlocked);
+	if (UTextBlock* Label = Cast<UTextBlock>(MageButton->GetChildAt(0)))
+	{
+		Label->SetText(FText::FromString(bMageUnlocked ? TEXT("Mage") : TEXT("Mage (unlock in Talents)")));
+	}
 }
 
 void UMainMenuWidget::ShowPanel(UWidget* Panel)
@@ -137,9 +144,19 @@ void UMainMenuWidget::HandleBackClicked()
 
 void UMainMenuWidget::HandleGunnerClicked()
 {
+	StartClassSelected(ETalentBranch::Gunner);
+}
+
+void UMainMenuWidget::HandleMageClicked()
+{
+	StartClassSelected(ETalentBranch::Mage);
+}
+
+void UMainMenuWidget::StartClassSelected(ETalentBranch ClassBranch)
+{
 	if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
 	{
-		Meta->SetSelectedClass(ETalentBranch::Gunner);
+		Meta->SetSelectedClass(ClassBranch);
 	}
 	RebuildLevelCards();
 	ShowPanel(LevelPanel);

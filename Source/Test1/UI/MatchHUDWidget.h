@@ -11,6 +11,8 @@
 //   ("Wave n incoming", "Wave n cleared: +1 talent point", "Core under attack").
 // - Bottom center: melee form on the left; on the right the selected gun: status (Ready,
 //   Reloading, "No ammo left" in red), "Pistol 12 / 16", the ammo held ("9mm 48") and a reload bar.
+//   A Mage sees the selected spell there instead: status (Ready, "Not enough mana" in red), name,
+//   mana cost, and the other known spells.
 // - Build mode only: UBuildWindowWidget at the right edge and a one-line control hint.
 // - Floating text: resource gains ("+5", colored per resource) and damage numbers (red) that rise
 //   and fade. Generator gains float above the generator instead, hidden while off screen or
@@ -50,8 +52,8 @@ public:
 	/** "+n" above a building (generators). Shown only while that spot is on screen and not behind anything. */
 	void ShowWorldGain(const AActor& Source, const FGameplayTag& ResourceTag, float Amount);
 
-	/** "+n HP" popup left of the crosshair (health orbs). */
-	void ShowHealPopup(float Amount);
+	/** "+n HP" style popup left of the crosshair (pickup orbs). */
+	void ShowOrbPopup(float Amount, const FString& Suffix, const FLinearColor& Color);
 
 protected:
 	virtual void BuildLayout() override;
@@ -105,9 +107,10 @@ private:
 	UFUNCTION()
 	void HandleMeleeFormChanged();
 
-	/** Bottom center, right side: the owned gun and the ammo held for it. */
+	/** Bottom center, right side: the owned gun and the ammo held for it (a Mage: the spell). */
 	UFUNCTION()
 	void RefreshRangedSlot();
+	void RefreshSpellSlot(const APlayerCharacter& Player);
 
 	UFUNCTION()
 	void HandleBuildModeChanged(bool bInBuildMode);

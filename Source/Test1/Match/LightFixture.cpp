@@ -8,7 +8,7 @@
 
 namespace
 {
-	const TCHAR* FlameMaterialPath = TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn");
+	const TCHAR* FixtureFlameMaterialPath = TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn");
 	constexpr float FlickerIntervalSeconds = 0.06f;
 	/** How quickly the brightness follows a new random target (0..1 per step): soft, not strobing. */
 	constexpr float FlickerSmoothing = 0.35f;
@@ -42,7 +42,7 @@ void ALightFixture::BeginPlay()
 
 	if (FlameSize.X > 0.f && FlameSize.Y > 0.f)
 	{
-		if (UMaterialInterface* FlameMaterial = LoadObject<UMaterialInterface>(nullptr, FlameMaterialPath))
+		if (UMaterialInterface* FlameMaterial = LoadObject<UMaterialInterface>(nullptr, FixtureFlameMaterialPath))
 		{
 			Flame = NewObject<UMaterialBillboardComponent>(this);
 			Flame->SetupAttachment(Mesh);

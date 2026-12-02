@@ -33,6 +33,8 @@ namespace
 		case ETest1Effect::HarvestSparks: return {8, 200.f, 420.f, 55.f, -600.f, 0.4f, 0.45f, false, TEXT("/Game/Art/Materials/MI_FX_Harvest.MI_FX_Harvest")};
 		case ETest1Effect::Explosion:     return {18, 300.f, 900.f, 180.f, -600.f, 0.6f, 0.8f, false, TEXT("/Game/Art/Materials/MI_FX_Spark.MI_FX_Spark")};
 		case ETest1Effect::HealSparkle:  return {10, 80.f, 200.f, 50.f, 250.f, 0.6f, 0.3f, false, TEXT("/Game/Art/Materials/MI_FX_Heal.MI_FX_Heal")};
+		case ETest1Effect::LightningSparks: return {9, 300.f, 650.f, 180.f, -400.f, 0.3f, 0.35f, false, TEXT("/Game/Art/Materials/MI_FX_Lightning.MI_FX_Lightning")};
+		case ETest1Effect::ManaSparkle:  return {10, 80.f, 200.f, 50.f, 250.f, 0.6f, 0.3f, false, TEXT("/Game/Art/Materials/MI_FX_Mana.MI_FX_Mana")};
 		}
 		return {0, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, false, TEXT("")};
 	}

@@ -23,7 +23,7 @@
 #include "Common/Test1Settings.h"
 #include "Engine/DataTable.h"
 #include "Items/GunTypes.h"
-#include "Resources/HealthOrb.h"
+#include "Resources/PickupOrb.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
@@ -82,6 +82,7 @@ void AEnemyBase::BeginPlay()
 	Super::BeginPlay();
 
 	Stats->OnDeath.AddDynamic(this, &AEnemyBase::HandleDeath);
+	Stats->OnEffectsChanged.AddUObject(this, &AEnemyBase::UpdateStatusVisuals);
 	CreateHealthBar();
 	SetupSprite();
 }
@@ -284,6 +285,7 @@ void AEnemyBase::FireProjectile(const FEnemyTypeRow& Type, AActor& Target, const
 
 void AEnemyBase::HandleDeath(AActor* Killer)
 {
+	UpdateStatusVisuals();   // IsDead() is true now: debuff visuals go away
 	GetWorldTimerManager().ClearTimer(AttackWindupTimerHandle);
 	GetCharacterMovement()->DisableMovement();
 	SetActorEnableCollision(false);
@@ -334,11 +336,7 @@ void AEnemyBase::UpdateDeathShrink()
 
 void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
 {
-	// Health orbs stay on the ground where the enemy fell; the player has to go get them.
-	if (Type.HealthOrbChance > 0.f && FMath::FRand() < Type.HealthOrbChance)
-	{
-		AHealthOrb::SpawnOrbs(*GetWorld(), GetActorLocation(), Type.HealthOrbCount);
-	}
+	DropOrbs(Type);
 
 	// Single player: drops always go to the player, whoever got the kill.
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
@@ -457,35 +455,72 @@ void AEnemyBase::SetupSprite()
 	SpriteHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 }
 
-void AEnemyBase::ShowBurning(float Seconds)
+// --- Status visuals ---
+
+UMaterialBillboardComponent* AEnemyBase::MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset)
 {
-	if (IsDead())
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
+	if (!Material)
 	{
-		return;
+		return nullptr;
 	}
-	if (!BurnSprite)
+	// Sized from the capsule (local space, so it follows the enemy's scale like the sprite).
+	const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	UMaterialBillboardComponent* StatusSprite = NewObject<UMaterialBillboardComponent>(this);
+	StatusSprite->SetupAttachment(GetCapsuleComponent());
+	StatusSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StatusSprite->SetCastShadow(false);
+	StatusSprite->SetRelativeLocation(FVector(0.f, 0.f, HalfHeight * HeightOffset));
+	StatusSprite->AddElement(Material, nullptr, false, HalfHeight * WidthScale, HalfHeight * HeightScale, nullptr);   // half sizes
+	StatusSprite->RegisterComponent();
+	return StatusSprite;
+}
+
+void AEnemyBase::UpdateStatusVisuals()
+{
+	// One visual per debuff; several can show at once (on fire and electrocuted).
+	const bool bAlive = !IsDead();
+	const bool bBurning = bAlive && Stats->HasActiveEffect(Test1Tags::Effect_Fire);
+	const bool bElectrocuted = bAlive && Stats->HasActiveEffect(Test1Tags::Effect_Electrocuted);
+
+	if (bBurning && !BurnSprite)
 	{
-		UMaterialInterface* BurnMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"));
-		if (!BurnMaterial)
-		{
-			return;
-		}
-		// Flames over the lower two thirds of the body, in front of the sprite.
-		const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
-		BurnSprite = NewObject<UMaterialBillboardComponent>(this);
-		BurnSprite->SetupAttachment(GetCapsuleComponent());
-		BurnSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		BurnSprite->SetCastShadow(false);
-		BurnSprite->SetRelativeLocation(FVector(0.f, 0.f, -HalfHeight * 0.35f));
-		BurnSprite->AddElement(BurnMaterial, nullptr, false, HalfHeight * 0.45f, HalfHeight * 0.65f, nullptr);
-		BurnSprite->RegisterComponent();
+		BurnSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"), 0.45f, 0.65f, -0.35f);
 	}
-	BurnSprite->SetVisibility(true);
-	GetWorldTimerManager().SetTimer(BurnTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	if (bElectrocuted && !ElectricSprite)
 	{
-		if (BurnSprite)
+		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 0.6f, 0.95f, 0.f);
+	}
+	if (BurnSprite)
+	{
+		BurnSprite->SetVisibility(bBurning);
+	}
+	if (ElectricSprite)
+	{
+		ElectricSprite->SetVisibility(bElectrocuted);
+	}
+}
+
+void AEnemyBase::DropOrbs(const FEnemyTypeRow& Type)
+{
+	// Orbs stay on the ground where the enemy fell; the player has to go get them. The player's
+	// Stat.OrbDropChance / Stat.OrbDropCount (scoped by orb tag and enemy type) are added on top:
+	// that is how the Mage and the mana talent get better mana orb drops.
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
+	for (const FOrbDrop& Drop : Type.OrbDrops)
+	{
+		FGameplayTagContainer Context(Drop.OrbTag);
+		if (Type.TypeTag.IsValid())
 		{
-			BurnSprite->SetVisibility(false);
+			Context.AddTag(Type.TypeTag);
 		}
-	}), Seconds, false);
+		const float Chance = PlayerStats ? PlayerStats->ApplyModifiers(Test1Tags::Stat_OrbDropChance, Drop.Chance, Context) : Drop.Chance;
+		if (FMath::FRand() >= Chance)
+		{
+			continue;
+		}
+		const float Count = PlayerStats ? PlayerStats->ApplyModifiers(Test1Tags::Stat_OrbDropCount, static_cast<float>(Drop.Count), Context) : Drop.Count;
+		APickupOrb::SpawnOrbs(*GetWorld(), GetActorLocation(), Drop.OrbTag, FMath::Max(1, FMath::RoundToInt(Count)));
+	}
 }

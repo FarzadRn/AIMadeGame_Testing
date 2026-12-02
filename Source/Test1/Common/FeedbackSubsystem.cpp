@@ -22,7 +22,6 @@ namespace
 	/** Sounds fade out over this distance (start fading past the inner radius). */
 	constexpr float SoundInnerRadiusCm = 400.f;
 	constexpr float SoundFalloffCm = 4000.f;
-	constexpr float BurningShowSeconds = 1.2f;
 
 	/** Minimum time between two plays of the same sound, so bursts don't stack up. */
 	float GetMinInterval(FName SoundName)
@@ -149,10 +148,6 @@ void UFeedbackSubsystem::HandleDamageDealt(const UStatsComponent* Target, const 
 
 	if (AEnemyBase* Enemy = Cast<AEnemyBase>(Owner))
 	{
-		if (DamageInfo.SourceTag.MatchesTag(Test1Tags::Effect_Fire))
-		{
-			Enemy->ShowBurning(BurningShowSeconds);
-		}
 		if (bDied)
 		{
 			PlaySound(ETest1Sound::EnemyDeath, Center, true);

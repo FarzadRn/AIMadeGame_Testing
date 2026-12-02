@@ -6,8 +6,9 @@
 // - Fire modes: Hitscan (pistol, Uzi), Cone (flamethrower: every visible enemy in the cone, sets
 //   them burning via HitEffects), Rocket (RPG: a projectile that explodes, damage falls off to
 //   ExplosionEdgeDamage at the blast edge). No gun ever damages resource nodes (only the pickaxe).
-// - FGunUpgradeRow (DT_GunUpgrades): an upgrade in the Defense Workshop's Guns tab. Its stat
-//   modifiers (scope them to the gun's tag) last only for the match.
+// - FGunUpgradeRow (DT_GunUpgrades): an upgrade in the Defense Workshop's Guns tab (Spells tab for
+//   the Mage: rows whose WeaponTag is a Spell.* tag). Its stat modifiers (scope them to that tag)
+//   last only for the match.
 
 #pragma once
 
@@ -16,6 +17,7 @@
 #include "GameplayTagContainer.h"
 #include "Resources/ResourceCost.h"
 #include "Stats/StatTypes.h"
+#include "Combat/ExplosiveProjectile.h"
 class UStaticMesh;
 
 #include "GunTypes.generated.h"
@@ -108,6 +110,10 @@ struct TEST1_API FGunRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (ClampMin = "0", ClampMax = "1", EditCondition = "FireMode == EGunFireMode::Rocket"))
 	float ExplosionEdgeDamage = 0.4f;
 
+	/** Rocket: how the projectile looks and sounds (defaults: the RPG rocket). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire mode", meta = (EditCondition = "FireMode == EGunFireMode::Rocket"))
+	FExplosiveProjectileLook ProjectileLook;
+
 	/** Ammo given by one "Ammo" enemy drop when this is the owned gun picked (min, max). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drops", meta = (ClampMin = "0"))
 	int32 AmmoDropMin = 5;
@@ -121,9 +127,10 @@ struct TEST1_API FGunUpgradeRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** Shown once this gun has been crafted. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (Categories = "Weapon.Gun"))
-	FGameplayTag GunTag;
+	/** The gun or spell it upgrades. Shown once that gun has been crafted / that spell is known.
+	 *  Its modifiers should be scoped to this tag. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (Categories = "Weapon.Gun,Spell"))
+	FGameplayTag WeaponTag;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
 	FText DisplayName;

@@ -1,6 +1,7 @@
 // DamageEffectTypes.h
 // Data for the generic damage-over-time system (bleed, poison, fire...).
-// Each effect is one row in a Data Table using FDamageOverTimeRow. Melee on-hit effects,
+// Each effect is one row in a Data Table using FDamageOverTimeRow. An effect can also be a pure debuff
+// (0 damage per second) that makes the target take more damage (DamageTakenBonus, e.g. Electrocuted). Melee on-hit effects,
 // the spike trap and the flame tower all apply these rows to a target's UStatsComponent,
 // which runs the effect. A new effect = a new row, no code.
 
@@ -49,4 +50,9 @@ struct FDamageOverTimeRow : public FTableRowBase
 	/** Only used with StackIntensity. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect", meta = (ClampMin = "1", EditCondition = "Stacking == EDamageEffectStacking::StackIntensity"))
 	int32 MaxStacks = 1;
+
+	/** While active, the target takes this much more damage from all sources (0.25 = +25%; debuffs
+	 *  like Electrocuted). Several different effects add up; one effect never counts twice. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect", meta = (ClampMin = "0"))
+	float DamageTakenBonus = 0.f;
 };

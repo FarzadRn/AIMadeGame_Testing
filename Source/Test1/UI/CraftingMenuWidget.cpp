@@ -12,6 +12,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/WidgetSwitcher.h"
 #include "Player/MatchPlayerController.h"
+#include "Player/PlayerCharacter.h"
 #include "Resources/ResourcesComponent.h"
 
 namespace
@@ -58,8 +59,9 @@ void UCraftingMenuWidget::BuildLayout()
 	AddToVerticalBox(Box, ResourcesText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 12.f));
 
 	Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
-	// Tabs are only shown in the Defense Workshop: Guns (gun upgrades) and Buildables.
+	// Tabs are only shown in the Defense Workshop: Guns (gun upgrades; Spells for a Mage) and Buildables.
 	UButton* CraftTabButton = MakeButton(TEXT("Guns"));
+	FirstTabLabel = Cast<UTextBlock>(CraftTabButton->GetChildAt(0));
 	UButton* UpgradesTabButton = MakeButton(TEXT("Buildables"));
 	CraftTabButton->OnClicked.AddDynamic(this, &UCraftingMenuWidget::HandleCraftTabClicked);
 	UpgradesTabButton->OnClicked.AddDynamic(this, &UCraftingMenuWidget::HandleUpgradesTabClicked);
@@ -100,6 +102,12 @@ void UCraftingMenuWidget::NativeConstruct()
 	const bool bWorkshop = Mode == ECraftingMenuMode::DefenseWorkshop;
 	TitleText->SetText(FText::FromString(bWorkshop ? TEXT("Defense workshop") : TEXT("Crafting table")));
 	Tabs->SetVisibility(bWorkshop ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	const APlayerCharacter* Player = Cast<APlayerCharacter>(GetOwningPlayerPawn());
+	const bool bMage = Player && Player->IsMage();
+	if (FirstTabLabel)
+	{
+		FirstTabLabel->SetText(FText::FromString(bMage ? TEXT("Spells") : TEXT("Guns")));
+	}
 	TabSwitcher->SetActiveWidgetIndex(0);
 	LastCardsSignature.Reset();
 	Rebuild();
