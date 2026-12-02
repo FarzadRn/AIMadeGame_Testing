@@ -3,6 +3,7 @@
 // brazier, lantern), an animated flame sprite and a warm point light that flickers a tiny bit.
 // Placed by Scripts/build_lighting.py; move, copy or delete them freely in the editor.
 // The flame uses /Game/Art/Materials/MI_FX_Burn. Only a few fixtures should cast shadows (cost).
+// Fixtures with BurnDamagePerSecond > 0 (braziers) hurt the player standing on them (fire damage).
 
 #pragma once
 
@@ -40,12 +41,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Light Fixture", meta = (ClampMin = "0", ClampMax = "0.5"))
 	float FlickerAmount = 0.05f;
 
+	/** Fire damage per second to the player standing on this fixture (braziers). 0 = safe to stand on. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Light Fixture", meta = (ClampMin = "0"))
+	float BurnDamagePerSecond = 0.f;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 
 private:
 	void Flicker();
+	/** Burns the player if they stand on the mesh. */
+	void CheckStandingPlayer();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialBillboardComponent> Flame;
@@ -54,4 +61,5 @@ private:
 	float FlickerTarget = 1.f;
 	float FlickerCurrent = 1.f;
 	FTimerHandle FlickerTimerHandle;
+	FTimerHandle BurnTimerHandle;
 };

@@ -22,10 +22,10 @@ FOG_DENSITY = 0.012
 FOG_FALLOFF = 0.06
 FOG_COLOR = (0.06, 0.04, 0.025)
 WARM = (1.0, 0.62, 0.32)
-BRIGHTNESS = 0.6               # every light below is scaled by this (designer: "all lights dimmer")
-FILL = {"candelas": 90.0, "radius": 6000.0, "color": (1.0, 0.78, 0.55)}
+BRIGHTNESS = 0.3               # every light below is scaled by this (designer, twice: "all lights dimmer")
+FILL = {"candelas": 45.0, "radius": 6000.0, "color": (1.0, 0.78, 0.55)}
 TORCH = {"candelas": 18.0, "radius": 900.0, "flame": (24.0, 36.0), "offset": (26.0, 0.0, 42.0)}
-BRAZIER = {"candelas": 45.0, "radius": 1500.0, "flame": (55.0, 70.0), "offset": (0.0, 0.0, 125.0)}
+BRAZIER = {"candelas": 45.0, "radius": 1500.0, "flame": (55.0, 70.0), "offset": (0.0, 0.0, 125.0), "burn": 15.0}
 LANTERN = {"candelas": 12.0, "radius": 700.0, "flame": (12.0, 18.0), "offset": (0.0, 0.0, -110.0)}
 LAVA_LIGHT = {"candelas": 60.0, "radius": 1800.0, "color": (1.0, 0.35, 0.08)}
 FURNACE_LIGHT = {"candelas": 40.0, "radius": 1200.0, "color": (1.0, 0.45, 0.15)}
@@ -59,6 +59,7 @@ def fixture(kind, label, x, y, z, yaw=0.0, shadows=False):
     actor.set_editor_property("flame_size", unreal.Vector2D(*preset["flame"]))
     actor.set_editor_property("flame_offset", offset)
     actor.set_editor_property("flicker_amount", 0.05)
+    actor.set_editor_property("burn_damage_per_second", preset.get("burn", 0.0))   # standing on a brazier burns
     light = actor.get_editor_property("light")
     light.set_editor_property("relative_location", offset)
     set_light(light, preset["candelas"], preset["radius"], WARM, shadows)

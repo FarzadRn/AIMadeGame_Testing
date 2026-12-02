@@ -1,9 +1,14 @@
 #include "Match/LightFixture.h"
 
+#include "Common/Test1GameplayTags.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
+#include "Stats/StatsComponent.h"
+#include "Stats/StatTypes.h"
 #include "TimerManager.h"
 
 namespace
@@ -12,6 +17,7 @@ namespace
 	constexpr float FlickerIntervalSeconds = 0.06f;
 	/** How quickly the brightness follows a new random target (0..1 per step): soft, not strobing. */
 	constexpr float FlickerSmoothing = 0.35f;
+	constexpr float FixtureBurnCheckSeconds = 0.25f;
 }
 
 ALightFixture::ALightFixture()
@@ -61,6 +67,29 @@ void ALightFixture::BeginPlay()
 		GetWorldTimerManager().SetTimer(FlickerTimerHandle, this, &ALightFixture::Flicker, FlickerIntervalSeconds, true,
 			FMath::FRandRange(0.f, FlickerIntervalSeconds));
 	}
+	if (BurnDamagePerSecond > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(BurnTimerHandle, this, &ALightFixture::CheckStandingPlayer, FixtureBurnCheckSeconds, true);
+	}
+}
+
+void ALightFixture::CheckStandingPlayer()
+{
+	const ACharacter* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
+	if (!Player || Player->GetMovementBaseObject() != Mesh)
+	{
+		return;
+	}
+	UStatsComponent* Stats = Player->FindComponentByClass<UStatsComponent>();
+	if (!Stats || Stats->IsDead())
+	{
+		return;
+	}
+	FDamageInfo Damage;
+	Damage.Amount = BurnDamagePerSecond * FixtureBurnCheckSeconds;
+	Damage.DamageInstigator = this;
+	Damage.SourceTag = Test1Tags::Effect_Fire;
+	Stats->ApplyDamage(Damage);
 }
 
 void ALightFixture::Flicker()

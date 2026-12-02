@@ -32,6 +32,7 @@
 class APawn;
 class UMaterialInterface;
 class UMaterialBillboardComponent;
+class UPointLightComponent;
 class UCapsuleComponent;
 class UMaterialInstanceDynamic;
 class UStatsComponent;
@@ -152,6 +153,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialBillboardComponent> ElectricSprite;
+
+	/** Blue light on an electrocuted enemy, so the debuff is easy to see in the dark. */
+	UPROPERTY(Transient)
+	TObjectPtr<UPointLightComponent> ElectricGlow;
 
 	/** Shows or hides the debuff visuals to match the active effects (on fire, electrocuted). */
 	void UpdateStatusVisuals();

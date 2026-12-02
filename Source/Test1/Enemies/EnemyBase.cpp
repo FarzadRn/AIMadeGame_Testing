@@ -8,6 +8,7 @@
 #include "Common/GameEventsSubsystem.h"
 #include "Components/MeshComponent.h"
 #include "Components/MaterialBillboardComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/WidgetComponent.h"
@@ -31,6 +32,8 @@
 namespace
 {
 	constexpr float DeathShrinkSeconds = 0.15f;
+	constexpr float ElectricGlowCandelas = 40.f;   // electrocuted enemies glow blue
+	constexpr float ElectricGlowRadiusCm = 350.f;
 	constexpr float DeathShrinkStepSeconds = 1.f / 60.f;
 }
 
@@ -489,7 +492,23 @@ void AEnemyBase::UpdateStatusVisuals()
 	}
 	if (bElectrocuted && !ElectricSprite)
 	{
-		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 0.6f, 0.95f, 0.f);
+		// Wider and taller than the enemy, so the sparks show around its whole outline.
+		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 1.25f, 1.45f, 0.1f);
+	}
+	if (bElectrocuted && !ElectricGlow)
+	{
+		ElectricGlow = NewObject<UPointLightComponent>(this);
+		ElectricGlow->SetupAttachment(GetCapsuleComponent());
+		ElectricGlow->SetIntensityUnits(ELightUnits::Candelas);
+		ElectricGlow->SetIntensity(ElectricGlowCandelas);
+		ElectricGlow->SetAttenuationRadius(ElectricGlowRadiusCm);
+		ElectricGlow->SetLightColor(FLinearColor(0.45f, 0.65f, 1.f));
+		ElectricGlow->SetCastShadows(false);
+		ElectricGlow->RegisterComponent();
+	}
+	if (ElectricGlow)
+	{
+		ElectricGlow->SetVisibility(bElectrocuted);
 	}
 	if (BurnSprite)
 	{

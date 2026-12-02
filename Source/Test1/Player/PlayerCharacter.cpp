@@ -58,8 +58,8 @@ namespace
 	constexpr float StaffFlareSeconds = 0.15f;
 	const TCHAR* StaffMeshPath = TEXT("/Game/Art/Meshes/SM_Staff.SM_Staff");
 	const TCHAR* StaffGlowMaterialPath = TEXT("/Game/Art/Materials/MI_FX_StaffGlow.MI_FX_StaffGlow");
-	constexpr float PlayerGlowCandelas = 4.f;
-	constexpr float PlayerGlowRadiusCm = 600.f;
+	constexpr float PlayerGlowCandelas = 0.8f;   // barely there: the ruins are meant to be dark
+	constexpr float PlayerGlowRadiusCm = 400.f;
 }
 
 APlayerCharacter::APlayerCharacter()
