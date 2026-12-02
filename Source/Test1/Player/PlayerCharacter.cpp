@@ -61,6 +61,10 @@ namespace
 	const TCHAR* StaffGlowMaterialPath = TEXT("/Game/Art/Materials/MI_FX_StaffGlow.MI_FX_StaffGlow");
 	constexpr float PlayerGlowCandelas = 0.27f;   // barely there: the ruins are meant to be dark
 	constexpr float PlayerGlowRadiusCm = 600.f;
+	// What teammates see of a player in co-op (grey-box): an iron cylinder the size of the capsule.
+	const FVector PlayerBodyScale(0.8f, 0.8f, 1.9f);
+	const TCHAR* PlayerBodyMeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* PlayerBodyMaterialPath = TEXT("/Game/Art/Materials/MI_Iron.MI_Iron");
 }
 
 APlayerCharacter::APlayerCharacter()
@@ -82,6 +86,7 @@ APlayerCharacter::APlayerCharacter()
 	GunViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunViewMesh->SetCastShadow(false);
 	GunViewMesh->SetVisibility(false);
+	GunViewMesh->SetOnlyOwnerSee(true);
 
 	GunMuzzleFlash = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunMuzzleFlash"));
 	GunMuzzleFlash->SetupAttachment(GunViewMesh);
@@ -90,6 +95,7 @@ APlayerCharacter::APlayerCharacter()
 	GunMuzzleFlash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunMuzzleFlash->SetCastShadow(false);
 	GunMuzzleFlash->SetVisibility(false);
+	GunMuzzleFlash->SetOnlyOwnerSee(true);
 
 	GunFlame = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GunFlame"));
 	GunFlame->SetupAttachment(GunViewMesh);
@@ -98,6 +104,7 @@ APlayerCharacter::APlayerCharacter()
 	GunFlame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GunFlame->SetCastShadow(false);
 	GunFlame->SetVisibility(false);
+	GunFlame->SetOnlyOwnerSee(true);
 
 	StaffViewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaffViewMesh"));
 	StaffViewMesh->SetupAttachment(FirstPersonCamera);
@@ -105,6 +112,14 @@ APlayerCharacter::APlayerCharacter()
 	StaffViewMesh->SetRelativeRotation(StaffViewRotation);
 	StaffViewMesh->SetRelativeScale3D(FVector(StaffViewScale));
 	StaffViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StaffViewMesh->SetOnlyOwnerSee(true);
+
+	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyMesh"));
+	BodyMesh->SetupAttachment(GetCapsuleComponent());
+	BodyMesh->SetRelativeScale3D(PlayerBodyScale);
+	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BodyMesh->SetCanEverAffectNavigation(false);
+	BodyMesh->SetOwnerNoSee(true);
 	StaffViewMesh->SetCastShadow(false);
 	StaffViewMesh->SetVisibility(false);
 
@@ -113,6 +128,7 @@ APlayerCharacter::APlayerCharacter()
 	StaffTipGlow->SetRelativeLocation(StaffTip);
 	StaffTipGlow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StaffTipGlow->SetCastShadow(false);
+	StaffTipGlow->SetOnlyOwnerSee(true);
 	StaffTipGlow->SetVisibility(false);
 
 	StaffTipLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StaffTipLight"));
@@ -156,12 +172,24 @@ APlayerCharacter::APlayerCharacter()
 void APlayerCharacter::BeginPlay()
 {
 	// Talents first: stat modifiers must be in place before the Stats component fills health to max.
-	if (const UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	// Only the game of the player this character belongs to knows their save (the owner is set at
+	// spawn, see AMatchGameMode). A co-op client also sends it to the server.
+	const APlayerController* OwningController = Cast<APlayerController>(GetOwner());
+	const UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr;
+	if (Meta && OwningController && OwningController->IsLocalController())
 	{
 		Meta->ApplyTalents(*this);
+		bLoadoutApplied = true;
+		if (!HasAuthority())
+		{
+			ServerApplyLoadout(Meta->MakeLoadout());
+		}
 	}
 
 	Super::BeginPlay();
+
+	BodyMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, PlayerBodyMeshPath));
+	BodyMesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, PlayerBodyMaterialPath));
 
 	StatsComponent->OnStatsChanged.AddDynamic(this, &APlayerCharacter::RefreshMovementSpeed);
 	RangedAttackComponent->OnRangedStateChanged.AddDynamic(this, &APlayerCharacter::RefreshGunViewMesh);
@@ -311,13 +339,104 @@ void APlayerCharacter::HandleLookInput(const FInputActionValue& Value)
 
 void APlayerCharacter::HandleSprintStarted()
 {
-	bIsSprinting = true;
-	RefreshMovementSpeed();
+	RunCombatAction(EPlayerCombatAction::StartSprint);
 }
 
 void APlayerCharacter::HandleSprintStopped()
 {
-	bIsSprinting = false;
+	RunCombatAction(EPlayerCombatAction::StopSprint);
+}
+
+// --- Co-op: combat runs on the server ---
+
+void APlayerCharacter::RunCombatAction(EPlayerCombatAction Action, int32 Value)
+{
+	if (HasAuthority())
+	{
+		ExecuteCombatAction(Action, Value);
+		return;
+	}
+	ServerCombatAction(Action, Value);
+	if (Action == EPlayerCombatAction::StartSprint || Action == EPlayerCombatAction::StopSprint)
+	{
+		ExecuteCombatAction(Action, Value);   // same speed on both sides, or movement corrections jitter
+	}
+}
+
+void APlayerCharacter::ServerCombatAction_Implementation(EPlayerCombatAction Action, int32 Value)
+{
+	if (!StatsComponent->IsDead())
+	{
+		ExecuteCombatAction(Action, Value);
+	}
+}
+
+void APlayerCharacter::ExecuteCombatAction(EPlayerCombatAction Action, int32 Value)
+{
+	switch (Action)
+	{
+	case EPlayerCombatAction::StartMelee:
+		RangedAttackComponent->CancelReload();
+		MeleeAttackComponent->StartAttacking();
+		break;
+	case EPlayerCombatAction::StopMelee:
+		MeleeAttackComponent->StopAttacking();
+		break;
+	case EPlayerCombatAction::StartRanged:
+		if (IsMage())
+		{
+			SpellCasterComponent->StartCasting();
+		}
+		else
+		{
+			RangedAttackComponent->StartFiring();
+		}
+		break;
+	case EPlayerCombatAction::StopRanged:
+		RangedAttackComponent->StopFiring();
+		SpellCasterComponent->StopCasting();
+		break;
+	case EPlayerCombatAction::Reload:
+		RangedAttackComponent->Reload();
+		break;
+	case EPlayerCombatAction::SelectSlot:
+		if (IsMage())
+		{
+			SpellCasterComponent->SelectSlot(Value);
+		}
+		else
+		{
+			RangedAttackComponent->SelectSlot(Value);
+		}
+		break;
+	case EPlayerCombatAction::Cycle:
+		if (IsMage())
+		{
+			SpellCasterComponent->CycleSpell(Value > 0 ? 1 : -1);
+		}
+		else
+		{
+			RangedAttackComponent->CycleGun(Value > 0 ? 1 : -1);
+		}
+		break;
+	case EPlayerCombatAction::StartSprint:
+	case EPlayerCombatAction::StopSprint:
+		bIsSprinting = Action == EPlayerCombatAction::StartSprint;
+		RefreshMovementSpeed();
+		break;
+	}
+}
+
+void APlayerCharacter::ServerApplyLoadout_Implementation(const FPlayerLoadout& Loadout)
+{
+	const UMetaProgressionSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr;
+	if (bLoadoutApplied || !Meta)
+	{
+		return;
+	}
+	bLoadoutApplied = true;
+	Meta->ApplyLoadout(*this, Loadout);
+	StatsComponent->RefillHealthAndMana();   // max health and mana may have grown
 	RefreshMovementSpeed();
 }
 
@@ -326,7 +445,7 @@ void APlayerCharacter::SetInputBlockedByMenu(bool bBlocked)
 	bInputBlockedByMenu = bBlocked;
 	if (bBlocked)
 	{
-		MeleeAttackComponent->StopAttacking();
+		RunCombatAction(EPlayerCombatAction::StopMelee);
 		StopRangedAttacks();
 		BuildComponent->ExitBuildMode();
 	}
@@ -334,8 +453,7 @@ void APlayerCharacter::SetInputBlockedByMenu(bool bBlocked)
 
 void APlayerCharacter::StopRangedAttacks()
 {
-	RangedAttackComponent->StopFiring();
-	SpellCasterComponent->StopCasting();
+	RunCombatAction(EPlayerCombatAction::StopRanged);
 }
 
 bool APlayerCharacter::IsMage() const
@@ -359,13 +477,12 @@ void APlayerCharacter::HandleMeleeAttackStarted()
 		BuildComponent->TryPlaceSelected();
 		return;
 	}
-	RangedAttackComponent->CancelReload();
-	MeleeAttackComponent->StartAttacking();
+	RunCombatAction(EPlayerCombatAction::StartMelee);
 }
 
 void APlayerCharacter::HandleMeleeAttackStopped()
 {
-	MeleeAttackComponent->StopAttacking();
+	RunCombatAction(EPlayerCombatAction::StopMelee);
 }
 
 void APlayerCharacter::HandleRangedAttackStarted()
@@ -379,14 +496,7 @@ void APlayerCharacter::HandleRangedAttackStarted()
 		BuildComponent->ExitBuildMode();
 		return;
 	}
-	if (IsMage())
-	{
-		SpellCasterComponent->StartCasting();
-	}
-	else
-	{
-		RangedAttackComponent->StartFiring();
-	}
+	RunCombatAction(EPlayerCombatAction::StartRanged);
 }
 
 void APlayerCharacter::HandleRangedAttackStopped()
@@ -396,17 +506,9 @@ void APlayerCharacter::HandleRangedAttackStopped()
 
 void APlayerCharacter::HandleGunSlotPressed(int32 SlotNumber)
 {
-	if (bInputBlockedByMenu)
+	if (!bInputBlockedByMenu)
 	{
-		return;
-	}
-	if (IsMage())
-	{
-		SpellCasterComponent->SelectSlot(SlotNumber);
-	}
-	else
-	{
-		RangedAttackComponent->SelectSlot(SlotNumber);
+		RunCombatAction(EPlayerCombatAction::SelectSlot, SlotNumber);
 	}
 }
 
@@ -422,7 +524,7 @@ void APlayerCharacter::HandleBuildPressed()
 		return;
 	}
 
-	MeleeAttackComponent->StopAttacking();
+	RunCombatAction(EPlayerCombatAction::StopMelee);
 	StopRangedAttacks();
 	if (!BuildComponent->EnterBuildMode())
 	{
@@ -446,7 +548,7 @@ void APlayerCharacter::HandleRotatePressed()
 	}
 	else
 	{
-		RangedAttackComponent->Reload();
+		RunCombatAction(EPlayerCombatAction::Reload);
 	}
 }
 
@@ -471,13 +573,9 @@ void APlayerCharacter::HandleCycleInput(const FInputActionValue& Value)
 	{
 		BuildComponent->CycleSelection(Direction);
 	}
-	else if (IsMage())
-	{
-		SpellCasterComponent->CycleSpell(Direction);
-	}
 	else
 	{
-		RangedAttackComponent->CycleGun(Direction);
+		RunCombatAction(EPlayerCombatAction::Cycle, Direction);
 	}
 }
 
@@ -542,8 +640,12 @@ void APlayerCharacter::RefreshMovementSpeed()
 
 void APlayerCharacter::HandleDeath(AActor* Killer)
 {
-	MeleeAttackComponent->StopAttacking();
-	StopRangedAttacks();
+	// Runs on the server and, through replication, on the owning client.
+	if (HasAuthority())
+	{
+		ExecuteCombatAction(EPlayerCombatAction::StopMelee, 0);
+		ExecuteCombatAction(EPlayerCombatAction::StopRanged, 0);
+	}
 	BuildComponent->ExitBuildMode();
 	GetCharacterMovement()->DisableMovement();
 

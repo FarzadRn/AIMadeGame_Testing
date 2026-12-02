@@ -79,6 +79,7 @@ APawn* AMatchGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer
 	{
 		return Super::SpawnDefaultPawnFor_Implementation(NewPlayer, StartSpot);
 	}
+	// Players 2-4 stand next to the first.
 
 	// The map has one PlayerStart; each extra player takes the next free place around it.
 	int32 PlayersAlreadyIn = 0;
@@ -94,7 +95,13 @@ APawn* AMatchGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer
 	const FVector Offset = Directions[PlayersAlreadyIn % UE_ARRAY_COUNT(Directions)] * ExtraPlayerSpawnOffsetCm;
 	const FTransform SpawnTransform(Start.GetRotation(), Start.GetLocation() + Offset);
 	UE_LOG(LogTest1, Log, TEXT("Player %d (%s) spawns at %s."), PlayersAlreadyIn + 1, *GetNameSafe(NewPlayer), *SpawnTransform.GetLocation().ToCompactString());
-	return SpawnDefaultPawnAtTransform(NewPlayer, SpawnTransform);
+	// The controller owns its pawn from the start, so the pawn knows at BeginPlay whose save to use.
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = NewPlayer;
+	SpawnParams.Instigator = GetInstigator();
+	SpawnParams.ObjectFlags |= RF_Transient;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	return GetWorld()->SpawnActor<APawn>(GetDefaultPawnClassForController(NewPlayer), SpawnTransform, SpawnParams);
 }
 
 // --- Queries ---

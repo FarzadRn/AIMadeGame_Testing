@@ -16,6 +16,8 @@
 // - Sounds: shot, reload start and end (UFeedbackSubsystem). OnShotFired tells the player (muzzle
 //   flash) and the HUD (hit marker) about each shot.
 // - Test1.DrawAttacks draws each shot.
+// - Co-op: firing/casting runs on the server (the player character sends the input there); the
+//   selection and magazine state replicate to the owning client, and it is told about each shot/cast.
 
 #pragma once
 
@@ -30,6 +32,19 @@ class UStatsComponent;
 struct FGunRow;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRangedStateChangedSignature);
+
+/** Rounds in one gun's magazine (an array entry, so it can replicate). */
+USTRUCT()
+struct FGunMagazine
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName GunRow;
+
+	UPROPERTY()
+	int32 Rounds = 0;
+};
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnShotFiredNative, bool /*bHitEnemy*/);
 
 UCLASS(ClassGroup = (Test1), meta = (BlueprintSpawnableComponent))
@@ -86,11 +101,28 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Ranged")
 	FOnRangedStateChangedSignature OnRangedStateChanged;
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	/** Co-op: the server tells the owning client about each shot (muzzle flash, hit marker, bloom). */
+	UFUNCTION(Client, Unreliable)
+	void ClientShotFired(bool bHitSomething, float NewBloomDegrees);
+
+	void NotifyShotFired(bool bHitSomething);
+
+	UFUNCTION()
+	void OnRep_RangedState();
+
+	UFUNCTION()
+	void OnRep_Reloading();
+
+	/** The magazine of a gun (added empty if missing). */
+	int32& FindOrAddRounds(FName GunRow);
+
 	void TryFire();
 	void FireShot(const FGunRow& Gun);
 	void FinishReload();
@@ -116,15 +148,20 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCraftingComponent> OwnerCrafting;
 
+	// Selection, magazines and reload replicate to the owning client (co-op HUD); firing runs on the server.
+	UPROPERTY(ReplicatedUsing = OnRep_RangedState)
 	FName SelectedGunRow;
 
-	/** Gun row name -> rounds in its magazine. */
-	TMap<FName, int32> LoadedRounds;
+	UPROPERTY(ReplicatedUsing = OnRep_RangedState)
+	TArray<FGunMagazine> Magazines;
 
 	bool bWantsToFire = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Reloading)
 	bool bReloading = false;
 	double NextShotAllowedTime = 0.0;
 	double ReloadStartTime = 0.0;
+	UPROPERTY(Replicated)
 	float ReloadDurationSeconds = 0.f;
 	float BloomDegrees = 0.f;
 	double BloomTime = 0.0;

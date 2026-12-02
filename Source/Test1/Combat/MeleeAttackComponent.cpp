@@ -102,7 +102,7 @@ void UMeleeAttackComponent::PerformSwing(const FMeleeFormRow& Form)
 {
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySound(ETest1Sound::MeleeSwing);
+		Feedback->PlaySound(ETest1Sound::MeleeSwing, FVector::ZeroVector, false, GetOwner());
 	}
 
 	TArray<UStatsComponent*> Targets;

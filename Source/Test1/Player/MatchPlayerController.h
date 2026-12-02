@@ -22,6 +22,7 @@ class UEndScreenWidget;
 class UInputAction;
 class UInputMappingContext;
 class UMatchHUDWidget;
+class UNetRelayComponent;
 class UPauseMenuWidget;
 
 UCLASS()
@@ -52,6 +53,10 @@ protected:
 	virtual void SetupInputComponent() override;
 
 private:
+	/** Co-op: the server sends this player's sounds, effects and shot visuals through it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UNetRelayComponent> NetRelay;
+
 	void CreateMenuInput();
 	void TogglePauseMenu();
 	/** Pause menu and end screen: stops time and applies menu input. */

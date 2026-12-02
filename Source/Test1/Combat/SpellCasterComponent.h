@@ -13,6 +13,8 @@
 // - Chain Lightning: instant. Hits what the crosshair points at, then jumps to the closest unhit
 //   enemy in sight within the jump range, losing ChainDamageFalloff per jump. ALightningBolt draws it.
 // - Never resource nodes (only the pickaxe harvests); no friendly fire.
+// - Co-op: firing/casting runs on the server (the player character sends the input there); the
+//   selection and magazine state replicate to the owning client, and it is told about each shot/cast.
 
 #pragma once
 
@@ -62,11 +64,23 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Spells")
 	FOnSpellStateChangedSignature OnSpellStateChanged;
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	/** Co-op: the server tells the owning client about each cast (staff flare). */
+	UFUNCTION(Client, Unreliable)
+	void ClientSpellCast(FName SpellRow);
+
+	UFUNCTION()
+	void OnRep_SelectedSpellRow();
+
+	/** The selected row, or the first known spell if nothing was selected yet (None without spells). */
+	FName GetSelectedSpellRow() const;
+
 	void TryCast();
 	void CastSpell(const FSpellRow& Spell);
 	void CastFireball(const FSpellRow& Spell, const FVector& EyeLocation, const FVector& AimDirection);
@@ -86,6 +100,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStatsComponent> OwnerStats;
 
+	/** Replicates to the owning client (co-op HUD); casting runs on the server. */
+	UPROPERTY(ReplicatedUsing = OnRep_SelectedSpellRow)
 	FName SelectedSpellRow;
 	bool bWantsToCast = false;
 	double NextCastAllowedTime = 0.0;

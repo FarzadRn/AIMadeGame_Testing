@@ -253,7 +253,7 @@ void APickupOrb::Arrive()
 		}
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
-			Feedback->PlaySoundByName(Type->PickupSound);
+			Feedback->PlaySoundByName(Type->PickupSound, FVector::ZeroVector, false, 1.f, Player);
 			Feedback->SpawnEffect(Type->SparkleEffect, Player->GetActorLocation());
 		}
 	}

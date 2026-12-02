@@ -55,6 +55,12 @@ APawn* Test1Players::FindNearestLivingPlayer(const UObject* WorldContext, const 
 	return Nearest;
 }
 
+bool Test1Players::IsRemotelyControlled(const AActor* Actor)
+{
+	const APawn* Pawn = Cast<APawn>(Actor);
+	return Pawn && Pawn->HasAuthority() && Pawn->IsPlayerControlled() && !Pawn->IsLocallyControlled();
+}
+
 APawn* Test1Players::GetResponsiblePlayer(const AActor* Actor)
 {
 	for (int32 Depth = 0; Actor && Depth < MaxOwnerChainDepth; ++Depth)

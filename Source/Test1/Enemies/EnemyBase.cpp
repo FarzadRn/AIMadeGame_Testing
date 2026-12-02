@@ -28,6 +28,7 @@
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
@@ -66,6 +67,13 @@ AEnemyBase::AEnemyBase()
 	SpriteHitbox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
+void AEnemyBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AEnemyBase, EnemyType, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AEnemyBase, WaveNumber, COND_InitialOnly);
+}
+
 void AEnemyBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
@@ -89,6 +97,12 @@ void AEnemyBase::BeginPlay()
 	Stats->OnEffectsChanged.AddUObject(this, &AEnemyBase::UpdateStatusVisuals);
 	CreateHealthBar();
 	SetupSprite();
+
+	// Co-op client: the spawner set the wave glow on the server's copy only.
+	if (!HasAuthority() && IsWaveEnemy())
+	{
+		ApplyWaveOverlay(nullptr);
+	}
 }
 
 void AEnemyBase::CreateHealthBar()
@@ -336,7 +350,7 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 	}
 
 	const FEnemyTypeRow* Type = GetEnemyType();
-	if (Type)
+	if (Type && HasAuthority())
 	{
 		// Drops use the stats of the player who got the kill (a turret's kill counts for its placer);
 		// kills by no player (lava) go to the nearest one.
@@ -344,7 +358,10 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 		GrantDrops(*Type, KillerPlayer ? KillerPlayer : Test1Players::FindNearestLivingPlayer(this, GetActorLocation()));
 	}
 
-	OnEnemyDied.Broadcast(this);
+	if (HasAuthority())
+	{
+		OnEnemyDied.Broadcast(this);
+	}
 	OnDied(Killer);
 
 	DeathStartScale = GetActorScale3D().X;
@@ -352,7 +369,10 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 	DeathShrinkElapsed = 0.f;
 	GetWorldTimerManager().SetTimer(DeathShrinkTimerHandle, this, &AEnemyBase::UpdateDeathShrink, DeathShrinkStepSeconds, true);
 
-	SetLifeSpan(DeathShrinkSeconds + FMath::Max(Type ? Type->CorpseSeconds : 2.f, 0.f) + 0.01f);
+	if (HasAuthority())
+	{
+		SetLifeSpan(DeathShrinkSeconds + FMath::Max(Type ? Type->CorpseSeconds : 2.f, 0.f) + 0.01f);
+	}
 }
 
 void AEnemyBase::UpdateDeathShrink()

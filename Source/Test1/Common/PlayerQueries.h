@@ -27,4 +27,7 @@ namespace Test1Players
 	 * (a building they placed, a projectile they fired, a turret's shot). Null if no player.
 	 */
 	APawn* GetResponsiblePlayer(const AActor* Actor);
+
+	/** True on the server for a player pawn that a client controls (its events must be sent to that client). */
+	bool IsRemotelyControlled(const AActor* Actor);
 }

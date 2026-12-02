@@ -229,17 +229,10 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 		{
 			static bool bFiring = false;
-			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
 			bFiring = !bFiring;
-			USpellCasterComponent* Caster = Player ? Player->FindComponentByClass<USpellCasterComponent>() : nullptr;
-			const APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(Player);
-			if (Caster && PlayerCharacter && PlayerCharacter->IsMage())
+			if (APlayerCharacter* PlayerCharacter = World ? Cast<APlayerCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr)
 			{
-				bFiring ? Caster->StartCasting() : Caster->StopCasting();
-			}
-			else if (URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr)
-			{
-				bFiring ? Ranged->StartFiring() : Ranged->StopFiring();
+				PlayerCharacter->SetRangedAttackHeldForTesting(bFiring);
 			}
 		}));
 

@@ -5,6 +5,8 @@
 #include "Building/BuildingBase.h"
 #include "Common/EffectBurst.h"
 #include "Common/GameEventsSubsystem.h"
+#include "Common/NetRelayComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Common/Test1GameplayTags.h"
 #include "Enemies/EnemyBase.h"
 #include "Engine/GameInstance.h"
@@ -77,18 +79,88 @@ void UFeedbackSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-void UFeedbackSubsystem::PlaySound(ETest1Sound Sound, const FVector& Location, bool bAtLocation)
+void UFeedbackSubsystem::PlaySound(ETest1Sound Sound, const FVector& Location, bool bAtLocation, const AActor* SourcePlayer)
 {
-	PlaySoundByName(FName(*StaticEnum<ETest1Sound>()->GetNameStringByValue(static_cast<int64>(Sound))), Location, bAtLocation);
+	PlaySoundByName(FName(*StaticEnum<ETest1Sound>()->GetNameStringByValue(static_cast<int64>(Sound))), Location, bAtLocation, 1.f, SourcePlayer);
 }
 
-void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Location, bool bAtLocation, float VolumeScale)
+void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Location, bool bAtLocation, float VolumeScale, const AActor* SourcePlayer)
 {
-	UWorld* World = GetWorld();
-	if (!World || SoundName.IsNone())
+	if (SoundName.IsNone())
 	{
 		return;
 	}
+	FFeedbackEvent Event;
+	Event.SoundName = SoundName;
+	Event.Location = Location;
+	Event.bAtLocation = bAtLocation;
+	Event.Volume = VolumeScale;
+	Dispatch(Event, SourcePlayer);
+}
+
+void UFeedbackSubsystem::SpawnEffect(ETest1Effect Effect, const FVector& Location, const FVector& Direction)
+{
+	FFeedbackEvent Event;
+	Event.Effect = Effect;
+	Event.Location = Location;
+	Event.Direction = Direction;
+	Event.bAtLocation = true;
+	Dispatch(Event, nullptr);
+}
+
+void UFeedbackSubsystem::Dispatch(const FFeedbackEvent& Event, const AActor* SourcePlayer)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const ENetMode NetMode = World->GetNetMode();
+	if (NetMode != NM_ListenServer && NetMode != NM_DedicatedServer)
+	{
+		PlayEventLocally(Event);
+		return;
+	}
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PlayerController = It->Get();
+		if (!PlayerController)
+		{
+			continue;
+		}
+		FFeedbackEvent ForThisPlayer = Event;
+		if (SourcePlayer && !Event.bAtLocation && PlayerController->GetPawn() != SourcePlayer)
+		{
+			ForThisPlayer.bAtLocation = true;   // someone else's shot: heard from where they stand
+			ForThisPlayer.Location = SourcePlayer->GetActorLocation();
+		}
+		if (PlayerController->IsLocalController())
+		{
+			PlayEventLocally(ForThisPlayer);
+		}
+		else if (UNetRelayComponent* Relay = PlayerController->FindComponentByClass<UNetRelayComponent>())
+		{
+			Relay->ClientPlayFeedback(ForThisPlayer);
+		}
+	}
+}
+
+void UFeedbackSubsystem::PlayEventLocally(const FFeedbackEvent& Event)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (Event.SoundName.IsNone())
+	{
+		AEffectBurst::Spawn(*World, Event.Effect, Event.Location, Event.Direction);
+		return;
+	}
+	const FName SoundName = Event.SoundName;
+	const FVector Location = Event.Location;
+	const bool bAtLocation = Event.bAtLocation;
+	const float VolumeScale = Event.Volume;
 
 	const double Now = World->GetTimeSeconds();
 	double& LastTime = LastPlayTime.FindOrAdd(SoundName, -1000.0);
@@ -123,18 +195,11 @@ void UFeedbackSubsystem::PlaySoundByName(FName SoundName, const FVector& Locatio
 	}
 }
 
-void UFeedbackSubsystem::SpawnEffect(ETest1Effect Effect, const FVector& Location, const FVector& Direction)
-{
-	if (UWorld* World = GetWorld())
-	{
-		AEffectBurst::Spawn(*World, Effect, Location, Direction);
-	}
-}
-
 void UFeedbackSubsystem::HandleDamageDealt(const UStatsComponent* Target, const FDamageInfo& DamageInfo, float DamageTaken)
 {
+	// On a client this event is only a replay for the HUD; the server already sent the sounds.
 	AActor* Owner = Target ? Target->GetOwner() : nullptr;
-	if (!Owner || DamageTaken <= 0.f)
+	if (!Owner || DamageTaken <= 0.f || GetWorld()->GetNetMode() == NM_Client)
 	{
 		return;
 	}
@@ -167,7 +232,7 @@ void UFeedbackSubsystem::HandleDamageDealt(const UStatsComponent* Target, const 
 	const APawn* Pawn = Cast<APawn>(Owner);
 	if (Pawn && Pawn->IsPlayerControlled())
 	{
-		PlaySound(ETest1Sound::PlayerHurt);
+		PlaySound(ETest1Sound::PlayerHurt, FVector::ZeroVector, false, Pawn);
 		return;
 	}
 

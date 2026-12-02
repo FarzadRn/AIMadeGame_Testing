@@ -27,6 +27,26 @@ enum class ETalentBranch : uint8
 	Builder
 };
 
+/**
+ * One player's class and talent ranks for a match, made from their own save. In co-op each client
+ * sends theirs to the server, which applies it to that player's character.
+ */
+USTRUCT()
+struct FPlayerLoadout
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	ETalentBranch Class = ETalentBranch::Gunner;
+
+	/** Owned nodes (rank > 0); NodeRanks holds their ranks at the same index. */
+	UPROPERTY()
+	TArray<FName> NodeIds;
+
+	UPROPERTY()
+	TArray<int32> NodeRanks;
+};
+
 UENUM(BlueprintType)
 enum class ETalentEffectType : uint8
 {

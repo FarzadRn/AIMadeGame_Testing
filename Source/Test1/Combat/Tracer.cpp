@@ -1,5 +1,6 @@
 #include "Combat/Tracer.h"
 
+#include "Common/NetRelayComponent.h"
 #include "Common/Test1Settings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -18,6 +19,11 @@ ATracer::ATracer()
 
 void ATracer::Fire(UWorld& World, const FVector& Start, const FVector& End)
 {
+	UNetRelayComponent::ForEachRemoteClient(World, [&](UNetRelayComponent& Relay)
+	{
+		Relay.ClientShowTracer(Start, End);
+	});
+
 	const UTest1Settings& Settings = UTest1Settings::Get();
 	UStaticMesh* TracerMesh = Settings.TracerMesh.LoadSynchronous();
 	const FVector Path = End - Start;

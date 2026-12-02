@@ -2,6 +2,7 @@
 // ATracer: the visible bullet of a hitscan shot (player guns, gun turret). Damage is instant;
 // this is only the look: a glowing streak flies from the muzzle to where the shot ended and
 // disappears there. Mesh and speed come from Project Settings > Test1 > Effects.
+// In co-op the server also shows it on every client (UNetRelayComponent).
 
 #pragma once
 

@@ -40,7 +40,7 @@ void ALoosePickup::Interact(APawn* Interactor)
 	}
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySound(ETest1Sound::Pickup);
+		Feedback->PlaySound(ETest1Sound::Pickup, FVector::ZeroVector, false, Interactor);
 	}
 
 	Destroy();

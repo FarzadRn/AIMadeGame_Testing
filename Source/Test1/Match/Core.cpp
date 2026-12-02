@@ -9,6 +9,7 @@ ACore::ACore()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
+	bReplicates = true;   // co-op: clients see its health
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);
 

@@ -1,5 +1,6 @@
 #include "Combat/LightningBolt.h"
 
+#include "Common/NetRelayComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,6 +28,11 @@ ALightningBolt::ALightningBolt()
 
 void ALightningBolt::Spawn(UWorld& World, const TArray<FVector>& InPoints, UMaterialInterface* Material, const FLinearColor& LightColor)
 {
+	UNetRelayComponent::ForEachRemoteClient(World, [&](UNetRelayComponent& Relay)
+	{
+		Relay.ClientShowLightning(TArray<FVector_NetQuantize>(InPoints), Material, LightColor);
+	});
+
 	UStaticMesh* BeamMesh = LoadObject<UStaticMesh>(nullptr, BeamMeshPath);
 	if (!BeamMesh || InPoints.Num() < 2)
 	{

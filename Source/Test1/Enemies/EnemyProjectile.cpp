@@ -25,6 +25,10 @@ AEnemyProjectile::AEnemyProjectile()
 	ProjectileMovement->MaxSpeed = 2000.f;
 	ProjectileMovement->ProjectileGravityScale = 0.f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
+
+	// Co-op: clients get their own copy that flies the same way; only the server's deals damage.
+	bReplicates = true;
+	SetReplicatingMovement(true);
 }
 
 void AEnemyProjectile::BeginPlay()
@@ -32,6 +36,10 @@ void AEnemyProjectile::BeginPlay()
 	Super::BeginPlay();
 
 	SetLifeSpan(LifeSeconds);
+	if (!HasAuthority())
+	{
+		return;
+	}
 	if (AActor* Shooter = GetOwner())
 	{
 		CollisionSphere->IgnoreActorWhenMoving(Shooter, true);

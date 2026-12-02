@@ -226,7 +226,31 @@ int32 UMetaProgressionSubsystem::GetEffectiveRank(FName NodeId, const FTalentNod
 
 void UMetaProgressionSubsystem::ApplyTalents(APlayerCharacter& Player) const
 {
-	Player.AddUnlockedTag(SelectedClass == ETalentBranch::Mage ? Test1Tags::Class_Mage : Test1Tags::Class_Gunner);
+	ApplyLoadout(Player, MakeLoadout());
+}
+
+FPlayerLoadout UMetaProgressionSubsystem::MakeLoadout() const
+{
+	FPlayerLoadout Loadout;
+	Loadout.Class = SelectedClass;
+	if (const UDataTable* Table = GetTalentTable())
+	{
+		Table->ForeachRow<FTalentNodeRow>(TEXT("MakeLoadout"), [&](const FName& NodeId, const FTalentNodeRow& NodeRow)
+		{
+			if (const int32 Rank = GetEffectiveRank(NodeId, NodeRow); Rank > 0)
+			{
+				Loadout.NodeIds.Add(NodeId);
+				Loadout.NodeRanks.Add(Rank);
+			}
+		});
+	}
+	return Loadout;
+}
+
+void UMetaProgressionSubsystem::ApplyLoadout(APlayerCharacter& Player, const FPlayerLoadout& Loadout) const
+{
+	const ETalentBranch PlayerClass = Loadout.Class == ETalentBranch::Mage ? ETalentBranch::Mage : ETalentBranch::Gunner;
+	Player.AddUnlockedTag(PlayerClass == ETalentBranch::Mage ? Test1Tags::Class_Mage : Test1Tags::Class_Gunner);
 
 	const UDataTable* Table = GetTalentTable();
 	if (!Table)
@@ -235,13 +259,13 @@ void UMetaProgressionSubsystem::ApplyTalents(APlayerCharacter& Player) const
 		return;
 	}
 
-	Table->ForeachRow<FTalentNodeRow>(TEXT("ApplyTalents"), [&](const FName& NodeId, const FTalentNodeRow& NodeRow)
+	for (int32 NodeIndex = 0; NodeIndex < Loadout.NodeIds.Num() && NodeIndex < Loadout.NodeRanks.Num(); ++NodeIndex)
 	{
-		const FTalentNodeRow* Node = &NodeRow;
-		const int32 Rank = GetEffectiveRank(NodeId, NodeRow);
-		if (Rank <= 0 || !(IsSharedBranch(Node->Branch) || Node->Branch == SelectedClass))
+		const FTalentNodeRow* Node = Table->FindRow<FTalentNodeRow>(Loadout.NodeIds[NodeIndex], TEXT("ApplyLoadout"), false);
+		const int32 Rank = Node ? FMath::Clamp(Loadout.NodeRanks[NodeIndex], 0, FMath::Max(1, Node->MaxRanks)) : 0;
+		if (Rank <= 0 || !(IsSharedBranch(Node->Branch) || Node->Branch == PlayerClass))
 		{
-			return;
+			continue;
 		}
 
 		for (const FTalentEffect& Effect : Node->Effects)
@@ -258,11 +282,11 @@ void UMetaProgressionSubsystem::ApplyTalents(APlayerCharacter& Player) const
 				}
 			}
 		}
-	});
+	}
 
 	const UStatsComponent* Stats = Player.GetStatsComponent();
-	UE_LOG(LogTest1, Log, TEXT("Talents applied: %s, max mana %.0f, mana regen %.2f/s."),
-		SelectedClass == ETalentBranch::Mage ? TEXT("Mage") : TEXT("Gunner"),
+	UE_LOG(LogTest1, Log, TEXT("Talents applied to %s: %s, %d nodes, max mana %.0f, mana regen %.2f/s."), *Player.GetName(),
+		PlayerClass == ETalentBranch::Mage ? TEXT("Mage") : TEXT("Gunner"), Loadout.NodeIds.Num(),
 		Stats->GetStatValue(Test1Tags::Stat_MaxMana, FGameplayTagContainer::EmptyContainer),
 		Stats->GetStatValue(Test1Tags::Stat_ManaRegen, FGameplayTagContainer::EmptyContainer));
 }

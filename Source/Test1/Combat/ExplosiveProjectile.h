@@ -8,6 +8,9 @@
 // test targets) and that isn't behind a wall takes Damage at the center, falling off to
 // EdgeDamageFraction at the edge; crits roll per target; HitEffects (burning) apply. Never resource
 // nodes (only the pickaxe harvests), never the player, buildings or the Core (no friendly fire).
+//
+// Co-op: the server fires the real projectile; every client gets a look-only copy (ShowLook) that
+// flies the same path and flashes but deals no damage (sounds come from the server).
 
 #pragma once
 
@@ -100,7 +103,11 @@ class TEST1_API AExplosiveProjectile : public AActor
 public:
 	AExplosiveProjectile();
 
+	/** The real projectile (server or solo). In co-op every client also gets its look (ShowLook). */
 	static AExplosiveProjectile* Fire(UWorld& World, AActor& Shooter, const FVector& Start, const FVector& Direction, const FExplosiveProjectileSettings& Settings);
+
+	/** A projectile that only looks the part: it flies and flashes but deals no damage and plays no sound. */
+	static void ShowLook(UWorld& World, AActor* Shooter, const FVector& Start, const FVector& Direction, float Speed, float Range, const FExplosiveProjectileLook& Look);
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -108,7 +115,9 @@ private:
 	UFUNCTION()
 	void HandleHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit);
 
+	static AExplosiveProjectile* Spawn(UWorld& World, AActor* Shooter, const FVector& Start, const FVector& Direction, const FExplosiveProjectileSettings& Settings);
 	void Explode();
+	void HideAfterExplosion();
 	int32 DamageInRadius(const FVector& Center);
 	UMaterialBillboardComponent* AddSprite(UMaterialInterface* Material, float Size, const FVector& RelativeLocation);
 
@@ -135,6 +144,7 @@ private:
 	FExplosiveProjectileSettings Settings;
 	TArray<FVector> PathHistory;
 	bool bExploded = false;
+	bool bLookOnly = false;
 	float ExplodedAge = 0.f;
 	FTimerHandle RangeTimerHandle;
 };

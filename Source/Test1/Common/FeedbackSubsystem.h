@@ -10,6 +10,9 @@
 // - Listens to every damage event (UGameEventsSubsystem): enemy hit sparks and sound, enemy death
 //   puff and sound, building/Core hit dust and knock, player hurt sound, harvest sparks and sound on
 //   a resource node the player can harvest, and flames on burning enemies (fire damage ticks).
+// - Co-op: gameplay runs on the server, so the server sends every sound and effect to every
+//   player's game (UNetRelayComponent). A sound that belongs to a player (their gunshot, their
+//   pain) is 2D for that player and comes from their position for everyone else.
 
 #pragma once
 
@@ -55,6 +58,31 @@ enum class ETest1Effect : uint8
 	Explosion,
 };
 
+/** One sound or effect, as sent to a client. SoundName None means an effect. */
+USTRUCT()
+struct FFeedbackEvent
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName SoundName;
+
+	UPROPERTY()
+	ETest1Effect Effect = ETest1Effect::HitSparks;
+
+	UPROPERTY()
+	FVector_NetQuantize Location = FVector::ZeroVector;
+
+	UPROPERTY()
+	FVector_NetQuantizeNormal Direction = FVector::UpVector;
+
+	UPROPERTY()
+	bool bAtLocation = false;
+
+	UPROPERTY()
+	float Volume = 1.f;
+};
+
 UCLASS()
 class TEST1_API UFeedbackSubsystem : public UWorldSubsystem
 {
@@ -64,11 +92,18 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 
-	/** Plays a sound; at Location it fades with distance, with bAtLocation false it is 2D. */
-	void PlaySound(ETest1Sound Sound, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false);
+	/**
+	 * Plays a sound; at Location it fades with distance, with bAtLocation false it is 2D.
+	 * SourcePlayer: a 2D sound of that player (shot, reload, pain) is 2D only for them; the
+	 * others hear it from where that player stands. Without one a 2D sound is 2D for everyone.
+	 */
+	void PlaySound(ETest1Sound Sound, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false, const AActor* SourcePlayer = nullptr);
 
 	/** Same, by asset name (/Game/Art/Audio/S_<Name>): data rows such as guns name their sounds. */
-	void PlaySoundByName(FName SoundName, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false, float VolumeScale = 1.f);
+	void PlaySoundByName(FName SoundName, const FVector& Location = FVector::ZeroVector, bool bAtLocation = false, float VolumeScale = 1.f, const AActor* SourcePlayer = nullptr);
+
+	/** Plays the event in this game only (UNetRelayComponent calls it on clients). */
+	void PlayEventLocally(const FFeedbackEvent& Event);
 
 	void SpawnEffect(ETest1Effect Effect, const FVector& Location, const FVector& Direction = FVector::UpVector);
 
@@ -76,6 +111,9 @@ public:
 	static UFeedbackSubsystem* Get(const UObject* WorldContext);
 
 private:
+	/** Solo and clients: plays it here. Server: sends it to every player's game. */
+	void Dispatch(const FFeedbackEvent& Event, const AActor* SourcePlayer);
+
 	void HandleDamageDealt(const UStatsComponent* Target, const FDamageInfo& DamageInfo, float DamageTaken);
 
 	UPROPERTY(Transient)

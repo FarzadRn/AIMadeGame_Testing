@@ -20,6 +20,10 @@
 //   the guns. StaffViewMesh (on the camera) replaces the gun; its tip glows in the selected
 //   spell's color and flares on each cast. Spells leave from the staff tip.
 // - On death: input is disabled and AMatchGameMode is told (the match is lost).
+// - Co-op: input is read on the owning client; attacks, reloads and gun/spell selection run on the
+//   server (RunCombatAction -> ServerCombatAction), which replicates the results back. Each player's
+//   own save counts: the owning client applies its talents locally and sends them to the server
+//   (ServerApplyLoadout). The first-person models are seen only by their owner; the others see BodyMesh.
 
 #pragma once
 
@@ -27,6 +31,7 @@
 #include "GameFramework/Character.h"
 #include "GameplayTagAssetInterface.h"
 #include "GameplayTagContainer.h"
+#include "Meta/TalentTypes.h"
 #include "PlayerCharacter.generated.h"
 
 class UBuildComponent;
@@ -45,6 +50,21 @@ struct FSpellRow;
 class UResourcesComponent;
 class UStatsComponent;
 struct FInputActionValue;
+
+/** Combat input that runs on the server in co-op (Value: slot number or wheel direction). */
+UENUM()
+enum class EPlayerCombatAction : uint8
+{
+	StartMelee,
+	StopMelee,
+	StartRanged,
+	StopRanged,
+	Reload,
+	SelectSlot,
+	Cycle,
+	StartSprint,
+	StopSprint,
+};
 
 UCLASS()
 class TEST1_API APlayerCharacter : public ACharacter, public IGameplayTagAssetInterface
@@ -95,6 +115,9 @@ public:
 	/** Grants a tag for this match (talent unlocks, class). */
 	void AddUnlockedTag(const FGameplayTag& Tag) { if (Tag.IsValid()) { UnlockedTags.AddTag(Tag); } }
 
+	/** Test cheat (Test1.HoldFire): presses or releases the ranged attack like the mouse button (works in co-op). */
+	void SetRangedAttackHeldForTesting(bool bHeld) { RunCombatAction(bHeld ? EPlayerCombatAction::StartRanged : EPlayerCombatAction::StopRanged); }
+
 	/** True (and the prompt) while the crosshair is on something E can use. Updated 10x per second. */
 	bool GetInteractPrompt(FText& OutPrompt) const;
 
@@ -131,6 +154,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> StaffTipLight;
+
+	/** What the other players see of this player (a simple body); hidden from its owner. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> BodyMesh;
 
 	/** Soft light of a few meters around the player (Docs/GDD.md, Lighting). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -210,6 +237,21 @@ protected:
 	FGameplayTagContainer UnlockedTags;
 
 private:
+	/** Solo and the host: runs the action here. A client sends it to the server (sprint also runs locally, for movement prediction). */
+	void RunCombatAction(EPlayerCombatAction Action, int32 Value = 0);
+
+	/** Does the action (on the server or in solo play). */
+	void ExecuteCombatAction(EPlayerCombatAction Action, int32 Value);
+
+	UFUNCTION(Server, Reliable)
+	void ServerCombatAction(EPlayerCombatAction Action, int32 Value);
+
+	/** A client's talents and class, from its own save; applied once. */
+	UFUNCTION(Server, Reliable)
+	void ServerApplyLoadout(const FPlayerLoadout& Loadout);
+
+	bool bLoadoutApplied = false;
+
 	void HandleMoveInput(const FInputActionValue& Value);
 	void HandleLookInput(const FInputActionValue& Value);
 	void HandleSprintStarted();

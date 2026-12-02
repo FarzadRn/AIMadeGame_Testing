@@ -21,6 +21,9 @@
 //   always faces the camera and a capsule looks the same from every side, so they always match.
 // - Wave enemies get the wave overlay material (ApplyWaveOverlay). With a sprite, the overlay
 //   becomes the sprite material's Glow parameter instead.
+// - Co-op: the server runs the AI, attacks, damage and drops. The type row and wave number
+//   replicate (clients build the same sprite and glow), health and debuffs come through the Stats
+//   component, and death (shrink, bar and visuals off) plays on every client.
 
 #pragma once
 
@@ -102,6 +105,10 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy")
 	void OnAttackStarted(AActor* Target);
 
@@ -141,7 +148,7 @@ protected:
 	float SpriteHitboxScale = 1.02f;
 
 	/** DT_EnemyTypes row. Set per Blueprint, or per placed/spawned enemy to use another variant. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "Enemy", meta = (RowType = "/Script/Test1.EnemyTypeRow"))
 	FDataTableRowHandle EnemyType;
 
 
@@ -190,6 +197,7 @@ private:
 	void UpdateDeathShrink();
 
 	float Strength = 1.f;
+	UPROPERTY(Replicated)
 	int32 WaveNumber = 0;
 
 	FTimerHandle DeathShrinkTimerHandle;

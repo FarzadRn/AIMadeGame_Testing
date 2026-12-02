@@ -7,6 +7,7 @@
 #include "Common/GameEventsSubsystem.h"
 #include "Common/Test1GameplayTags.h"
 #include "Engine/Engine.h"
+#include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
 namespace
@@ -26,19 +27,93 @@ namespace
 UStatsComponent::UStatsComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void UStatsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UStatsComponent, CurrentHealth);
+	DOREPLIFETIME(UStatsComponent, CurrentMana);
+	DOREPLIFETIME(UStatsComponent, bIsDead);
+	DOREPLIFETIME(UStatsComponent, ReplicatedMaxHealth);
+	DOREPLIFETIME(UStatsComponent, ReplicatedMaxMana);
+	DOREPLIFETIME(UStatsComponent, ActiveEffectTags);
+}
+
+bool UStatsComponent::HasGameplayAuthority() const
+{
+	return GetOwner() && GetOwner()->HasAuthority();
 }
 
 void UStatsComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentHealth = GetMaxHealth();
-	CurrentMana = GetMaxMana();
-	RestartManaRegenTimerIfNeeded();
+	// On a client the replicated values have already arrived; don't overwrite them.
+	if (HasGameplayAuthority())
+	{
+		CurrentHealth = GetMaxHealth();
+		CurrentMana = GetMaxMana();
+		UpdateReplicatedMaxValues();
+		RestartManaRegenTimerIfNeeded();
+	}
 
 	// Listeners that bound before BeginPlay (e.g. the HUD) saw 0; tell them the starting values.
-	OnHealthChanged.Broadcast(CurrentHealth, CurrentHealth);
-	OnManaChanged.Broadcast(CurrentMana, CurrentMana);
+	OnHealthChanged.Broadcast(CurrentHealth, GetMaxHealth());
+	OnManaChanged.Broadcast(CurrentMana, GetMaxMana());
+}
+
+void UStatsComponent::RefillHealthAndMana()
+{
+	if (HasGameplayAuthority() && !bIsDead)
+	{
+		CurrentHealth = GetMaxHealth();
+		CurrentMana = GetMaxMana();
+		UpdateReplicatedMaxValues();
+		RestartManaRegenTimerIfNeeded();
+		OnHealthChanged.Broadcast(CurrentHealth, GetMaxHealth());
+		OnManaChanged.Broadcast(CurrentMana, GetMaxMana());
+	}
+}
+
+void UStatsComponent::UpdateReplicatedMaxValues()
+{
+	ReplicatedMaxHealth = GetMaxHealth();
+	ReplicatedMaxMana = GetMaxMana();
+}
+
+void UStatsComponent::OnRep_Health()
+{
+	OnHealthChanged.Broadcast(CurrentHealth, ReplicatedMaxHealth);
+}
+
+void UStatsComponent::OnRep_Mana()
+{
+	OnManaChanged.Broadcast(CurrentMana, ReplicatedMaxMana);
+}
+
+void UStatsComponent::OnRep_IsDead()
+{
+	if (bIsDead)
+	{
+		OnDeath.Broadcast(nullptr);
+	}
+}
+
+void UStatsComponent::OnRep_ActiveEffectTags()
+{
+	OnEffectsChanged.Broadcast();
+}
+
+void UStatsComponent::HandleEffectsChanged()
+{
+	ActiveEffectTags.Reset();
+	for (const FActiveDamageEffect& Active : ActiveDamageEffects)
+	{
+		ActiveEffectTags.AddTag(Active.Effect.EffectTag);
+	}
+	OnEffectsChanged.Broadcast();
 }
 
 void UStatsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -145,6 +220,13 @@ bool UStatsComponent::RemoveModifier(FStatModifierHandle Handle)
 
 void UStatsComponent::HandleStatsChanged()
 {
+	if (!HasGameplayAuthority())
+	{
+		OnStatsChanged.Broadcast();   // the owning client's own talents (move speed, magazine sizes)
+		return;
+	}
+	UpdateReplicatedMaxValues();
+
 	// Max values may have dropped below the current ones.
 	const float MaxHealth = GetMaxHealth();
 	if (CurrentHealth > MaxHealth)
@@ -172,12 +254,12 @@ void UStatsComponent::HandleStatsChanged()
 
 float UStatsComponent::GetMaxHealth() const
 {
-	return GetStatValue(Test1Tags::Stat_MaxHealth, FGameplayTagContainer::EmptyContainer);
+	return HasGameplayAuthority() ? GetStatValue(Test1Tags::Stat_MaxHealth, FGameplayTagContainer::EmptyContainer) : ReplicatedMaxHealth;
 }
 
 float UStatsComponent::GetMaxMana() const
 {
-	return GetStatValue(Test1Tags::Stat_MaxMana, FGameplayTagContainer::EmptyContainer);
+	return HasGameplayAuthority() ? GetStatValue(Test1Tags::Stat_MaxMana, FGameplayTagContainer::EmptyContainer) : ReplicatedMaxMana;
 }
 
 void UStatsComponent::RestartManaRegenTimerIfNeeded()
@@ -225,7 +307,7 @@ void UStatsComponent::UpdateManaRegen()
 float UStatsComponent::Heal(float Amount)
 {
 	const float MaxHealth = GetMaxHealth();
-	if (bIsDead || Amount <= 0.f || CurrentHealth >= MaxHealth)
+	if (bIsDead || Amount <= 0.f || CurrentHealth >= MaxHealth || !HasGameplayAuthority())
 	{
 		return 0.f;
 	}
@@ -244,7 +326,7 @@ bool UStatsComponent::CanBeDamagedBy(ECombatTeam AttackerTeam) const
 
 float UStatsComponent::ApplyDamage(const FDamageInfo& DamageInfo)
 {
-	if (bIsDead)
+	if (bIsDead || !HasGameplayAuthority())
 	{
 		return 0.f;
 	}
@@ -295,6 +377,7 @@ void UStatsComponent::HandleDeath(AActor* Killer)
 	bIsDead = true;
 	CurrentHealth = 0.f;
 	ActiveDamageEffects.Reset();
+	HandleEffectsChanged();
 
 	if (UWorld* World = GetWorld())
 	{
@@ -316,7 +399,7 @@ void UStatsComponent::HandleDeath(AActor* Killer)
 void UStatsComponent::ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor* EffectInstigator)
 {
 	UWorld* World = GetWorld();
-	if (bIsDead || !World)
+	if (bIsDead || !World || !HasGameplayAuthority())
 	{
 		return;
 	}
@@ -346,7 +429,7 @@ void UStatsComponent::ApplyDamageEffect(const FDamageOverTimeRow& Effect, AActor
 		NewEffect.EffectInstigator = EffectInstigator;
 		NewEffect.RemainingSeconds = Effect.DurationSeconds;
 		NewEffect.SecondsUntilNextTick = Effect.TickIntervalSeconds;
-		OnEffectsChanged.Broadcast();
+		HandleEffectsChanged();
 	}
 
 	FTimerManager& TimerManager = World->GetTimerManager();
@@ -439,7 +522,7 @@ void UStatsComponent::UpdateDamageEffects()
 	}
 	if (bEffectEnded)
 	{
-		OnEffectsChanged.Broadcast();
+		HandleEffectsChanged();
 	}
 
 	// Damage over time is reduced by armor (inside ApplyDamage) and never crits.
@@ -465,7 +548,7 @@ bool UStatsComponent::SpendMana(float Amount)
 	{
 		return true;
 	}
-	if (bIsDead || CurrentMana < Amount)
+	if (bIsDead || CurrentMana < Amount || !HasGameplayAuthority())
 	{
 		return false;
 	}
@@ -477,7 +560,7 @@ bool UStatsComponent::SpendMana(float Amount)
 float UStatsComponent::RestoreMana(float Amount)
 {
 	const float MaxMana = GetMaxMana();
-	if (bIsDead || Amount <= 0.f || CurrentMana >= MaxMana)
+	if (bIsDead || Amount <= 0.f || CurrentMana >= MaxMana || !HasGameplayAuthority())
 	{
 		return 0.f;
 	}
@@ -489,6 +572,10 @@ float UStatsComponent::RestoreMana(float Amount)
 
 bool UStatsComponent::HasActiveEffect(const FGameplayTag& EffectTag) const
 {
+	if (!HasGameplayAuthority())
+	{
+		return ActiveEffectTags.HasTag(EffectTag);
+	}
 	return ActiveDamageEffects.ContainsByPredicate([&EffectTag](const FActiveDamageEffect& Active)
 	{
 		return Active.Effect.EffectTag.MatchesTag(EffectTag);

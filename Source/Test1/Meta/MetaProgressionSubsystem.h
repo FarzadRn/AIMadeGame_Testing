@@ -8,7 +8,8 @@
 // - Selected class for the next match (chosen on the class screen every time; Gunner by default
 //   so starting a match level directly in the editor still works).
 // - ApplyTalents: at match start, gives the player the effects of every unlocked node in Root,
-//   Melee, Builder and the selected class's branch, plus the class tag.
+//   Melee, Builder and the selected class's branch, plus the class tag. In co-op a client sends
+//   its MakeLoadout() to the server, which uses ApplyLoadout with it.
 // - Levels (DT_Levels): unlocked levels and best wave per level. NotifyWaveReached (from the match
 //   game mode) records progress for the level being played and unlocks the next one.
 // - Debug console commands (development builds): Test1.AddTalentPoints N, Test1.ResetSave,
@@ -72,7 +73,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Talents")
 	void SetSelectedClass(ETalentBranch NewClass) { SelectedClass = NewClass; }
 
+	/** ApplyLoadout with this game's own save. */
 	void ApplyTalents(APlayerCharacter& Player) const;
+
+	/** Class and effective ranks from this game's save (debug switches included). */
+	FPlayerLoadout MakeLoadout() const;
+
+	/** Gives the player the class tag and the effects of the loadout's nodes (any player's loadout). */
+	void ApplyLoadout(APlayerCharacter& Player, const FPlayerLoadout& Loadout) const;
 
 	// --- Settings ---
 

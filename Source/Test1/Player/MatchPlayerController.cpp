@@ -1,6 +1,7 @@
 #include "Player/MatchPlayerController.h"
 
 #include "Building/BuildComponent.h"
+#include "Common/NetRelayComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Player/PlayerCharacter.h"
 #include "EnhancedInputSubsystems.h"
@@ -25,6 +26,7 @@ AMatchPlayerController::AMatchPlayerController()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bTickEvenWhenPaused = true;
+	NetRelay = CreateDefaultSubobject<UNetRelayComponent>(TEXT("NetRelay"));
 }
 
 void AMatchPlayerController::BeginPlay()

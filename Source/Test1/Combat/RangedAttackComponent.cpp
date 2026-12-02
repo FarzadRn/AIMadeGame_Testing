@@ -4,6 +4,8 @@
 #include "Combat/ExplosiveProjectile.h"
 #include "Engine/OverlapResult.h"
 #include "Common/FeedbackSubsystem.h"
+#include "Common/PlayerQueries.h"
+#include "Net/UnrealNetwork.h"
 #include "Player/PlayerCharacter.h"
 #include "Common/CombatMath.h"
 #include "Common/DebugDraw.h"
@@ -32,6 +34,57 @@ namespace
 URangedAttackComponent::URangedAttackComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void URangedAttackComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(URangedAttackComponent, SelectedGunRow, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(URangedAttackComponent, Magazines, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(URangedAttackComponent, bReloading, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(URangedAttackComponent, ReloadDurationSeconds, COND_OwnerOnly);
+}
+
+void URangedAttackComponent::OnRep_RangedState()
+{
+	OnRangedStateChanged.Broadcast();
+}
+
+void URangedAttackComponent::OnRep_Reloading()
+{
+	ReloadStartTime = GetWorld()->GetTimeSeconds();
+	OnRangedStateChanged.Broadcast();
+}
+
+void URangedAttackComponent::NotifyShotFired(bool bHitSomething)
+{
+	OnShotFired.Broadcast(bHitSomething);
+	if (Test1Players::IsRemotelyControlled(GetOwner()))
+	{
+		ClientShotFired(bHitSomething, BloomDegrees);
+	}
+}
+
+void URangedAttackComponent::ClientShotFired_Implementation(bool bHitSomething, float NewBloomDegrees)
+{
+	BloomDegrees = NewBloomDegrees;
+	BloomTime = GetWorld()->GetTimeSeconds();
+	OnShotFired.Broadcast(bHitSomething);
+}
+
+int32& URangedAttackComponent::FindOrAddRounds(FName GunRow)
+{
+	for (FGunMagazine& Magazine : Magazines)
+	{
+		if (Magazine.GunRow == GunRow)
+		{
+			return Magazine.Rounds;
+		}
+	}
+	FGunMagazine& Added = Magazines.AddDefaulted_GetRef();
+	Added.GunRow = GunRow;
+	return Added.Rounds;
 }
 
 void URangedAttackComponent::BeginPlay()
@@ -66,8 +119,8 @@ const FGunRow* URangedAttackComponent::GetSelectedGun() const
 
 int32 URangedAttackComponent::GetLoadedRounds() const
 {
-	const int32* Rounds = LoadedRounds.Find(SelectedGunRow);
-	return Rounds ? *Rounds : 0;
+	const FGunMagazine* Magazine = Magazines.FindByPredicate([this](const FGunMagazine& Entry) { return Entry.GunRow == SelectedGunRow; });
+	return Magazine ? Magazine->Rounds : 0;
 }
 
 float URangedAttackComponent::GetReloadProgress() const
@@ -124,7 +177,7 @@ void URangedAttackComponent::HandleGunCrafted(FName GunRowName)
 	{
 		return;
 	}
-	LoadedRounds.Add(GunRowName, GetMagazineSize(*Gun));
+	FindOrAddRounds(GunRowName) = GetMagazineSize(*Gun);
 	if (SelectedGunRow.IsNone())
 	{
 		Select(GunRowName);
@@ -230,7 +283,7 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	const float AmmoSaveChance = GetGunStat(Test1Tags::Stat_AmmoSaveChance, 0.f, Gun);
 	if (FMath::FRand() >= AmmoSaveChance)
 	{
-		--LoadedRounds.FindOrAdd(SelectedGunRow);
+		--FindOrAddRounds(SelectedGunRow);
 	}
 
 	FVector EyeLocation;
@@ -259,9 +312,9 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 			: FireRocket(Gun, EyeLocation, EyeRotation.Vector(), Range, Damage, CritChance, CritMultiplier);
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
-			Feedback->PlaySoundByName(Gun.FireSound);
+			Feedback->PlaySoundByName(Gun.FireSound, FVector::ZeroVector, false, 1.f, GetOwner());
 		}
-		OnShotFired.Broadcast(bHitSomething);
+		NotifyShotFired(bHitSomething);
 		OnRangedStateChanged.Broadcast();
 		return;
 	}
@@ -304,9 +357,9 @@ void URangedAttackComponent::FireShot(const FGunRow& Gun)
 	ATracer::Fire(*World, PlayerOwner ? PlayerOwner->GetGunMuzzleLocation() : EyeLocation - FVector(0.f, 0.f, 15.f), ShotEnd);
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySoundByName(Gun.FireSound);
+		Feedback->PlaySoundByName(Gun.FireSound, FVector::ZeroVector, false, 1.f, GetOwner());
 	}
-	OnShotFired.Broadcast(TargetsHit > 0);
+	NotifyShotFired(TargetsHit > 0);
 
 	if (Test1Debug::IsDrawAttacksEnabled())
 	{
@@ -337,7 +390,7 @@ void URangedAttackComponent::Reload()
 	ReloadStartTime = GetWorld()->GetTimeSeconds();
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySound(ETest1Sound::ReloadStart);
+		Feedback->PlaySound(ETest1Sound::ReloadStart, FVector::ZeroVector, false, GetOwner());
 	}
 	ReloadDurationSeconds = Gun->ReloadSeconds;
 	if (ReloadDurationSeconds > 0.f)
@@ -368,7 +421,7 @@ void URangedAttackComponent::FinishReload()
 	const FGunRow* Gun = GetSelectedGun();
 	if (Gun && OwnerResources)
 	{
-		int32& Loaded = LoadedRounds.FindOrAdd(SelectedGunRow);
+		int32& Loaded = FindOrAddRounds(SelectedGunRow);
 		const int32 Held = FMath::FloorToInt(OwnerResources->GetResourceAmount(Gun->AmmoTag));
 		const int32 RoundsToLoad = FMath::Min(GetMagazineSize(*Gun) - Loaded, Held);
 		if (RoundsToLoad > 0 && OwnerResources->SpendResource(Gun->AmmoTag, static_cast<float>(RoundsToLoad)))
@@ -376,7 +429,7 @@ void URangedAttackComponent::FinishReload()
 			Loaded += RoundsToLoad;
 			if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 			{
-				Feedback->PlaySound(ETest1Sound::ReloadEnd);
+				Feedback->PlaySound(ETest1Sound::ReloadEnd, FVector::ZeroVector, false, GetOwner());
 			}
 		}
 	}

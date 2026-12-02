@@ -4,6 +4,7 @@
 
 #include "Common/CombatMath.h"
 #include "Common/FeedbackSubsystem.h"
+#include "Common/NetRelayComponent.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -60,18 +61,44 @@ AExplosiveProjectile::AExplosiveProjectile()
 AExplosiveProjectile* AExplosiveProjectile::Fire(UWorld& World, AActor& InShooter, const FVector& Start, const FVector& Direction,
 	const FExplosiveProjectileSettings& InSettings)
 {
+	UNetRelayComponent::ForEachRemoteClient(World, [&](UNetRelayComponent& Relay)
+	{
+		Relay.ClientShowProjectile(&InShooter, Start, Direction.GetSafeNormal(), InSettings.Speed, InSettings.Range, InSettings.Look);
+	});
+	return Spawn(World, &InShooter, Start, Direction, InSettings);
+}
+
+void AExplosiveProjectile::ShowLook(UWorld& World, AActor* InShooter, const FVector& Start, const FVector& Direction, float Speed, float Range,
+	const FExplosiveProjectileLook& Look)
+{
+	FExplosiveProjectileSettings LookSettings;
+	LookSettings.Speed = Speed;
+	LookSettings.Range = Range;
+	LookSettings.Look = Look;
+	if (AExplosiveProjectile* Projectile = Spawn(World, InShooter, Start, Direction, LookSettings))
+	{
+		Projectile->bLookOnly = true;
+	}
+}
+
+AExplosiveProjectile* AExplosiveProjectile::Spawn(UWorld& World, AActor* InShooter, const FVector& Start, const FVector& Direction,
+	const FExplosiveProjectileSettings& InSettings)
+{
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	SpawnParams.Owner = &InShooter;
+	SpawnParams.Owner = InShooter;
 	AExplosiveProjectile* Projectile = World.SpawnActor<AExplosiveProjectile>(AExplosiveProjectile::StaticClass(), Start, Direction.Rotation(), SpawnParams);
 	if (!Projectile)
 	{
 		return nullptr;
 	}
 	const FExplosiveProjectileLook& Look = InSettings.Look;
-	Projectile->Shooter = &InShooter;
+	Projectile->Shooter = InShooter;
 	Projectile->Settings = InSettings;
-	Projectile->Collision->IgnoreActorWhenMoving(&InShooter, true);
+	if (InShooter)
+	{
+		Projectile->Collision->IgnoreActorWhenMoving(InShooter, true);
+	}
 	Projectile->Collision->OnComponentHit.AddDynamic(Projectile, &AExplosiveProjectile::HandleHit);
 	Projectile->Mesh->SetStaticMesh(Look.Mesh.LoadSynchronous());
 	Projectile->Movement->Velocity = Direction.GetSafeNormal() * InSettings.Speed;
@@ -165,8 +192,14 @@ void AExplosiveProjectile::Explode()
 	GetWorldTimerManager().ClearTimer(RangeTimerHandle);
 
 	const FVector Center = GetActorLocation();
+	if (bLookOnly)
+	{
+		HideAfterExplosion();
+		return;
+	}
 	const int32 TargetsHit = DamageInRadius(Center);
-	UE_LOG(LogTest1, Log, TEXT("%s exploded: %d target(s) hit."), *Settings.SourceTag.ToString(), TargetsHit);
+	UE_LOG(LogTest1, Log, TEXT("%s exploded %.0f m from the shooter: %d target(s) hit."), *Settings.SourceTag.ToString(),
+		Shooter.IsValid() ? FVector::Dist(Center, Shooter->GetActorLocation()) / 100.f : -1.f, TargetsHit);
 
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
@@ -178,6 +211,11 @@ void AExplosiveProjectile::Explode()
 		}
 	}
 
+	HideAfterExplosion();
+}
+
+void AExplosiveProjectile::HideAfterExplosion()
+{
 	// Leave a short bright flash, hide the projectile.
 	Movement->StopMovementImmediately();
 	Movement->Deactivate();

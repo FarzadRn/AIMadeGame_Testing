@@ -14,6 +14,9 @@
 // - Damage over time: ApplyDamageEffect() runs bleed/poison/fire rows (FDamageOverTimeRow)
 //   on this actor using a single low-rate timer, only while effects are active.
 // - Team: decides who may damage this actor (see CombatTeams::CanDamage).
+// - Co-op: only the server changes health, mana and effects (the calls do nothing on a client).
+//   Clients get health, mana, their max values, death and the active effect tags replicated, and
+//   the same events fire there, so health bars, the HUD and debuff visuals work unchanged.
 //
 // To make any actor damageable, add this component and set its base stats and team.
 
@@ -40,6 +43,8 @@ class TEST1_API UStatsComponent : public UActorComponent
 
 public:
 	UStatsComponent();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// --- Stats ---
 
@@ -94,6 +99,9 @@ public:
 
 	/** For classes that always belong to one team (enemies, the Core). */
 	void SetTeam(ECombatTeam NewTeam) { Team = NewTeam; }
+
+	/** Server: health and mana to their max (after talents arrive late, for a co-op player). */
+	void RefillHealthAndMana();
 
 	/** True if an attacker on AttackerTeam may damage this actor, and it is still alive. */
 	UFUNCTION(BlueprintPure, Category = "Stats|Damage")
@@ -184,6 +192,27 @@ private:
 	void HandleStatsChanged();
 	void HandleDeath(AActor* Killer);
 
+	/** True on the server and in solo play: only there do health, mana and effects change. */
+	bool HasGameplayAuthority() const;
+
+	/** Server: copies the max values for clients. */
+	void UpdateReplicatedMaxValues();
+
+	/** Server: refreshes ActiveEffectTags and fires OnEffectsChanged. */
+	void HandleEffectsChanged();
+
+	UFUNCTION()
+	void OnRep_Health();
+
+	UFUNCTION()
+	void OnRep_Mana();
+
+	UFUNCTION()
+	void OnRep_IsDead();
+
+	UFUNCTION()
+	void OnRep_ActiveEffectTags();
+
 	/** 1 + the DamageTakenBonus of the active debuffs. */
 	float GetDamageTakenMultiplier() const;
 	void UpdateManaRegen();
@@ -196,9 +225,25 @@ private:
 	TArray<FActiveModifier> ActiveModifiers;
 	int32 NextModifierHandleId = 0;
 
+	UPROPERTY(ReplicatedUsing = OnRep_Health)
 	float CurrentHealth = 0.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Mana)
 	float CurrentMana = 0.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_IsDead)
 	bool bIsDead = false;
+
+	/** Clients can't compute these (modifiers live on the server). */
+	UPROPERTY(ReplicatedUsing = OnRep_Health)
+	float ReplicatedMaxHealth = 0.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Mana)
+	float ReplicatedMaxMana = 0.f;
+
+	/** The tags of the active damage-over-time effects, for debuff visuals on clients. */
+	UPROPERTY(ReplicatedUsing = OnRep_ActiveEffectTags)
+	FGameplayTagContainer ActiveEffectTags;
 
 	TArray<FActiveDamageEffect> ActiveDamageEffects;
 

@@ -2,7 +2,8 @@
 // ALightningBolt: the short-lived visual of a chain lightning cast (see Docs/GDD.md, Phase 2).
 // Draws a jagged bolt through a list of points (staff tip -> first enemy -> next enemy ...), made
 // of thin SM_Beam segments, re-jagged a few times while it lives, with a flash of light at each
-// target. Visual only: the damage is dealt by USpellCasterComponent.
+// target. Visual only: the damage is dealt by USpellCasterComponent. In co-op the server also
+// shows it on every client (UNetRelayComponent).
 
 #pragma once
 

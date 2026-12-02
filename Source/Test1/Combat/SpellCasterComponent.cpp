@@ -8,6 +8,8 @@
 #include "Combat/SpellTypes.h"
 #include "Common/CombatMath.h"
 #include "Common/FeedbackSubsystem.h"
+#include "Common/PlayerQueries.h"
+#include "Net/UnrealNetwork.h"
 #include "Common/Test1GameplayTags.h"
 #include "Common/Test1Settings.h"
 #include "Engine/DataTable.h"
@@ -30,6 +32,27 @@ namespace
 USpellCasterComponent::USpellCasterComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void USpellCasterComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(USpellCasterComponent, SelectedSpellRow, COND_OwnerOnly);
+}
+
+void USpellCasterComponent::OnRep_SelectedSpellRow()
+{
+	OnSpellStateChanged.Broadcast();
+}
+
+void USpellCasterComponent::ClientSpellCast_Implementation(FName SpellRow)
+{
+	const UDataTable* Table = GetSpellTable();
+	if (const FSpellRow* Spell = Table ? Table->FindRow<FSpellRow>(SpellRow, TEXT("ClientSpellCast"), false) : nullptr)
+	{
+		OnSpellCast.Broadcast(*Spell);
+	}
 }
 
 void USpellCasterComponent::BeginPlay()
@@ -90,13 +113,18 @@ const FSpellRow* USpellCasterComponent::GetSelectedSpell() const
 	{
 		return nullptr;
 	}
+	const FName Row = GetSelectedSpellRow();
+	return Row.IsNone() ? nullptr : Table->FindRow<FSpellRow>(Row, TEXT("GetSelectedSpell"));
+}
+
+FName USpellCasterComponent::GetSelectedSpellRow() const
+{
 	const TArray<FName> Known = GetKnownSpellRows();
 	if (Known.IsEmpty())
 	{
-		return nullptr;
+		return NAME_None;
 	}
-	const FName Row = Known.Contains(SelectedSpellRow) ? SelectedSpellRow : Known[0];
-	return Table->FindRow<FSpellRow>(Row, TEXT("GetSelectedSpell"));
+	return Known.Contains(SelectedSpellRow) ? SelectedSpellRow : Known[0];
 }
 
 void USpellCasterComponent::SelectSlot(int32 SlotNumber)
@@ -228,9 +256,13 @@ void USpellCasterComponent::CastSpell(const FSpellRow& Spell)
 
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 	{
-		Feedback->PlaySoundByName(Spell.CastSound);
+		Feedback->PlaySoundByName(Spell.CastSound, FVector::ZeroVector, false, 1.f, GetOwner());
 	}
 	OnSpellCast.Broadcast(Spell);
+	if (Test1Players::IsRemotelyControlled(GetOwner()))
+	{
+		ClientSpellCast(GetSelectedSpellRow());   // casts are always the selected spell
+	}
 }
 
 void USpellCasterComponent::CastFireball(const FSpellRow& Spell, const FVector& EyeLocation, const FVector& AimDirection)
