@@ -3,7 +3,7 @@
 #include "Test1.h"
 #include "Common/Test1GameplayTags.h"
 #include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Player/MatchPlayerController.h"
 #include "Resources/ResourcesComponent.h"
 #include "TimerManager.h"
@@ -35,7 +35,8 @@ void AResourceGenerator::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AResourceGenerator::Produce()
 {
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	// The placer gets it for now; the shared team pool replaces this in MP3.
+	const APawn* Player = GetOwningPlayer();
 	UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
 	if (!Resources)
 	{

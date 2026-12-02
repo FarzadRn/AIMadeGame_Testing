@@ -10,7 +10,7 @@
 #include "Enemies/EnemyBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
@@ -73,10 +73,16 @@ void ABuildingBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+APawn* ABuildingBase::GetOwningPlayer() const
+{
+	APawn* Placer = Test1Players::GetResponsiblePlayer(this);
+	return Placer ? Placer : Test1Players::FindNearestLivingPlayer(this, GetActorLocation());
+}
+
 float ABuildingBase::GetModifiedStat(const FGameplayTag& StatTag, float BaseValue, const FGameplayTag& ExtraContext) const
 {
-	// Talents live on the player.
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	// Talents live on the player who placed this building.
+	const APawn* Player = GetOwningPlayer();
 	const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
 	if (!PlayerStats)
 	{

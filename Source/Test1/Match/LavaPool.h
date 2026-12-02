@@ -11,6 +11,8 @@
 #include "GameFramework/Actor.h"
 #include "LavaPool.generated.h"
 
+class ACharacter;
+
 UCLASS()
 class TEST1_API ALavaPool : public AActor
 {
@@ -38,6 +40,7 @@ protected:
 
 private:
 	void CheckPlayer();
+	void BurnIfInside(const ACharacter& Player);
 
 	FTimerHandle CheckTimerHandle;
 };

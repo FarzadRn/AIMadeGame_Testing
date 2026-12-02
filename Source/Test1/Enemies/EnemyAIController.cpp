@@ -4,7 +4,7 @@
 #include "Enemies/EnemyBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Match/Core.h"
 #include "Match/MatchGameMode.h"
 #include "NavigationSystem.h"
@@ -137,15 +137,22 @@ void AEnemyAIController::MoveTowards(AActor& Target)
 
 AActor* AEnemyAIController::ChooseTarget(const AEnemyBase& Enemy)
 {
-	// 1. The player, if close and visible (wave enemies too).
+	// 1. The nearest living player that is close and visible (wave enemies too).
 	{
-		APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-		const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-		if (PlayerStats && !PlayerStats->IsDead()
-			&& FVector::DistSquared(Player->GetActorLocation(), Enemy.GetActorLocation()) <= FMath::Square(Enemy.GetAggroRange())
-			&& LineOfSightTo(Player))
+		APawn* NearestVisible = nullptr;
+		float NearestDistanceSquared = FMath::Square(Enemy.GetAggroRange());
+		for (APawn* Player : Test1Players::GetLivingPlayerPawns(this))
 		{
-			return Player;
+			const float DistanceSquared = FVector::DistSquared(Player->GetActorLocation(), Enemy.GetActorLocation());
+			if (DistanceSquared <= NearestDistanceSquared && LineOfSightTo(Player))
+			{
+				NearestVisible = Player;
+				NearestDistanceSquared = DistanceSquared;
+			}
+		}
+		if (NearestVisible)
+		{
+			return NearestVisible;
 		}
 	}
 

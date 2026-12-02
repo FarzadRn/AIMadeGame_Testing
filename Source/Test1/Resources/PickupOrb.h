@@ -66,6 +66,9 @@ private:
 
 	FGameplayTag OrbTag;
 
+	/** The player this orb flies to once picked up (the nearest one in reach that needed it). */
+	TWeakObjectPtr<APawn> HomingTarget;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> OrbMaterial;
 

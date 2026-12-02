@@ -45,6 +45,9 @@ public:
 
 	virtual void StartPlay() override;
 
+	/** Co-op: the 2nd to 4th player spawn around the PlayerStart instead of on top of the first. */
+	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
+
 	/** Called by the player when its health reaches 0. The match is lost. */
 	void HandlePlayerDeath(APlayerCharacter* DeadPlayer, AActor* Killer);
 
@@ -110,6 +113,10 @@ protected:
 	/** Loose planks and pebbles spread over the navmesh at match start. */
 	UPROPERTY(EditDefaultsOnly, Category = "Resources")
 	TArray<FLoosePickupSpawnEntry> LoosePickupSpawns;
+
+	/** How far from the PlayerStart the 2nd to 4th player appear (right, left, behind). */
+	UPROPERTY(EditDefaultsOnly, Category = "Players", meta = (ClampMin = "50", Units = "cm"))
+	float ExtraPlayerSpawnOffsetCm = 150.f;
 
 private:
 	void UpdateMatch();

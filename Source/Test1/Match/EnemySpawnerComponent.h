@@ -21,6 +21,7 @@
 #include "EnemySpawnerComponent.generated.h"
 
 class AEnemyBase;
+class APlayerController;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnWaveClearedNative, int32 /*WaveNumber*/);
 
@@ -75,7 +76,8 @@ private:
 	void UpdateSpawning();
 	bool TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveNumber);
 	bool FindSpawnLocation(FVector& OutLocation) const;
-	bool IsVisibleToPlayer(const FVector& Location) const;
+	bool IsVisibleToAnyPlayer(const FVector& Location) const;
+	bool IsVisibleTo(const APlayerController& PlayerController, const FVector& Location) const;
 	const FEnemySpawnEntry* PickFromMix() const;
 	void HandleEnemyDied(AEnemyBase* Enemy);
 	void CheckWaveCleared(int32 WaveNumber);

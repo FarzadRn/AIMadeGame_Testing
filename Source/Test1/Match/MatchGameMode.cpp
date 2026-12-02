@@ -73,6 +73,30 @@ void AMatchGameMode::StartPlay()
 	GetWorldTimerManager().SetTimer(UpdateTimerHandle, this, &AMatchGameMode::UpdateMatch, MatchUpdateIntervalSeconds, true);
 }
 
+APawn* AMatchGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
+{
+	if (!StartSpot)
+	{
+		return Super::SpawnDefaultPawnFor_Implementation(NewPlayer, StartSpot);
+	}
+
+	// The map has one PlayerStart; each extra player takes the next free place around it.
+	int32 PlayersAlreadyIn = 0;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (It->Get() != NewPlayer && It->Get()->GetPawn())
+		{
+			++PlayersAlreadyIn;
+		}
+	}
+	const FTransform Start = StartSpot->GetActorTransform();
+	const FVector Directions[] = { FVector::ZeroVector, Start.GetUnitAxis(EAxis::Y), -Start.GetUnitAxis(EAxis::Y), -Start.GetUnitAxis(EAxis::X) };
+	const FVector Offset = Directions[PlayersAlreadyIn % UE_ARRAY_COUNT(Directions)] * ExtraPlayerSpawnOffsetCm;
+	const FTransform SpawnTransform(Start.GetRotation(), Start.GetLocation() + Offset);
+	UE_LOG(LogTest1, Log, TEXT("Player %d (%s) spawns at %s."), PlayersAlreadyIn + 1, *GetNameSafe(NewPlayer), *SpawnTransform.GetLocation().ToCompactString());
+	return SpawnDefaultPawnAtTransform(NewPlayer, SpawnTransform);
+}
+
 // --- Queries ---
 
 float AMatchGameMode::GetMatchSeconds() const

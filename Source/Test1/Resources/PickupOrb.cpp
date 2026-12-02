@@ -10,7 +10,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Materials/MaterialInterface.h"
 #include "Player/MatchPlayerController.h"
 #include "Resources/PickupOrbTypes.h"
@@ -133,14 +133,21 @@ bool APickupOrb::PlayerNeedsIt(const UStatsComponent& Stats) const
 
 void APickupOrb::CheckPlayer()
 {
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	const UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-	if (!Stats || !PlayerNeedsIt(*Stats))
+	// The nearest player in reach who needs it; full players leave it for later or for others.
+	APawn* Nearest = nullptr;
+	float NearestDistanceSquared = FMath::Square(PickupRadius);
+	for (APawn* Player : Test1Players::GetLivingPlayerPawns(this))
 	{
-		return;   // full: the orb waits for later
+		const float DistanceSquared = FVector::DistSquared(Player->GetActorLocation(), GetActorLocation());
+		if (DistanceSquared <= NearestDistanceSquared && PlayerNeedsIt(*Player->FindComponentByClass<UStatsComponent>()))
+		{
+			Nearest = Player;
+			NearestDistanceSquared = DistanceSquared;
+		}
 	}
-	if (FVector::Dist(Player->GetActorLocation(), GetActorLocation()) <= PickupRadius)
+	if (Nearest)
 	{
+		HomingTarget = Nearest;
 		StartFlight();
 	}
 }
@@ -184,7 +191,7 @@ void APickupOrb::Tick(float DeltaSeconds)
 		return;
 	}
 
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const APawn* Player = HomingTarget.Get();
 	if (!Player)
 	{
 		Destroy();
@@ -227,7 +234,7 @@ void APickupOrb::UpdateBlink()
 
 void APickupOrb::Arrive()
 {
-	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	APawn* Player = HomingTarget.Get();
 	UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
 	const FPickupOrbRow* Type = FindOrbType(OrbTag);
 	if (Stats && Type)

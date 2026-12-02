@@ -34,6 +34,7 @@ bool Test1Debug::IsDrawAttacksEnabled()
 
 #if !UE_BUILD_SHIPPING
 
+#include "Test1.h"
 #include "Common/Test1GameplayTags.h"
 #include "Building/BuildComponent.h"
 #include "Building/BuildingBase.h"
@@ -52,6 +53,7 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
+#include "Containers/Ticker.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -147,6 +149,48 @@ namespace
 				Building->SetBuildingRow(Handle);
 				Building->FinishSpawning(Transform);
 			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LaterCommand(
+		TEXT("Test1.Later"),
+		TEXT("Test1.Later seconds command...: runs a console command after a real-time delay, in whatever game world is open then (survives joining a server; for automated tests)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld*)
+		{
+			if (Args.Num() < 2)
+			{
+				return;
+			}
+			const float DelaySeconds = FCString::Atof(*Args[0]);
+			const FString Command = FString::Join(TArrayView<const FString>(Args).RightChop(1), TEXT(" "));
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Command](float)
+			{
+				for (const FWorldContext& Context : GEngine->GetWorldContexts())
+				{
+					if (UWorld* World = Context.World(); World && World->IsGameWorld())
+					{
+						GEngine->Exec(World, *Command);
+						break;
+					}
+				}
+				return false;
+			}), DelaySeconds);
+		}));
+
+	FAutoConsoleCommandWithWorld NetStatusCommand(
+		TEXT("Test1.NetStatus"),
+		TEXT("Test1.NetStatus: logs this game's net mode and every player character it knows (multiplayer tests)."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			static const TCHAR* NetModeNames[] = { TEXT("Standalone"), TEXT("DedicatedServer"), TEXT("ListenServer"), TEXT("Client") };
+			int32 Count = 0;
+			for (TActorIterator<APlayerCharacter> It(World); It; ++It, ++Count)
+			{
+				const UStatsComponent* Stats = It->FindComponentByClass<UStatsComponent>();
+				UE_LOG(LogTest1, Display, TEXT("NetStatus player %s at %s, health %.0f, %s."), *It->GetName(),
+					*It->GetActorLocation().ToCompactString(), Stats ? Stats->GetCurrentHealth() : -1.f,
+					It->IsLocallyControlled() ? TEXT("local") : TEXT("remote"));
+			}
+			UE_LOG(LogTest1, Display, TEXT("NetStatus %s: %d player characters."), NetModeNames[FMath::Clamp<int32>(World->GetNetMode(), 0, 3)], Count);
 		}));
 
 	FAutoConsoleCommandWithWorld BuildModeCommand(

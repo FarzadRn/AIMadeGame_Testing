@@ -66,6 +66,9 @@ public:
 	 */
 	float GetModifiedStat(const FGameplayTag& StatTag, float BaseValue, const FGameplayTag& ExtraContext = FGameplayTag()) const;
 
+	/** The player who placed this building (its owner). If they left: the nearest living player. */
+	APawn* GetOwningPlayer() const;
+
 	/** Offset from the footprint's center on the floor to where the actor (mesh pivot) belongs, unrotated. */
 	FVector GetPivotOffset() const;
 

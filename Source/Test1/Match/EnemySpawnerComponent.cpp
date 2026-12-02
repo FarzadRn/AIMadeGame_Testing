@@ -6,7 +6,8 @@
 #include "Enemies/EnemyTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
+#include "GameFramework/PlayerController.h"
 #include "NavigationSystem.h"
 #include "Common/NavigationHelpers.h"
 #include "TimerManager.h"
@@ -279,24 +280,28 @@ bool UEnemySpawnerComponent::FindSpawnLocation(FVector& OutLocation) const
 		return false;
 	}
 
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const TArray<APawn*> Players = Test1Players::GetPlayerPawns(this);
 	const float MinDistanceSquared = FMath::Square(Settings->MinSpawnDistanceFromPlayerCm);
 
-	// Fallback if every try is too close or visible: the farthest spot from the player we saw.
+	// Fallback if every try is too close or visible: the spot farthest from every player we saw.
 	FVector FarthestSpot = SpawnSpots[0];
 	float FarthestDistanceSquared = -1.f;
 
 	for (int32 Attempt = 0; Attempt < SpawnLocationAttempts; ++Attempt)
 	{
 		const FVector& Spot = SpawnSpots[FMath::RandRange(0, SpawnSpots.Num() - 1)];
-		const float DistanceSquared = Player ? FVector::DistSquared(Spot, Player->GetActorLocation()) : TNumericLimits<float>::Max();
+		float DistanceSquared = TNumericLimits<float>::Max();   // to the closest player
+		for (const APawn* Player : Players)
+		{
+			DistanceSquared = FMath::Min(DistanceSquared, FVector::DistSquared(Spot, Player->GetActorLocation()));
+		}
 		if (DistanceSquared > FarthestDistanceSquared)
 		{
 			FarthestSpot = Spot;
 			FarthestDistanceSquared = DistanceSquared;
 		}
 
-		if (DistanceSquared >= MinDistanceSquared && !(Settings->bAvoidPlayerView && IsVisibleToPlayer(Spot)))
+		if (DistanceSquared >= MinDistanceSquared && !(Settings->bAvoidPlayerView && IsVisibleToAnyPlayer(Spot)))
 		{
 			OutLocation = Spot;
 			return true;
@@ -307,17 +312,24 @@ bool UEnemySpawnerComponent::FindSpawnLocation(FVector& OutLocation) const
 	return true;
 }
 
-bool UEnemySpawnerComponent::IsVisibleToPlayer(const FVector& Location) const
+bool UEnemySpawnerComponent::IsVisibleToAnyPlayer(const FVector& Location) const
 {
-	const APlayerController* PlayerController = UGameplayStatics::GetPlayerController(this, 0);
-	if (!PlayerController)
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		return false;
+		if (const APlayerController* PlayerController = It->Get(); PlayerController && IsVisibleTo(*PlayerController, Location))
+		{
+			return true;
+		}
 	}
+	return false;
+}
+
+bool UEnemySpawnerComponent::IsVisibleTo(const APlayerController& PlayerController, const FVector& Location) const
+{
 
 	FVector ViewLocation;
 	FRotator ViewRotation;
-	PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	PlayerController.GetPlayerViewPoint(ViewLocation, ViewRotation);
 
 	const FVector TargetPoint = Location + EnemyEyeOffset;
 	const FVector ToTarget = (TargetPoint - ViewLocation).GetSafeNormal();
@@ -326,6 +338,6 @@ bool UEnemySpawnerComponent::IsVisibleToPlayer(const FVector& Location) const
 		return false;
 	}
 
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SpawnVisibility), false, PlayerController->GetPawn());
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SpawnVisibility), false, PlayerController.GetPawn());
 	return !GetWorld()->LineTraceTestByChannel(ViewLocation, TargetPoint, ECC_Visibility, QueryParams);
 }

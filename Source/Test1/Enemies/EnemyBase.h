@@ -165,7 +165,7 @@ private:
 
 	/** Shows or hides the debuff visuals to match the active effects (on fire, electrocuted). */
 	void UpdateStatusVisuals();
-	void DropOrbs(const FEnemyTypeRow& Type);
+	void DropOrbs(const FEnemyTypeRow& Type, const APawn* Killer);
 	UMaterialBillboardComponent* MakeStatusSprite(const TCHAR* MaterialPath, float WidthScale, float HeightScale, float HeightOffset, float Brightness = 1.f);
 
 	UFUNCTION()
@@ -181,7 +181,7 @@ private:
 	TObjectPtr<UWidgetComponent> HealthBarComponent;
 	void ResolveAttack();
 	void FireProjectile(const FEnemyTypeRow& Type, AActor& Target, const struct FDamageInfo& DamageInfo);
-	void GrantDrops(const FEnemyTypeRow& Type);
+	void GrantDrops(const FEnemyTypeRow& Type, APawn* Killer);
 
 	UFUNCTION()
 	void HandleDeath(AActor* Killer);

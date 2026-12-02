@@ -19,7 +19,7 @@
 #include "Enemies/EnemyProjectile.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Combat/RangedAttackComponent.h"
 #include "Common/Test1Settings.h"
 #include "Engine/DataTable.h"
@@ -338,7 +338,10 @@ void AEnemyBase::HandleDeath(AActor* Killer)
 	const FEnemyTypeRow* Type = GetEnemyType();
 	if (Type)
 	{
-		GrantDrops(*Type);
+		// Drops use the stats of the player who got the kill (a turret's kill counts for its placer);
+		// kills by no player (lava) go to the nearest one.
+		APawn* KillerPlayer = Test1Players::GetResponsiblePlayer(Killer);
+		GrantDrops(*Type, KillerPlayer ? KillerPlayer : Test1Players::FindNearestLivingPlayer(this, GetActorLocation()));
 	}
 
 	OnEnemyDied.Broadcast(this);
@@ -369,12 +372,11 @@ void AEnemyBase::UpdateDeathShrink()
 	}
 }
 
-void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type)
+void AEnemyBase::GrantDrops(const FEnemyTypeRow& Type, APawn* Killer)
 {
-	DropOrbs(Type);
+	DropOrbs(Type, Killer);
 
-	// Single player: drops always go to the player, whoever got the kill.
-	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	APawn* Player = Killer;
 	UResourcesComponent* PlayerResources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
 	if (!PlayerResources)
 	{
@@ -559,12 +561,12 @@ void AEnemyBase::UpdateStatusVisuals()
 	}
 }
 
-void AEnemyBase::DropOrbs(const FEnemyTypeRow& Type)
+void AEnemyBase::DropOrbs(const FEnemyTypeRow& Type, const APawn* Killer)
 {
 	// Orbs stay on the ground where the enemy fell; the player has to go get them. The player's
 	// Stat.OrbDropChance / Stat.OrbDropCount (scoped by orb tag and enemy type) are added on top:
-	// that is how the Mage and the mana talent get better mana orb drops.
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	// that is how the Mage and the mana talent get better mana orb drops. The killer's stats count.
+	const APawn* Player = Killer;
 	const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
 	for (const FOrbDrop& Drop : Type.OrbDrops)
 	{

@@ -5,7 +5,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Materials/MaterialInterface.h"
 #include "Stats/StatsComponent.h"
 #include "Stats/StatTypes.h"
@@ -75,21 +75,19 @@ void ALightFixture::BeginPlay()
 
 void ALightFixture::CheckStandingPlayer()
 {
-	const ACharacter* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
-	if (!Player || Player->GetMovementBaseObject() != Mesh)
+	for (APawn* Pawn : Test1Players::GetLivingPlayerPawns(this))
 	{
-		return;
+		const ACharacter* Player = Cast<ACharacter>(Pawn);
+		if (!Player || Player->GetMovementBaseObject() != Mesh)
+		{
+			continue;
+		}
+		FDamageInfo Damage;
+		Damage.Amount = BurnDamagePerSecond * FixtureBurnCheckSeconds;
+		Damage.DamageInstigator = this;
+		Damage.SourceTag = Test1Tags::Effect_Fire;
+		Player->FindComponentByClass<UStatsComponent>()->ApplyDamage(Damage);
 	}
-	UStatsComponent* Stats = Player->FindComponentByClass<UStatsComponent>();
-	if (!Stats || Stats->IsDead())
-	{
-		return;
-	}
-	FDamageInfo Damage;
-	Damage.Amount = BurnDamagePerSecond * FixtureBurnCheckSeconds;
-	Damage.DamageInstigator = this;
-	Damage.SourceTag = Test1Tags::Effect_Fire;
-	Stats->ApplyDamage(Damage);
 }
 
 void ALightFixture::Flicker()

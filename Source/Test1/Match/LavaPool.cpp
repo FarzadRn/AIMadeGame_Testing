@@ -4,7 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Character.h"
-#include "Kismet/GameplayStatics.h"
+#include "Common/PlayerQueries.h"
 #include "Stats/StatsComponent.h"
 #include "Stats/StatTypes.h"
 #include "TimerManager.h"
@@ -27,16 +27,20 @@ void ALavaPool::BeginPlay()
 
 void ALavaPool::CheckPlayer()
 {
-	const ACharacter* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
-	UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-	if (!Stats || Stats->IsDead())
+	for (APawn* Pawn : Test1Players::GetLivingPlayerPawns(this))
 	{
-		return;
+		if (const ACharacter* Player = Cast<ACharacter>(Pawn))
+		{
+			BurnIfInside(*Player);
+		}
 	}
+}
 
-	const FVector Offset = Player->GetActorLocation() - GetActorLocation();
+void ALavaPool::BurnIfInside(const ACharacter& Player)
+{
+	const FVector Offset = Player.GetActorLocation() - GetActorLocation();
 	const float Distance = Offset.Size2D();
-	const float FeetHeight = Offset.Z - Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float FeetHeight = Offset.Z - Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	if (Distance < InnerRadius || Distance > OuterRadius || FeetHeight > SurfaceHeight)
 	{
 		return;
@@ -46,5 +50,5 @@ void ALavaPool::CheckPlayer()
 	Damage.Amount = DamagePerSecond * LavaCheckIntervalSeconds;
 	Damage.DamageInstigator = this;
 	Damage.SourceTag = Test1Tags::Effect_Fire;
-	Stats->ApplyDamage(Damage);
+	Player.FindComponentByClass<UStatsComponent>()->ApplyDamage(Damage);
 }
