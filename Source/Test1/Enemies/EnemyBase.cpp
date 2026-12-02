@@ -488,12 +488,12 @@ void AEnemyBase::UpdateStatusVisuals()
 
 	if (bBurning && !BurnSprite)
 	{
-		BurnSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"), 0.45f, 0.65f, -0.35f);
+		BurnSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Burn.MI_FX_Burn"), 0.675f, 0.975f, -0.025f);   // bottom edge at the feet
 	}
 	if (bElectrocuted && !ElectricSprite)
 	{
 		// Wider and taller than the enemy, so the sparks show around its whole outline.
-		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 1.25f, 1.45f, 0.1f);
+		ElectricSprite = MakeStatusSprite(TEXT("/Game/Art/Materials/MI_FX_Electric.MI_FX_Electric"), 0.83f, 0.97f, 0.05f);
 	}
 	if (bElectrocuted && !ElectricGlow)
 	{
