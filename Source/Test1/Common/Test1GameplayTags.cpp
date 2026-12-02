@@ -33,6 +33,9 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_HarvestYield, "Stat.HarvestYield", "Multiplier on resources gained from breaking objects (base set by pickaxe level).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Spread, "Stat.Spread", "Gun spread cone in degrees (the gun row's Spread Degrees plus modifiers). Scope by gun tag.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_Pierce, "Stat.Pierce", "Extra enemies one bullet passes through (base 0). Scope by gun tag.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_ProductionRate, "Stat.ProductionRate", "Resource generator output per tick. Scope by building tag (and Building.Powered).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_AuraDamage, "Stat.AuraDamage", "Damage per second a building deals to enemies right next to it (base 0; powered walls).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_StunSeconds, "Stat.StunSeconds", "Seconds a spike trap stuns an enemy stepping on it (base 0; powered traps).");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_AmmoSaveChance, "Stat.AmmoSaveChance", "Chance (0-1) a shot uses no ammo (base 0). Scope by gun tag.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Stat_DropAmount,"Stat.DropAmount", "Player modifiers on enemy drop amounts; scope by drop tag (e.g. Resource.Iron) or enemy type.");
 
@@ -67,6 +70,9 @@ namespace Test1Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_FlameTower, "Building.FlameTower", "Turret with a fire cone attack.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_StoneGenerator, "Building.StoneGenerator", "Produces Stone over time.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_WoodGenerator, "Building.WoodGenerator", "Produces Wood over time.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_PowerGenerator, "Building.PowerGenerator", "Powers every building within its radius (Phase 3).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_Lamp, "Building.Lamp", "Lights an area; needs power.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_Powered, "Building.Powered", "Context tag only, never a building: present while a building is powered, so talent modifiers can scope to it.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Building_DefenseWorkshop, "Building.DefenseWorkshop", "Sells match upgrades for defensive structures.");
 
 	// --- Player classes ---

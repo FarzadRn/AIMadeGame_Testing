@@ -1,14 +1,29 @@
 #include "Building/BuildingBase.h"
 
 #include "Test1.h"
+#include "Building/PowerSubsystem.h"
+#include "Building/PowerVisuals.h"
 #include "Common/Test1GameplayTags.h"
 #include "Common/Test1Settings.h"
 #include "Components/BoxComponent.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Enemies/EnemyBase.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Stats/StatsComponent.h"
+#include "Stats/StatTypes.h"
+#include "TimerManager.h"
 #include "UI/EnemyHealthBarWidget.h"
+
+namespace
+{
+	constexpr float ShockIntervalSeconds = 0.5f;
+	constexpr float ShockReachCm = 150.f;   // past the footprint's edge
+}
 
 ABuildingBase::ABuildingBase()
 {
@@ -40,6 +55,123 @@ void ABuildingBase::BeginPlay()
 
 	Stats->OnHealthChanged.AddDynamic(this, &ABuildingBase::HandleHealthChanged);
 	Stats->OnDeath.AddDynamic(this, &ABuildingBase::HandleDeath);
+
+	if (UPowerSubsystem* Power = UPowerSubsystem::Get(this))
+	{
+		PowerChangedHandle = Power->OnPowerChanged.AddUObject(this, &ABuildingBase::RefreshPower);
+	}
+	RefreshPower();
+}
+
+void ABuildingBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UPowerSubsystem* Power = UPowerSubsystem::Get(this))
+	{
+		Power->OnPowerChanged.Remove(PowerChangedHandle);
+	}
+	GetWorldTimerManager().ClearTimer(ShockTimerHandle);
+	Super::EndPlay(EndPlayReason);
+}
+
+float ABuildingBase::GetModifiedStat(const FGameplayTag& StatTag, float BaseValue, const FGameplayTag& ExtraContext) const
+{
+	// Talents live on the player.
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
+	if (!PlayerStats)
+	{
+		return BaseValue;
+	}
+	FGameplayTagContainer Context;
+	Context.AddTag(GetBuildingTag());
+	if (bPowered)
+	{
+		Context.AddTag(Test1Tags::Building_Powered);
+	}
+	if (ExtraContext.IsValid())
+	{
+		Context.AddTag(ExtraContext);
+	}
+	return PlayerStats->ApplyModifiers(StatTag, BaseValue, Context);
+}
+
+void ABuildingBase::RefreshPower()
+{
+	const UPowerSubsystem* Power = UPowerSubsystem::Get(this);
+	const bool bNowPowered = Power && Power->IsPowered(GetActorLocation());
+	if (bNowPowered != bPowered)
+	{
+		bPowered = bNowPowered;
+		OnPoweredChanged(bPowered);
+	}
+}
+
+void ABuildingBase::OnPoweredChanged(bool bNowPowered)
+{
+	UE_LOG(LogTest1, Log, TEXT("%s %s."), *GetName(), bNowPowered ? TEXT("powered") : TEXT("lost power"));
+	if (!ReceivesPowerBuffs())
+	{
+		return;
+	}
+	if (!PowerSpark && bNowPowered)
+	{
+		FVector Origin;
+		FVector Extent;
+		GetActorBounds(true, Origin, Extent);
+		PowerSpark = Test1Power::MakeSpark(*this, GetActorRotation().UnrotateVector(Origin + FVector(0.f, 0.f, Extent.Z + 15.f) - GetActorLocation()));
+	}
+	if (PowerSpark)
+	{
+		PowerSpark->SetVisibility(bNowPowered);
+	}
+
+	// Powered walls (Stat.AuraDamage talents) shock enemies right next to them.
+	if (bNowPowered && GetModifiedStat(Test1Tags::Stat_AuraDamage, 0.f) > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(ShockTimerHandle, this, &ABuildingBase::ShockNearbyEnemies, ShockIntervalSeconds, true);
+	}
+	else
+	{
+		GetWorldTimerManager().ClearTimer(ShockTimerHandle);
+	}
+}
+
+void ABuildingBase::ShockNearbyEnemies()
+{
+	const float DamagePerSecond = GetModifiedStat(Test1Tags::Stat_AuraDamage, 0.f);
+	if (DamagePerSecond <= 0.f)
+	{
+		return;
+	}
+	const FBuildingRow* Data = GetBuildingData();
+	const FIntPoint Footprint = Data ? GetLocalFootprint(*Data) : FIntPoint(1, 1);
+	const float CellSize = UTest1Settings::Get().BuildGridCellCm;
+	const FVector HalfSize(Footprint.X * CellSize * 0.5f + ShockReachCm, Footprint.Y * CellSize * 0.5f + ShockReachCm, GetMeshHeight() * 0.5f + 50.f);
+	const FVector Center = GetActorLocation() - GetActorRotation().RotateVector(GetPivotOffset()) + FVector(0.f, 0.f, HalfSize.Z);
+
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, GetActorQuat(), FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeBox(HalfSize), FCollisionQueryParams(SCENE_QUERY_STAT(BuildingShock), false, this));
+
+	TSet<AActor*> Shocked;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AEnemyBase* Enemy = Cast<AEnemyBase>(Overlap.GetActor());
+		if (!Enemy || Enemy->IsDead() || Shocked.Contains(Enemy))
+		{
+			continue;
+		}
+		Shocked.Add(Enemy);
+		if (UStatsComponent* EnemyStats = Enemy->GetStatsComponent(); EnemyStats && EnemyStats->CanBeDamagedBy(ECombatTeam::Player))
+		{
+			FDamageInfo Damage;
+			Damage.Amount = DamagePerSecond * ShockIntervalSeconds;
+			Damage.DamageInstigator = this;
+			Damage.SourceTag = GetBuildingTag();
+			EnemyStats->ApplyDamage(Damage);
+		}
+	}
+	UE_LOG(LogTest1, Verbose, TEXT("%s shocked %d enemies."), *GetName(), Shocked.Num());
 }
 
 const FBuildingRow* ABuildingBase::GetBuildingData() const

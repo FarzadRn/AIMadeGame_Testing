@@ -4,7 +4,8 @@
 // - B enters build mode; a translucent preview follows the crosshair, moving in grid steps.
 // - Only buildings whose tag the player owns (talents) are available; the mouse wheel picks one.
 // - The preview is red when overlapping something, on a steep slope, on the Core, on a NoBuild-tagged
-//   level piece (ruins, ledges), or unaffordable.
+//   level piece (ruins, ledges), unaffordable, or (bNeedsPower rows: the lamp) outside every power
+//   generator's radius. In build mode every generator shows its radius ring.
 //   Otherwise left click spends the resources and places it. R rotates 90 degrees.
 // - X removes the building under the crosshair and refunds part of its cost.
 // - Ticks only while in build mode. Icons for the build window are made once, at BeginPlay.

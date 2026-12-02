@@ -6,7 +6,9 @@
 //   (walls and other buildings block it, including the player's own).
 // - Hitscan: instant damage to that enemy. Cone: damage to every visible enemy in the cone toward it.
 // - Damage, attack speed and range use the placing player's talent modifiers, scoped to this
-//   building's tag (for example Stat.Damage scoped to Building.GunTurret).
+//   building's tag (for example Stat.Damage scoped to Building.GunTurret), and to Building.Powered
+//   while powered. A hitscan turret with Stat.ChainJumps (powered gun turret talents) arcs
+//   lightning from its target to the next enemies.
 // - Parts: "Head" (static mesh on top of the base) turns to face the target. "AttackFlash" (on the
 //   head, at the muzzle) is shown for AttackFlashSeconds on every attack: a muzzle flash for
 //   hitscan, and for cone attacks it is stretched to the cone's range and angle (the flame).
@@ -57,9 +59,8 @@ private:
 	bool HasLineOfSight(const AActor& Target) const;
 	void Attack(const FTurretAttackRow& Attack, AEnemyBase& Target);
 	void DamageEnemy(AEnemyBase& Enemy, float Damage, const FTurretAttackRow& Attack);
-
-	/** Base value with the placing player's modifiers for this building type. */
-	float GetModifiedStat(const FGameplayTag& StatTag, float BaseValue) const;
+	/** Lightning from the first target to up to Stat.ChainJumps more enemies. */
+	void ArcLightning(AEnemyBase& FirstTarget, float ShotDamage, const FTurretAttackRow& Attack);
 	FVector GetMuzzleLocation() const;
 
 	/** Shows the flash pointing along Direction. ConeLength > 0 stretches it over a cone. */

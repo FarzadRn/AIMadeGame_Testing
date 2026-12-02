@@ -6,6 +6,7 @@
 #include "Building/BuildingBase.h"
 #include "Building/BuildingIconStudio.h"
 #include "Building/BuildingTypes.h"
+#include "Building/PowerSubsystem.h"
 #include "Common/Test1Settings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DataTable.h"
@@ -180,6 +181,10 @@ bool UBuildComponent::EnterBuildMode()
 	}
 	bInBuildMode = true;
 	ApplySelectionToPreview();
+	if (UPowerSubsystem* Power = UPowerSubsystem::Get(this))
+	{
+		Power->SetRingsVisible(true);
+	}
 	SetComponentTickEnabled(true);
 	OnBuildModeChanged.Broadcast(true);
 	return true;
@@ -198,6 +203,10 @@ void UBuildComponent::ExitBuildMode()
 	{
 		PreviewActor->SetActorHiddenInGame(true);
 	}
+	if (UPowerSubsystem* Power = UPowerSubsystem::Get(this))
+	{
+		Power->SetRingsVisible(false);
+	}
 	OnBuildModeChanged.Broadcast(false);
 }
 
@@ -214,6 +223,7 @@ void UBuildComponent::ApplySelectionToPreview()
 	{
 		const UStaticMeshComponent* SourceMesh = Defaults->GetMeshComponent();
 		PreviewActor->SetPreviewMesh(SourceMesh->GetStaticMesh(), SourceMesh->GetRelativeScale3D());
+		PreviewActor->SetRangeRing(Defaults->GetPreviewRingRadius());
 	}
 }
 
@@ -242,7 +252,10 @@ void UBuildComponent::UpdatePreview()
 	PreviewActor->SetActorLocationAndRotation(PlacementTransform.GetLocation(), Rotation);
 
 	const float SlopeDegrees = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FloorNormal.GetSafeNormal().Z, -1.0, 1.0)));
+	const UPowerSubsystem* Power = UPowerSubsystem::Get(this);
+	const bool bPowerOk = !Row->bNeedsPower || (Power && Power->IsPowered(FloorCenter));
 	bPlacementValid = SlopeDegrees <= MaxSlopeDegrees
+		&& bPowerOk
 		&& CanAfford(*Row)
 		&& IsFootprintClear(*Row, *Defaults, FloorCenter, SlopeDegrees);
 

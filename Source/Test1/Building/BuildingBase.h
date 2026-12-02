@@ -8,6 +8,9 @@
 //   trap) turn this off.
 // - The mesh can have any pivot: GetPivotOffset tells the placer where to put the actor so the
 //   mesh's bottom center sits on the footprint's center.
+// - Power (Phase 3): a building inside a power generator's radius is powered. Its stats then also
+//   count talent modifiers scoped to Building.Powered (GetModifiedStat), it shows a small blue
+//   spark, and with Stat.AuraDamage it shocks enemies next to it (powered walls).
 
 #pragma once
 
@@ -18,6 +21,7 @@
 #include "BuildingBase.generated.h"
 
 class UBoxComponent;
+class UMaterialBillboardComponent;
 class UStaticMeshComponent;
 class UStatsComponent;
 class UWidgetComponent;
@@ -47,6 +51,21 @@ public:
 	/** False for things enemies ignore and walk over (the spike trap). */
 	virtual bool IsEnemyTarget() const { return true; }
 
+	// --- Power ---
+	bool IsPowered() const { return bPowered; }
+
+	/** False for buildings power does nothing for (tables, generators, lamps): no spark, no buffs. */
+	virtual bool ReceivesPowerBuffs() const { return true; }
+
+	/** Radius of a ring drawn around the build preview (generators show their reach). 0 = none. */
+	virtual float GetPreviewRingRadius() const { return 0.f; }
+
+	/**
+	 * BaseValue with the player's talent modifiers for this building: scoped to its building tag,
+	 * plus Building.Powered while powered, plus ExtraContext (for example a damage source tag).
+	 */
+	float GetModifiedStat(const FGameplayTag& StatTag, float BaseValue, const FGameplayTag& ExtraContext = FGameplayTag()) const;
+
 	/** Offset from the footprint's center on the floor to where the actor (mesh pivot) belongs, unrotated. */
 	FVector GetPivotOffset() const;
 
@@ -61,6 +80,10 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Called when the building gains or loses power (also once at BeginPlay if powered). */
+	virtual void OnPoweredChanged(bool bNowPowered);
 
 	/** Places Box over the footprint, from the floor up to Height. */
 	void FitBoxToFootprint(UBoxComponent& Box, float Height) const;
@@ -85,6 +108,16 @@ private:
 
 	UFUNCTION()
 	void HandleDeath(AActor* Killer);
+
+	void RefreshPower();
+	void ShockNearbyEnemies();
+
+	bool bPowered = false;
+	FDelegateHandle PowerChangedHandle;
+	FTimerHandle ShockTimerHandle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialBillboardComponent> PowerSpark;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWidgetComponent> HealthBarComponent;

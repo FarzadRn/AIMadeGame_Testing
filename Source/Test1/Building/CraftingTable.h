@@ -15,6 +15,7 @@ class TEST1_API ACraftingTable : public ABuildingBase, public IInteractable
 	GENERATED_BODY()
 
 public:
+	virtual bool ReceivesPowerBuffs() const override { return false; }
 	// IInteractable
 	virtual void Interact(APawn* Interactor) override;
 	virtual FText GetInteractPrompt(const APawn* Interactor) const override;

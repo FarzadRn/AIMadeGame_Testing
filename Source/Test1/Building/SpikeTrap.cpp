@@ -51,21 +51,21 @@ void ASpikeTrap::DamageEnemiesOnTop()
 	FDamageInfo DamageInfo;
 	DamageInfo.DamageInstigator = this;
 	DamageInfo.SourceTag = GetBuildingTag();
-	DamageInfo.Amount = DamagePerSecond * DamageIntervalSeconds;
-
-	// Talents live on the player who placed it, scoped by this building's tag.
-	if (const UStatsComponent* OwnerStats = GetOwner() ? GetOwner()->FindComponentByClass<UStatsComponent>() : nullptr)
-	{
-		FGameplayTagContainer Context;
-		if (DamageInfo.SourceTag.IsValid())
-		{
-			Context.AddTag(DamageInfo.SourceTag);
-		}
-		DamageInfo.Amount = OwnerStats->ApplyModifiers(Test1Tags::Stat_Damage, DamageInfo.Amount, Context);
-	}
+	DamageInfo.Amount = GetModifiedStat(Test1Tags::Stat_Damage, DamagePerSecond * DamageIntervalSeconds);
+	const float StunSeconds = GetModifiedStat(Test1Tags::Stat_StunSeconds, 0.f);
+	const double Now = GetWorld()->GetTimeSeconds();
 
 	for (AActor* Enemy : Enemies)
 	{
+		if (StunSeconds > 0.f)
+		{
+			double& LastStun = LastStunTimes.FindOrAdd(Enemy, -1000.0);
+			if (Now - LastStun >= StunCooldownSeconds)
+			{
+				LastStun = Now;
+				Cast<AEnemyBase>(Enemy)->Stun(StunSeconds);
+			}
+		}
 		if (UStatsComponent* EnemyStats = Enemy->FindComponentByClass<UStatsComponent>())
 		{
 			if (EnemyStats->CanBeDamagedBy(ECombatTeam::Player))

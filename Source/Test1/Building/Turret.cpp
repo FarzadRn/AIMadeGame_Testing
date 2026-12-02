@@ -1,6 +1,9 @@
 #include "Building/Turret.h"
 
 #include "Test1.h"
+#include "Building/PowerVisuals.h"
+#include "Combat/ChainTargeting.h"
+#include "Combat/LightningBolt.h"
 #include "Combat/Tracer.h"
 #include "Common/FeedbackSubsystem.h"
 #include "Common/DebugDraw.h"
@@ -11,11 +14,13 @@
 #include "Engine/World.h"
 #include "Enemies/EnemyBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
 
 namespace
 {
+	const TCHAR* TurretArcMaterialPath = TEXT("/Game/Art/Materials/MI_FX_Lightning.MI_FX_Lightning");
 	constexpr float TurretUpdateIntervalSeconds = 0.1f;
 	constexpr float TurretRetargetIntervalSeconds = 0.25f;
 	/** Without a Head part, attacks start this far up the mesh. */
@@ -62,17 +67,6 @@ void ATurret::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-float ATurret::GetModifiedStat(const FGameplayTag& StatTag, float BaseValue) const
-{
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	const UStatsComponent* PlayerStats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
-	const FGameplayTag BuildingTag = GetBuildingTag();
-	if (!PlayerStats || !BuildingTag.IsValid())
-	{
-		return BaseValue;
-	}
-	return PlayerStats->ApplyModifiers(StatTag, BaseValue, FGameplayTagContainer(BuildingTag));
-}
 
 FVector ATurret::GetMuzzleLocation() const
 {
@@ -179,6 +173,7 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	if (AttackData.AttackKind == ETurretAttackKind::Hitscan)
 	{
 		DamageEnemy(Target, Damage, AttackData);
+		ArcLightning(Target, Damage, AttackData);
 		ShowAttackFlash(Target.GetActorLocation() - GetMuzzleLocation(), 0.f, 0.f);
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
@@ -231,6 +226,38 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	}
 
 	OnAttack(&Target);
+}
+
+void ATurret::ArcLightning(AEnemyBase& FirstTarget, float ShotDamage, const FTurretAttackRow& AttackData)
+{
+	const int32 Jumps = FMath::RoundToInt(GetModifiedStat(Test1Tags::Stat_ChainJumps, 0.f));
+	if (Jumps <= 0)
+	{
+		return;
+	}
+	TArray<AActor*> Hit = { &FirstTarget };
+	TArray<FVector> BoltPoints = { FirstTarget.GetActorLocation() };
+	const auto CanHit = [](AActor* Candidate)
+	{
+		const AEnemyBase* Enemy = Cast<AEnemyBase>(Candidate);
+		return Enemy && !Enemy->IsDead();
+	};
+	for (int32 Jump = 0; Jump < Jumps; ++Jump)
+	{
+		AEnemyBase* Next = Cast<AEnemyBase>(Test1Chain::FindNextTarget(*GetWorld(), BoltPoints.Last(), AttackData.ArcRangeCm, Hit, this, CanHit));
+		if (!Next)
+		{
+			break;
+		}
+		DamageEnemy(*Next, ShotDamage * AttackData.ArcDamageFraction, AttackData);
+		Hit.Add(Next);
+		BoltPoints.Add(Next->GetActorLocation());
+	}
+	UE_LOG(LogTest1, Verbose, TEXT("%s arc: %d extra enemies hit."), *GetName(), BoltPoints.Num() - 1);
+	if (BoltPoints.Num() > 1)
+	{
+		ALightningBolt::Spawn(*GetWorld(), BoltPoints, LoadObject<UMaterialInterface>(nullptr, TurretArcMaterialPath), Test1Power::PowerColor);
+	}
 }
 
 void ATurret::DamageEnemy(AEnemyBase& Enemy, float Damage, const FTurretAttackRow& AttackData)

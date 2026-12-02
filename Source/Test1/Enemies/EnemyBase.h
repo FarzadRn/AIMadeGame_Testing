@@ -92,6 +92,10 @@ public:
 	/** Starts an attack on Target if the cooldown allows. Returns true if one started. */
 	bool TryAttack(AActor* Target);
 
+	/** Stops moving and attacking for Seconds (a powered spike trap). A longer stun replaces a shorter one. */
+	void Stun(float Seconds);
+	bool IsStunned() const;
+
 protected:
 	/** Keeps every mesh on the enemy from cutting holes in the navmesh it walks on. */
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -166,6 +170,8 @@ private:
 
 	UFUNCTION()
 	void UpdateHealthBar(float CurrentHealth, float MaxHealth);
+
+	double StunnedUntil = 0.0;
 
 	/** Thin bar (normal enemies, shown once hurt) instead of the always-on boss bar. */
 	bool bThinHealthBar = false;

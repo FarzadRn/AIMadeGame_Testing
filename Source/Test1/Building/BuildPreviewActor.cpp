@@ -1,6 +1,7 @@
 #include "Building/BuildPreviewActor.h"
 
 #include "Test1.h"
+#include "Building/PowerVisuals.h"
 #include "Common/Test1Settings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -51,5 +52,27 @@ void ABuildPreviewActor::SetPreviewColor(const FLinearColor& Color)
 	if (PreviewMaterial)
 	{
 		PreviewMaterial->SetVectorParameterValue(PreviewColorParameter, Color);
+	}
+}
+
+void ABuildPreviewActor::SetRangeRing(float RadiusCm)
+{
+	if (RangeRing && !FMath::IsNearlyEqual(RadiusCm, RangeRingRadius))
+	{
+		RangeRing->DestroyComponent();
+		RangeRing = nullptr;
+	}
+	RangeRingRadius = RadiusCm;
+	if (RadiusCm <= 0.f)
+	{
+		return;
+	}
+	if (!RangeRing)
+	{
+		RangeRing = Test1Power::MakeRangeRing(*this, RadiusCm);
+	}
+	if (RangeRing)
+	{
+		RangeRing->SetVisibility(true);
 	}
 }

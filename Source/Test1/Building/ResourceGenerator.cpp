@@ -43,7 +43,8 @@ void AResourceGenerator::Produce()
 	}
 
 	// The "+n" shows above this generator, not next to the crosshair.
-	const float Amount = Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds;
+	// Stat.ProductionRate talents (powered generators) scale it.
+	const float Amount = GetModifiedStat(Test1Tags::Stat_ProductionRate, Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds);
 	Resources->AddResource(ResourceTag, Amount, false);
 	const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
 	if (Controller && Controller->GetHUDWidget())

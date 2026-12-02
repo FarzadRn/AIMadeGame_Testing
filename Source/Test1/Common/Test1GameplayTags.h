@@ -45,6 +45,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Spread);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_Pierce);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_AmmoSaveChance);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_ProductionRate);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_AuraDamage);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Stat_StunSeconds);
 
 	// --- Weapons (modifier scopes) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon);
@@ -78,6 +81,9 @@ namespace Test1Tags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_StoneGenerator);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_WoodGenerator);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_DefenseWorkshop);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_PowerGenerator);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_Lamp);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Building_Powered);
 
 	// --- Player classes (chosen before each match) ---
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Class);

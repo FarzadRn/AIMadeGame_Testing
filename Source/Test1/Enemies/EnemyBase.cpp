@@ -205,11 +205,35 @@ bool AEnemyBase::IsAttacking() const
 
 // --- Attack ---
 
+void AEnemyBase::Stun(float Seconds)
+{
+	if (IsDead() || Seconds <= 0.f)
+	{
+		return;
+	}
+	StunnedUntil = FMath::Max(StunnedUntil, GetWorld()->GetTimeSeconds() + Seconds);
+	UE_LOG(LogTest1, Verbose, TEXT("%s stunned for %.2f s."), *GetName(), Seconds);
+	GetCharacterMovement()->StopMovementImmediately();
+	if (AController* EnemyController = GetController())
+	{
+		EnemyController->StopMovement();
+	}
+	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
+	{
+		Feedback->SpawnEffect(ETest1Effect::LightningSparks, GetActorLocation());
+	}
+}
+
+bool AEnemyBase::IsStunned() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < StunnedUntil;
+}
+
 bool AEnemyBase::TryAttack(AActor* Target)
 {
 	const FEnemyTypeRow* Type = GetEnemyType();
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!Target || !Type || IsDead() || IsAttacking() || Now < NextAttackTime)
+	if (!Target || !Type || IsDead() || IsStunned() || IsAttacking() || Now < NextAttackTime)
 	{
 		return false;
 	}

@@ -11,6 +11,8 @@
 //   Test1.ShowTalents                           opens the talent screen in the main menu
 //   Test1.AutoAim                               toggles turning toward the closest enemy (automated tests)
 //   Test1.DelayedShot [seconds] [ui]            takes a screenshot after a delay (visual checks; ui = with HUD)
+//   Test1.PlaceBuilding Row [forward] [right]   places a DT_Buildings row for free, meters from the player
+//   Test1.BuildMode                             enters or leaves build mode (shows power rings)
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -33,6 +35,10 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #if !UE_BUILD_SHIPPING
 
 #include "Common/Test1GameplayTags.h"
+#include "Building/BuildComponent.h"
+#include "Building/BuildingBase.h"
+#include "Common/Test1Settings.h"
+#include "Engine/DataTable.h"
 #include "Combat/RangedAttackComponent.h"
 #include "Combat/SpellCasterComponent.h"
 #include "Enemies/EnemyBase.h"
@@ -104,6 +110,55 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			GiveResources(World, Args, {FGameplayTag(Test1Tags::Resource_Wood), FGameplayTag(Test1Tags::Resource_Stone), FGameplayTag(Test1Tags::Resource_Iron)});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs PlaceBuildingCommand(
+		TEXT("Test1.PlaceBuilding"),
+		TEXT("Test1.PlaceBuilding Row [forward] [right]: places that DT_Buildings row for free, meters from the player along the world axes nearest to their view (snapped to the grid)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			UDataTable* Table = UTest1Settings::Get().BuildingTable.LoadSynchronous();
+			const FName RowName = Args.IsEmpty() ? NAME_None : FName(*Args[0]);
+			const FBuildingRow* Row = Table ? Table->FindRow<FBuildingRow>(RowName, TEXT("PlaceBuilding")) : nullptr;
+			if (!Player || !Row || !Row->BuildingClass)
+			{
+				return;
+			}
+			const float Forward = Args.Num() > 1 ? FCString::Atof(*Args[1]) * 100.f : 300.f;
+			const float Right = Args.Num() > 2 ? FCString::Atof(*Args[2]) * 100.f : 0.f;
+			const float Cell = UTest1Settings::Get().BuildGridCellCm;
+			const FRotator Yaw(0.f, FMath::RoundToFloat(Player->GetControlRotation().Yaw / 90.f) * 90.f, 0.f);
+			FVector Spot = Player->GetActorLocation() + Yaw.RotateVector(FVector(Forward, Right, 0.f));
+			Spot.X = FMath::GridSnap(Spot.X, Cell);
+			Spot.Y = FMath::GridSnap(Spot.Y, Cell);
+			FHitResult Floor;
+			if (World->LineTraceSingleByChannel(Floor, Spot + FVector(0.f, 0.f, 300.f), Spot - FVector(0.f, 0.f, 1000.f), ECC_Visibility))
+			{
+				Spot = Floor.ImpactPoint;
+			}
+			FDataTableRowHandle Handle;
+			Handle.DataTable = Table;
+			Handle.RowName = RowName;
+			const ABuildingBase* Defaults = Row->BuildingClass.GetDefaultObject();
+			const FTransform Transform(Yaw, Spot + Yaw.RotateVector(Defaults->GetPivotOffset()));
+			if (ABuildingBase* Building = World->SpawnActorDeferred<ABuildingBase>(Row->BuildingClass, Transform, const_cast<APawn*>(Player)))
+			{
+				Building->SetBuildingRow(Handle);
+				Building->FinishSpawning(Transform);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld BuildModeCommand(
+		TEXT("Test1.BuildMode"),
+		TEXT("Test1.BuildMode: enters or leaves build mode."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (UBuildComponent* Build = Player ? Player->FindComponentByClass<UBuildComponent>() : nullptr)
+			{
+				Build->IsInBuildMode() ? Build->ExitBuildMode() : (void)Build->EnterBuildMode();
+			}
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs GiveGunsCommand(

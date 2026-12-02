@@ -46,6 +46,11 @@ void AEnemyAIController::UpdateBehavior()
 		StopUpdating();
 		return;
 	}
+	if (Enemy->IsStunned())
+	{
+		StopMovement();
+		return;
+	}
 
 	// Test cheat: Test1.PauseTime.
 	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();

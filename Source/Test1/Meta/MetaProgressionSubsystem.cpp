@@ -88,6 +88,8 @@ void UMetaProgressionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		SetDebugOwnAllNodesOf(ETalentBranch::Mage);
 	}
+	// "-OwnBuilder": every Builder node counts as owned (power tests); the save is not changed.
+	bDebugOwnBuilder = FParse::Param(FCommandLine::Get(), TEXT("OwnBuilder"));
 #endif
 }
 
@@ -213,7 +215,9 @@ void UMetaProgressionSubsystem::SetDebugOwnAllNodesOf(ETalentBranch ClassBranch)
 
 int32 UMetaProgressionSubsystem::GetEffectiveRank(FName NodeId, const FTalentNodeRow& Node) const
 {
-	if (DebugOwnedBranch != ETalentBranch::Root && Node.Branch == DebugOwnedBranch && !Node.bComingSoon)
+	const bool bDebugOwned = (DebugOwnedBranch != ETalentBranch::Root && Node.Branch == DebugOwnedBranch)
+		|| (bDebugOwnBuilder && Node.Branch == ETalentBranch::Builder);
+	if (bDebugOwned && !Node.bComingSoon)
 	{
 		return Node.MaxRanks;
 	}

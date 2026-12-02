@@ -2,6 +2,7 @@
 
 #include "Test1.h"
 
+#include "Combat/ChainTargeting.h"
 #include "Combat/ExplosiveProjectile.h"
 #include "Combat/LightningBolt.h"
 #include "Combat/SpellTypes.h"
@@ -315,36 +316,6 @@ void USpellCasterComponent::CastChainLightning(const FSpellRow& Spell, const FVe
 
 AActor* USpellCasterComponent::FindNextChainTarget(const FVector& From, float Range, const TArray<AActor*>& AlreadyHit) const
 {
-	UWorld* World = GetWorld();
-	TArray<FOverlapResult> Overlaps;
-	World->OverlapMultiByObjectType(Overlaps, From, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
-		FCollisionShape::MakeSphere(Range), FCollisionQueryParams(SCENE_QUERY_STAT(ChainJump), false, GetOwner()));
-
-	AActor* Best = nullptr;
-	float BestDistanceSquared = TNumericLimits<float>::Max();
-	for (const FOverlapResult& Overlap : Overlaps)
-	{
-		AActor* Candidate = Overlap.GetActor();
-		if (!Candidate || AlreadyHit.Contains(Candidate) || !CanDamage(Candidate))
-		{
-			continue;
-		}
-		const float DistanceSquared = FVector::DistSquared(From, Candidate->GetActorLocation());
-		if (DistanceSquared >= BestDistanceSquared)
-		{
-			continue;
-		}
-		// Walls stop the jump.
-		FCollisionQueryParams SightParams(SCENE_QUERY_STAT(ChainJumpSight), false, GetOwner());
-		SightParams.AddIgnoredActors(AlreadyHit);
-		SightParams.AddIgnoredActor(Candidate);
-		FHitResult Block;
-		if (World->LineTraceSingleByObjectType(Block, From, Candidate->GetActorLocation(), FCollisionObjectQueryParams(ECC_WorldStatic), SightParams))
-		{
-			continue;
-		}
-		Best = Candidate;
-		BestDistanceSquared = DistanceSquared;
-	}
-	return Best;
+	return Test1Chain::FindNextTarget(*GetWorld(), From, Range, AlreadyHit, GetOwner(),
+		[this](AActor* Candidate) { return CanDamage(Candidate); });
 }

@@ -48,7 +48,7 @@ struct TEST1_API FBuildingRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Building")
 	TObjectPtr<UTexture2D> IconOverride;
 
-	/** Reserved for power after v1 (see Docs/GDD.md). Does nothing yet. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "0"))
-	int32 PowerCost = 0;
+	/** Can only be placed inside a power generator's radius (the lamp). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Building")
+	bool bNeedsPower = false;
 };

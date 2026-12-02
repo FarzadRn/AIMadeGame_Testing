@@ -2,7 +2,8 @@
 // ASpikeTrap: damages every enemy standing on it (see Docs/GDD.md, Building).
 // Enemies walk over it and don't target it: it doesn't block the navmesh, pawns or projectiles.
 // Its damage counts the player's Stat.Damage modifiers scoped to its building tag, so Builder
-// talents work on it, and it can also apply damage-over-time effect rows.
+// talents work on it, and it can also apply damage-over-time effect rows. With Stat.StunSeconds
+// (powered spike trap talent) it stuns an enemy that steps on, at most once per StunCooldownSeconds.
 
 #pragma once
 
@@ -36,8 +37,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Spike Trap", meta = (RowType = "/Script/Test1.DamageOverTimeRow"))
 	TArray<FDataTableRowHandle> OnHitEffects;
 
+	/** The same enemy is stunned again only after this long. */
+	UPROPERTY(EditDefaultsOnly, Category = "Spike Trap", meta = (ClampMin = "0", Units = "s"))
+	float StunCooldownSeconds = 3.f;
+
 private:
 	void DamageEnemiesOnTop();
+
+	/** When each enemy was last stunned by this trap. */
+	TMap<TWeakObjectPtr<AActor>, double> LastStunTimes;
 
 	FTimerHandle DamageTimerHandle;
 };

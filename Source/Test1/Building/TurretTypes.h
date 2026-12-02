@@ -41,6 +41,14 @@ struct TEST1_API FTurretAttackRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "1", ClampMax = "180", Units = "deg", EditCondition = "AttackKind == ETurretAttackKind::Cone"))
 	float ConeAngleDegrees = 45.f;
 
+	/** Hitscan only: with Stat.ChainJumps talents (powered gun turret) each shot arcs lightning this far to the next enemy. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", Units = "cm"))
+	float ArcRangeCm = 300.f;
+
+	/** Share of the shot's damage each arc deals. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0", ClampMax = "1"))
+	float ArcDamageFraction = 0.5f;
+
 	/** Damage-over-time rows applied by each hit (Fire for the flame tower). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (RowType = "/Script/Test1.DamageOverTimeRow"))
 	TArray<FDataTableRowHandle> OnHitEffects;

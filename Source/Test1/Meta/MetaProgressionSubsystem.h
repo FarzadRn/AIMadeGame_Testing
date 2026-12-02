@@ -13,7 +13,8 @@
 //   game mode) records progress for the level being played and unlocks the next one.
 // - Debug console commands (development builds): Test1.AddTalentPoints N, Test1.ResetSave,
 //   Test1.PlayAsMage (restarts the level as a Mage owning every Mage node; the save is not touched;
-//   the -PlayAsMage command-line switch does the same from the start).
+//   the -PlayAsMage command-line switch does the same from the start). -OwnBuilder makes every
+//   Builder node count as owned (power tests).
 
 #pragma once
 
@@ -124,6 +125,9 @@ private:
 
 	/** Debug only (Test1.PlayAsMage): nodes of this branch count as owned at max rank. Root = off. */
 	ETalentBranch DebugOwnedBranch = ETalentBranch::Root;
+
+	/** Debug only (-OwnBuilder): Builder nodes count as owned at max rank. */
+	bool bDebugOwnBuilder = false;
 
 	/** The rank used at match start: the saved rank, or max rank for the debug branch. */
 	int32 GetEffectiveRank(FName NodeId, const FTalentNodeRow& Node) const;
