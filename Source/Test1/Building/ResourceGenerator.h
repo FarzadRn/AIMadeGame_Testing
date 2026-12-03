@@ -41,6 +41,7 @@ public:
 	virtual FText GetInteractPrompt(const APawn* Interactor) const override;
 
 	virtual TArray<FResourceCost> GetRefundCosts() const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -60,6 +61,11 @@ private:
 	void Produce();
 	const FGeneratorLevel* GetNextLevel() const;
 
+	UFUNCTION()
+	void OnRep_LevelIndex() { OnUpgraded(LevelIndex + 1); }
+
+	/** Replicated: clients show the right upgrade prompt and level visuals. */
+	UPROPERTY(ReplicatedUsing = OnRep_LevelIndex)
 	int32 LevelIndex = 0;
 	TArray<FResourceCost> SpentOnUpgrades;
 	FTimerHandle ProduceTimerHandle;

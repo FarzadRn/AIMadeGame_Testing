@@ -8,6 +8,8 @@
 // with a fading tail that flies to the player like a slow homing missile, then restores
 // RestoreFraction of the max (Stat.DropAmount scoped to the orb tag raises it). Unclaimed orbs
 // blink for the last few seconds and vanish.
+// Co-op: the server spawns orbs and decides who gets one; the orb replicates with its type and
+// target, and each client flies its own copy toward that player (no movement replication).
 
 #pragma once
 
@@ -36,6 +38,7 @@ public:
 	static const FPickupOrbRow* FindOrbType(const FGameplayTag& OrbTag);
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Orb", meta = (ClampMin = "0", Units = "cm"))
 	float PickupRadius = 250.f;
@@ -64,9 +67,14 @@ private:
 
 	UMaterialBillboardComponent* MakeSprite(UMaterialInterface* Material, float Size);
 
+	UFUNCTION()
+	void OnRep_HomingTarget();
+
+	UPROPERTY(Replicated)
 	FGameplayTag OrbTag;
 
 	/** The player this orb flies to once picked up (the nearest one in reach that needed it). */
+	UPROPERTY(ReplicatedUsing = OnRep_HomingTarget)
 	TWeakObjectPtr<APawn> HomingTarget;
 
 	UPROPERTY(Transient)

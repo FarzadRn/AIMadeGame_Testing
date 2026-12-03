@@ -13,6 +13,8 @@
 #include "Player/PlayerCharacter.h"
 #include "Items/GunTypes.h"
 #include "Items/MeleeFormTypes.h"
+#include "Match/MatchGameState.h"
+#include "Net/UnrealNetwork.h"
 #include "Resources/PickaxeTypes.h"
 #include "Resources/ResourcesComponent.h"
 #include "Stats/StatsComponent.h"
@@ -73,6 +75,69 @@ namespace
 UCraftingComponent::UCraftingComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void UCraftingComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(UCraftingComponent, OwnedGuns, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCraftingComponent, UpgradePurchases, COND_OwnerOnly);
+}
+
+void UCraftingComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Changes that replicate on other components (melee form, armor, pickaxe) refresh the menus too.
+	if (GetOwnerRole() != ROLE_Authority)
+	{
+		if (UMeleeAttackComponent* Melee = GetMelee())
+		{
+			Melee->OnMeleeFormChanged.AddUniqueDynamic(this, &UCraftingComponent::OnRep_CraftingState);
+		}
+		if (UResourcesComponent* Resources = GetResources())
+		{
+			Resources->OnArmorChanged.AddUObject(this, &UCraftingComponent::OnRep_CraftingState);
+		}
+	}
+
+	// Team Defense Workshop purchases: the ones already bought (a late joiner), then each new one.
+	// On a client the game state can arrive after this component.
+	auto BindToGameState = [this](AGameStateBase* GameState)
+	{
+		AMatchGameState* MatchGameState = Cast<AMatchGameState>(GameState);
+		if (!MatchGameState || DefenseBoughtHandle.IsValid())
+		{
+			return;
+		}
+		for (const FPurchaseCount& Purchase : MatchGameState->GetDefensePurchases())
+		{
+			for (int32 Index = 0; Index < Purchase.Count; ++Index)
+			{
+				HandleDefenseUpgradeBought(Purchase.RowName);
+			}
+		}
+		DefenseBoughtHandle = MatchGameState->OnDefenseUpgradeBought.AddUObject(this, &UCraftingComponent::HandleDefenseUpgradeBought);
+	};
+	if (GetWorld()->GetGameState())
+	{
+		BindToGameState(GetWorld()->GetGameState());
+	}
+	else
+	{
+		GameStateSetHandle = GetWorld()->GameStateSetEvent.AddLambda(BindToGameState);
+	}
+}
+
+void UCraftingComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AMatchGameState* GameState = AMatchGameState::Get(this))
+	{
+		GameState->OnDefenseUpgradeBought.Remove(DefenseBoughtHandle);
+	}
+	GetWorld()->GameStateSetEvent.Remove(GameStateSetHandle);
+	Super::EndPlay(EndPlayReason);
 }
 
 UMeleeAttackComponent* UCraftingComponent::GetMelee() const
@@ -247,8 +312,7 @@ TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
 			return;
 		}
 
-		const int32* Bought = UpgradePurchases.Find(RowName);
-		const int32 BoughtCount = Bought ? *Bought : 0;
+		const int32 BoughtCount = Test1Purchases::GetCount(UpgradePurchases, RowName);
 
 		FCraftOption& Option = Options.AddDefaulted_GetRef();
 		Option.Type = ECraftOptionType::GunUpgrade;
@@ -264,15 +328,48 @@ TArray<FCraftOption> UCraftingComponent::GetUpgradeOptions() const
 
 // --- Crafting ---
 
+void UCraftingComponent::RequestCraft(const FCraftOption& Option)
+{
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		Craft(Option);
+	}
+	else if (!Option.bMaxed)
+	{
+		ServerCraft(static_cast<uint8>(Option.Type), Option.RowName);
+	}
+}
+
+void UCraftingComponent::ServerCraft_Implementation(uint8 Type, FName RowName)
+{
+	// The server's own list decides price and limits; the client only names the card.
+	TArray<FCraftOption> Options = GetCraftOptions();
+	Options.Append(GetUpgradeOptions());
+	Options.Append(GetDefenseUpgradeOptions());
+	const FCraftOption* Option = Options.FindByPredicate([Type, RowName](const FCraftOption& Candidate)
+	{
+		return static_cast<uint8>(Candidate.Type) == Type && Candidate.RowName == RowName && !Candidate.bMaxed;
+	});
+	if (Option)
+	{
+		Craft(*Option);
+	}
+	else
+	{
+		UE_LOG(LogTest1, Warning, TEXT("%s asked to craft %s (type %d), which isn't available."), *GetNameSafe(GetOwner()), *RowName.ToString(), Type);
+	}
+}
+
 bool UCraftingComponent::Craft(const FCraftOption& Option)
 {
 	UResourcesComponent* Resources = GetResources();
-	if (Option.bMaxed || !Resources || !Resources->SpendAll(Option.Costs))
+	if (GetOwnerRole() != ROLE_Authority || Option.bMaxed || !Resources || !Resources->SpendAll(Option.Costs))
 	{
 		return false;
 	}
 
 	const bool bApplied = ApplyOption(Option);
+	UE_LOG(LogTest1, Log, TEXT("%s crafted %s."), *GetNameSafe(GetOwner()), *Option.Name.ToString());
 	OnCraftingChanged.Broadcast();
 	return bApplied;
 }
@@ -330,8 +427,13 @@ bool UCraftingComponent::ApplyOption(const FCraftOption& Option)
 		return true;
 
 	case ECraftOptionType::DefenseUpgrade:
-		ApplyDefenseUpgrade(Option.RowName);
-		return true;
+		// The team's: the game state tells every player's crafting component (HandleDefenseUpgradeBought).
+		if (AMatchGameState* GameState = AMatchGameState::Get(this))
+		{
+			GameState->AddDefensePurchase(Option.RowName);
+			return true;
+		}
+		return false;
 	}
 	return false;
 }
@@ -345,7 +447,7 @@ void UCraftingComponent::ApplyGunUpgrade(FName RowName)
 		return;
 	}
 
-	++UpgradePurchases.FindOrAdd(RowName);
+	Test1Purchases::AddOne(UpgradePurchases, RowName);
 	for (const FStatModifier& Modifier : Upgrade->Modifiers)
 	{
 		OwnerStats->AddModifier(Modifier);
@@ -368,8 +470,8 @@ TArray<FCraftOption> UCraftingComponent::GetDefenseUpgradeOptions() const
 			return;
 		}
 
-		const int32* Bought = DefensePurchases.Find(RowName);
-		const int32 BoughtCount = Bought ? *Bought : 0;
+		const AMatchGameState* GameState = AMatchGameState::Get(this);
+		const int32 BoughtCount = GameState ? GameState->GetDefensePurchaseCount(RowName) : 0;
 
 		FCraftOption& Option = Options.AddDefaulted_GetRef();
 		Option.Type = ECraftOptionType::DefenseUpgrade;
@@ -393,7 +495,19 @@ TArray<FCraftOption> UCraftingComponent::GetDefenseUpgradeOptions() const
 	return Options;
 }
 
-void UCraftingComponent::ApplyDefenseUpgrade(FName RowName)
+void UCraftingComponent::HandleDefenseUpgradeBought(FName RowName)
+{
+	// Stat modifiers count on the server (buildings read the placer's stats there); the owning client
+	// needs unlocked buildings for its build window. Other players' copies on a client need nothing.
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	if (GetOwnerRole() == ROLE_Authority || (Pawn && Pawn->IsLocallyControlled()))
+	{
+		ApplyDefenseUpgradeEffects(RowName);
+	}
+	OnCraftingChanged.Broadcast();
+}
+
+void UCraftingComponent::ApplyDefenseUpgradeEffects(FName RowName)
 {
 	const UDataTable* Table = UTest1Settings::Get().DefenseUpgradeTable.LoadSynchronous();
 	const FDefenseUpgradeRow* Upgrade = Table ? Table->FindRow<FDefenseUpgradeRow>(RowName, TEXT("Defense upgrade")) : nullptr;
@@ -403,7 +517,6 @@ void UCraftingComponent::ApplyDefenseUpgrade(FName RowName)
 		return;
 	}
 
-	++DefensePurchases.FindOrAdd(RowName);
 	bool bUnlockedSomething = false;
 	for (const FTalentEffect& Effect : Upgrade->Effects)
 	{
@@ -429,7 +542,7 @@ void UCraftingComponent::GrantMythicalArmor()
 {
 	UResourcesComponent* Resources = GetResources();
 	const UDataTable* Table = ArmorTable();
-	if (!Resources || !Table)
+	if (GetOwnerRole() != ROLE_Authority || !Resources || !Table)
 	{
 		return;
 	}
@@ -452,9 +565,9 @@ void UCraftingComponent::GrantMythicalArmor()
 	OnCraftingChanged.Broadcast();
 }
 
-#if !UE_BUILD_SHIPPING
-void UCraftingComponent::GiveAllGunsForTesting(float AmmoEach)
+void UCraftingComponent::ServerGiveAllGunsForTesting_Implementation(float AmmoEach)
 {
+#if !UE_BUILD_SHIPPING
 	const UDataTable* Table = GunTable();
 	UResourcesComponent* Resources = GetResources();
 	URangedAttackComponent* Ranged = GetOwner() ? GetOwner()->FindComponentByClass<URangedAttackComponent>() : nullptr;
@@ -472,5 +585,5 @@ void UCraftingComponent::GiveAllGunsForTesting(float AmmoEach)
 		Resources->AddResource(Gun.AmmoTag, AmmoEach, false);
 	});
 	OnCraftingChanged.Broadcast();
-}
 #endif
+}

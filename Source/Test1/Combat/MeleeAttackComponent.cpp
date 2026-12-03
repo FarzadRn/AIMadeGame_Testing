@@ -11,6 +11,7 @@
 #include "Items/MeleeFormTypes.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
@@ -24,6 +25,13 @@ namespace
 UMeleeAttackComponent::UMeleeAttackComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void UMeleeAttackComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(UMeleeAttackComponent, CurrentForm, COND_OwnerOnly);
 }
 
 void UMeleeAttackComponent::BeginPlay()

@@ -17,6 +17,7 @@
 #include "Stats/StatsComponent.h"
 #include "Stats/StatTypes.h"
 #include "TimerManager.h"
+#include "Net/UnrealNetwork.h"
 #include "UI/EnemyHealthBarWidget.h"
 
 namespace
@@ -28,6 +29,9 @@ namespace
 ABuildingBase::ABuildingBase()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	// Co-op: placed on the server and replicated (row, health). Each machine works out power itself
+	// from the replicated generators; attacks, production and shocks run on the server only.
+	bReplicates = true;
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);
@@ -36,6 +40,12 @@ ABuildingBase::ABuildingBase()
 
 	Stats = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 	Stats->SetTeam(ECombatTeam::Player);
+}
+
+void ABuildingBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ABuildingBase, BuildingRow, COND_InitialOnly);
 }
 
 void ABuildingBase::BeginPlay()
@@ -132,7 +142,7 @@ void ABuildingBase::OnPoweredChanged(bool bNowPowered)
 	}
 
 	// Powered walls (Stat.AuraDamage talents) shock enemies right next to them.
-	if (bNowPowered && GetModifiedStat(Test1Tags::Stat_AuraDamage, 0.f) > 0.f)
+	if (bNowPowered && HasAuthority() && GetModifiedStat(Test1Tags::Stat_AuraDamage, 0.f) > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(ShockTimerHandle, this, &ABuildingBase::ShockNearbyEnemies, ShockIntervalSeconds, true);
 	}
@@ -264,5 +274,8 @@ void ABuildingBase::HandleHealthChanged(float CurrentHealth, float MaxHealth)
 void ABuildingBase::HandleDeath(AActor* Killer)
 {
 	OnDestroyedByEnemy(Killer);
-	Destroy();
+	if (HasAuthority())
+	{
+		Destroy();
+	}
 }

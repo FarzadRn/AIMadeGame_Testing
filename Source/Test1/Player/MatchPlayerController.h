@@ -48,6 +48,18 @@ public:
 
 	UMatchHUDWidget* GetHUDWidget() const { return HUDWidget; }
 
+	// --- HUD messages from the server (run locally for the host and in solo) ---
+
+	UFUNCTION(Client, Reliable)
+	void ClientShowMessage(const FString& Message);
+
+	/** "+n" above a resource generator. */
+	UFUNCTION(Client, Unreliable)
+	void ClientShowWorldGain(AActor* Source, FGameplayTag ResourceTag, float Amount);
+
+	UFUNCTION(Client, Unreliable)
+	void ClientShowOrbPopup(float Amount, const FString& Suffix, FLinearColor Color);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;

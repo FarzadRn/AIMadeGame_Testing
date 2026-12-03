@@ -102,8 +102,11 @@ protected:
 	TObjectPtr<UStatsComponent> Stats;
 
 	/** DT_Buildings row. Set by the placer; set by hand only for a building placed in the level. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Building", meta = (RowType = "/Script/Test1.BuildingRow"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "Building", meta = (RowType = "/Script/Test1.BuildingRow"))
 	FDataTableRowHandle BuildingRow;
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
 	UFUNCTION()

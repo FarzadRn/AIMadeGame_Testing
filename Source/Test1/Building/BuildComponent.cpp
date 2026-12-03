@@ -238,35 +238,44 @@ void UBuildComponent::UpdatePreview()
 		return;
 	}
 
-	FVector FloorCenter;
 	FVector FloorNormal;
-	if (!FindFloorSpot(*Row, FloorCenter, FloorNormal))
+	if (!FindFloorSpot(*Row, PlacementFloorCenter, FloorNormal))
 	{
 		PreviewActor->SetActorHiddenInGame(true);
 		return;
 	}
 
-	const FRotator Rotation(0.f, YawSteps * 90.f, 0.f);
-	PlacementTransform = FTransform(Rotation, FloorCenter + Rotation.RotateVector(Defaults->GetPivotOffset()));
+	bPlacementValid = CheckSpot(*Row, YawSteps, PlacementFloorCenter, FloorNormal, PlacementTransform);
 	PreviewActor->SetActorHiddenInGame(false);
-	PreviewActor->SetActorLocationAndRotation(PlacementTransform.GetLocation(), Rotation);
-
-	const float SlopeDegrees = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FloorNormal.GetSafeNormal().Z, -1.0, 1.0)));
-	const UPowerSubsystem* Power = UPowerSubsystem::Get(this);
-	const bool bPowerOk = !Row->bNeedsPower || (Power && Power->IsPowered(FloorCenter));
-	bPlacementValid = SlopeDegrees <= MaxSlopeDegrees
-		&& bPowerOk
-		&& CanAfford(*Row)
-		&& IsFootprintClear(*Row, *Defaults, FloorCenter, SlopeDegrees);
-
+	PreviewActor->SetActorLocationAndRotation(PlacementTransform.GetLocation(), PlacementTransform.GetRotation());
 	PreviewActor->SetPreviewColor(bPlacementValid ? ValidPreviewColor : InvalidPreviewColor);
 }
 
-FIntPoint UBuildComponent::GetRotatedFootprint(const FBuildingRow& Row) const
+bool UBuildComponent::CheckSpot(const FBuildingRow& Row, int32 Rotation, const FVector& FloorCenter, const FVector& FloorNormal,
+	FTransform& OutTransform) const
+{
+	const ABuildingBase* Defaults = Row.BuildingClass ? Row.BuildingClass.GetDefaultObject() : nullptr;
+	if (!Defaults)
+	{
+		return false;
+	}
+	const FRotator Rotator(0.f, Rotation * 90.f, 0.f);
+	OutTransform = FTransform(Rotator, FloorCenter + Rotator.RotateVector(Defaults->GetPivotOffset()));
+
+	const float SlopeDegrees = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FloorNormal.GetSafeNormal().Z, -1.0, 1.0)));
+	const UPowerSubsystem* Power = UPowerSubsystem::Get(this);
+	const bool bPowerOk = !Row.bNeedsPower || (Power && Power->IsPowered(FloorCenter));
+	return SlopeDegrees <= MaxSlopeDegrees
+		&& bPowerOk
+		&& CanAfford(Row)
+		&& IsFootprintClear(Row, *Defaults, Rotation, FloorCenter, SlopeDegrees);
+}
+
+FIntPoint UBuildComponent::GetRotatedFootprint(const FBuildingRow& Row, int32 Rotation) const
 {
 	const ABuildingBase* Defaults = Row.BuildingClass ? Row.BuildingClass.GetDefaultObject() : nullptr;
 	const FIntPoint LocalFootprint = Defaults ? Defaults->GetLocalFootprint(Row) : Row.Footprint;
-	return YawSteps % 2 == 0 ? LocalFootprint : FIntPoint(LocalFootprint.Y, LocalFootprint.X);
+	return Rotation % 2 == 0 ? LocalFootprint : FIntPoint(LocalFootprint.Y, LocalFootprint.X);
 }
 
 bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCenter, FVector& OutFloorNormal) const
@@ -285,13 +294,19 @@ bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCe
 	const bool bAimHit = GetWorld()->LineTraceSingleByObjectType(AimHit, EyeLocation, AimEnd, FloorQuery, QueryParams);
 	const FVector AimPoint = bAimHit ? AimHit.ImpactPoint : AimEnd;
 
-	const FIntPoint Cells = GetRotatedFootprint(Row);
+	const FIntPoint Cells = GetRotatedFootprint(Row, YawSteps);
 	const double CellSize = UTest1Settings::Get().BuildGridCellCm;
 	const FVector SnappedPoint(SnapToGrid(AimPoint.X, Cells.X, CellSize), SnapToGrid(AimPoint.Y, Cells.Y, CellSize), AimPoint.Z);
+	return TraceFloorAt(SnappedPoint, OutFloorCenter, OutFloorNormal);
+}
 
+bool UBuildComponent::TraceFloorAt(const FVector& Point, FVector& OutFloorCenter, FVector& OutFloorNormal) const
+{
+	const FCollisionObjectQueryParams FloorQuery(ECC_WorldStatic);
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BuildFloor), false, GetOwner());
 	FHitResult FloorHit;
-	const FVector TraceStart = SnappedPoint + FVector(0.f, 0.f, FloorSearchUpCm);
-	const FVector TraceEnd = SnappedPoint - FVector(0.f, 0.f, FloorSearchDownCm);
+	const FVector TraceStart = Point + FVector(0.f, 0.f, FloorSearchUpCm);
+	const FVector TraceEnd = Point - FVector(0.f, 0.f, FloorSearchDownCm);
 	if (!GetWorld()->LineTraceSingleByObjectType(FloorHit, TraceStart, TraceEnd, FloorQuery, QueryParams))
 	{
 		return false;
@@ -310,9 +325,9 @@ bool UBuildComponent::FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCe
 	return true;
 }
 
-bool UBuildComponent::IsFootprintClear(const FBuildingRow& Row, const ABuildingBase& Defaults, const FVector& FloorCenter, float SlopeDegrees) const
+bool UBuildComponent::IsFootprintClear(const FBuildingRow& Row, const ABuildingBase& Defaults, int32 Rotation, const FVector& FloorCenter, float SlopeDegrees) const
 {
-	const FIntPoint Cells = GetRotatedFootprint(Row);
+	const FIntPoint Cells = GetRotatedFootprint(Row, Rotation);
 	const float CellSize = UTest1Settings::Get().BuildGridCellCm;
 	const float HalfX = Cells.X * CellSize * 0.5f - FootprintInsetCm;
 	const float HalfY = Cells.Y * CellSize * 0.5f - FootprintInsetCm;
@@ -353,26 +368,63 @@ bool UBuildComponent::CanAfford(const FBuildingRow& Row) const
 
 void UBuildComponent::TryPlaceSelected()
 {
-	const FBuildingRow* Row = GetBuildingAt(0);
-	UResourcesComponent* Resources = GetOwnerResources();
-	if (!bInBuildMode || !bPlacementValid || !Row || !Resources || !Resources->SpendAll(Row->Costs))
+	if (!bInBuildMode || !bPlacementValid)
 	{
+		return;
+	}
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		PlaceBuilding(GetRowNameAt(0), PlacementFloorCenter, YawSteps);
+	}
+	else
+	{
+		ServerPlaceBuilding(GetRowNameAt(0), PlacementFloorCenter, static_cast<uint8>(YawSteps));
+	}
+}
+
+void UBuildComponent::ServerPlaceBuilding_Implementation(FName RowName, FVector_NetQuantize FloorCenter, uint8 Rotation)
+{
+	PlaceBuilding(RowName, FloorCenter, Rotation % 4);
+}
+
+void UBuildComponent::PlaceBuilding(FName RowName, const FVector& FloorCenter, int32 Rotation)
+{
+	// Everything is checked again here: a client only proposes the spot.
+	constexpr float ReachSlackCm = 300.f;   // the footprint's size and the client being slightly ahead
+	const FBuildingRow* Row = BuildingTable ? BuildingTable->FindRow<FBuildingRow>(RowName, TEXT("PlaceBuilding"), false) : nullptr;
+	const IGameplayTagAssetInterface* TagOwner = Cast<IGameplayTagAssetInterface>(GetOwner());
+	UResourcesComponent* Resources = GetOwnerResources();
+	if (!Row || !Row->BuildingClass || !TagOwner || !TagOwner->HasMatchingGameplayTag(Row->BuildingTag) || !Resources
+		|| FVector::Dist(FloorCenter, GetOwner()->GetActorLocation()) > BuildRangeCm + ReachSlackCm)
+	{
+		return;
+	}
+
+	FVector CheckedFloorCenter;
+	FVector FloorNormal;
+	FTransform Transform;
+	if (!TraceFloorAt(FloorCenter, CheckedFloorCenter, FloorNormal)
+		|| !CheckSpot(*Row, Rotation, CheckedFloorCenter, FloorNormal, Transform)
+		|| !Resources->SpendAll(Row->Costs))
+	{
+		UE_LOG(LogTest1, Log, TEXT("%s: can't place %s there."), *GetNameSafe(GetOwner()), *RowName.ToString());
 		return;
 	}
 
 	FDataTableRowHandle RowHandle;
 	RowHandle.DataTable = BuildingTable;
-	RowHandle.RowName = GetRowNameAt(0);
+	RowHandle.RowName = RowName;
 
-	ABuildingBase* Building = GetWorld()->SpawnActorDeferred<ABuildingBase>(Row->BuildingClass, PlacementTransform, GetOwner(), nullptr,
+	ABuildingBase* Building = GetWorld()->SpawnActorDeferred<ABuildingBase>(Row->BuildingClass, Transform, GetOwner(), Cast<APawn>(GetOwner()),
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (Building)
 	{
 		Building->SetBuildingRow(RowHandle);
-		Building->FinishSpawning(PlacementTransform);
+		Building->FinishSpawning(Transform);
+		UE_LOG(LogTest1, Log, TEXT("%s placed %s."), *GetNameSafe(GetOwner()), *Building->GetName());
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
-			Feedback->PlaySound(ETest1Sound::BuildingPlaced, PlacementTransform.GetLocation(), true);
+			Feedback->PlaySound(ETest1Sound::BuildingPlaced, Transform.GetLocation(), true);
 		}
 	}
 }
@@ -394,6 +446,28 @@ void UBuildComponent::RemoveAimedBuilding()
 
 	ABuildingBase* Building = Cast<ABuildingBase>(Hit.GetActor());
 	if (!Building)
+	{
+		return;
+	}
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		RemoveBuilding(Building);
+	}
+	else
+	{
+		ServerRemoveBuilding(Building);
+	}
+}
+
+void UBuildComponent::ServerRemoveBuilding_Implementation(ABuildingBase* Building)
+{
+	RemoveBuilding(Building);
+}
+
+void UBuildComponent::RemoveBuilding(ABuildingBase* Building)
+{
+	constexpr float ReachSlackCm = 300.f;
+	if (!IsValid(Building) || FVector::Dist(Building->GetActorLocation(), GetOwner()->GetActorLocation()) > BuildRangeCm + ReachSlackCm)
 	{
 		return;
 	}

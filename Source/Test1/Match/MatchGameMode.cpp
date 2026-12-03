@@ -5,6 +5,7 @@
 #include "Enemies/EnemyProjectile.h"
 #include "EngineUtils.h"
 #include "Match/Core.h"
+#include "Match/MatchGameState.h"
 #include "Match/EnemySpawnerComponent.h"
 #include "Match/MatchSettings.h"
 #include "Engine/GameInstance.h"
@@ -30,6 +31,7 @@ AMatchGameMode::AMatchGameMode()
 	// BP_MatchGameMode overrides this with BP_PlayerCharacter.
 	DefaultPawnClass = APlayerCharacter::StaticClass();
 	PlayerControllerClass = AMatchPlayerController::StaticClass();
+	GameStateClass = AMatchGameState::StaticClass();
 
 	EnemySpawner = CreateDefaultSubobject<UEnemySpawnerComponent>(TEXT("EnemySpawner"));
 }

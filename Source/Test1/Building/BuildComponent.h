@@ -9,6 +9,9 @@
 //   Otherwise left click spends the resources and places it. R rotates 90 degrees.
 // - X removes the building under the crosshair and refunds part of its cost.
 // - Ticks only while in build mode. Icons for the build window are made once, at BeginPlay.
+// - Co-op: the preview runs on the builder's own machine. Placing and removing go to the server
+//   (row, floor spot, rotation / the building), which checks the spot, range, unlock and price
+//   again before it pays from the team pool and spawns the (replicated) building.
 
 #pragma once
 
@@ -90,13 +93,27 @@ private:
 	void ApplySelectionToPreview();
 	void UpdatePreview();
 
-	/** Footprint in cells with the current rotation applied. */
-	FIntPoint GetRotatedFootprint(const FBuildingRow& Row) const;
-
+	/** Footprint in cells with a rotation (quarter turns) applied. */
+	FIntPoint GetRotatedFootprint(const FBuildingRow& Row, int32 Rotation) const;
 	/** Where the crosshair puts the footprint, snapped to the grid. False if there's no floor there. */
 	bool FindFloorSpot(const FBuildingRow& Row, FVector& OutFloorCenter, FVector& OutFloorNormal) const;
-	bool IsFootprintClear(const FBuildingRow& Row, const ABuildingBase& Defaults, const FVector& FloorCenter, float SlopeDegrees) const;
+	/** The floor straight below Point. A floor that can't be built on gets a vertical normal (too steep). */
+	bool TraceFloorAt(const FVector& Point, FVector& OutFloorCenter, FVector& OutFloorNormal) const;
+	/** Whether the building fits on this floor spot: slope, power, price and free footprint. Fills OutTransform. */
+	bool CheckSpot(const FBuildingRow& Row, int32 Rotation, const FVector& FloorCenter, const FVector& FloorNormal, FTransform& OutTransform) const;
+	bool IsFootprintClear(const FBuildingRow& Row, const ABuildingBase& Defaults, int32 Rotation, const FVector& FloorCenter, float SlopeDegrees) const;
 	bool CanAfford(const FBuildingRow& Row) const;
+
+	/** Server: checks everything again, pays and spawns. */
+	void PlaceBuilding(FName RowName, const FVector& FloorCenter, int32 Rotation);
+	/** Server: refunds part of the cost and removes it, if the owner is in reach. */
+	void RemoveBuilding(ABuildingBase* Building);
+
+	UFUNCTION(Server, Reliable)
+	void ServerPlaceBuilding(FName RowName, FVector_NetQuantize FloorCenter, uint8 Rotation);
+
+	UFUNCTION(Server, Reliable)
+	void ServerRemoveBuilding(ABuildingBase* Building);
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UDataTable> BuildingTable;
@@ -116,4 +133,5 @@ private:
 
 	bool bPlacementValid = false;
 	FTransform PlacementTransform;
+	FVector PlacementFloorCenter = FVector::ZeroVector;
 };

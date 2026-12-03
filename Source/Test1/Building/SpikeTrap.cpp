@@ -36,7 +36,10 @@ void ASpikeTrap::BeginPlay()
 	Super::BeginPlay();
 
 	FitBoxToFootprint(*TriggerBox, TriggerHeightCm);
-	GetWorldTimerManager().SetTimer(DamageTimerHandle, this, &ASpikeTrap::DamageEnemiesOnTop, DamageIntervalSeconds, true);
+	if (HasAuthority())
+	{
+		GetWorldTimerManager().SetTimer(DamageTimerHandle, this, &ASpikeTrap::DamageEnemiesOnTop, DamageIntervalSeconds, true);
+	}
 }
 
 void ASpikeTrap::DamageEnemiesOnTop()

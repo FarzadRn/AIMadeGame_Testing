@@ -16,7 +16,7 @@
 #include "Resources/PickupOrbTypes.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
-#include "UI/MatchHUDWidget.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
@@ -37,7 +37,23 @@ namespace
 APickupOrb::APickupOrb()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+}
+
+void APickupOrb::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(APickupOrb, OrbTag, COND_InitialOnly);
+	DOREPLIFETIME(APickupOrb, HomingTarget);
+}
+
+void APickupOrb::OnRep_HomingTarget()
+{
+	if (HomingTarget.IsValid() && !bFlying && Ball)
+	{
+		StartFlight();
+	}
 }
 
 const FPickupOrbRow* APickupOrb::FindOrbType(const FGameplayTag& InOrbTag)
@@ -115,6 +131,11 @@ void APickupOrb::BeginPlay()
 		return;
 	}
 	Ball = MakeSprite(OrbMaterial, RestingSize);
+	if (!HasAuthority())
+	{
+		OnRep_HomingTarget();   // already claimed when it replicated
+		return;
+	}
 	GetWorldTimerManager().SetTimer(CheckTimerHandle, this, &APickupOrb::CheckPlayer, CheckIntervalSeconds, true,
 		FMath::FRandRange(0.f, CheckIntervalSeconds));
 }
@@ -184,7 +205,7 @@ void APickupOrb::Tick(float DeltaSeconds)
 	{
 		SetActorLocation(RestLocation + FVector(0.f, 0.f, FMath::Sin(Age * 3.f) * BobHeight));
 		UpdateBlink();
-		if (Age >= LifetimeSeconds)
+		if (Age >= LifetimeSeconds && HasAuthority())
 		{
 			Destroy();
 		}
@@ -194,7 +215,10 @@ void APickupOrb::Tick(float DeltaSeconds)
 	const APawn* Player = HomingTarget.Get();
 	if (!Player)
 	{
-		Destroy();
+		if (HasAuthority())
+		{
+			Destroy();
+		}
 		return;
 	}
 
@@ -234,6 +258,14 @@ void APickupOrb::UpdateBlink()
 
 void APickupOrb::Arrive()
 {
+	if (!HasAuthority())
+	{
+		// A client's copy just hides; the server's arrival restores and removes it.
+		SetActorHiddenInGame(true);
+		SetActorTickEnabled(false);
+		return;
+	}
+
 	APawn* Player = HomingTarget.Get();
 	UStatsComponent* Stats = Player ? Player->FindComponentByClass<UStatsComponent>() : nullptr;
 	const FPickupOrbRow* Type = FindOrbType(OrbTag);
@@ -246,10 +278,10 @@ void APickupOrb::Arrive()
 		const float Restored = bHealth ? Stats->Heal(Amount) : Stats->RestoreMana(Amount);
 		UE_LOG(LogTest1, Log, TEXT("Pickup orb %s: restored %.1f."), *OrbTag.ToString(), Restored);
 
-		const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
-		if (Controller && Controller->GetHUDWidget() && Restored >= 1.f)
+		AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
+		if (Controller && Restored >= 1.f)
 		{
-			Controller->GetHUDWidget()->ShowOrbPopup(Restored, Type->PopupSuffix, Type->PopupColor);
+			Controller->ClientShowOrbPopup(Restored, Type->PopupSuffix, Type->PopupColor);
 		}
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{

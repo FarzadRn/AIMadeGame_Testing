@@ -7,7 +7,9 @@
 #include "Player/MatchPlayerController.h"
 #include "Resources/ResourcesComponent.h"
 #include "TimerManager.h"
-#include "UI/MatchHUDWidget.h"
+#include "Match/MatchGameState.h"
+#include "Net/UnrealNetwork.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -15,9 +17,19 @@ namespace
 
 }
 
+void AResourceGenerator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AResourceGenerator, LevelIndex);
+}
+
 void AResourceGenerator::BeginPlay()
 {
 	Super::BeginPlay();
+	if (!HasAuthority())
+	{
+		return;   // produces on the server only
+	}
 
 	if (Levels.IsEmpty())
 	{
@@ -35,22 +47,22 @@ void AResourceGenerator::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AResourceGenerator::Produce()
 {
-	// The placer gets it for now; the shared team pool replaces this in MP3.
-	const APawn* Player = GetOwningPlayer();
-	UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
-	if (!Resources)
+	// Into the team pool. Stat.ProductionRate talents (the placer's; powered generators) scale it.
+	AMatchGameState* GameState = AMatchGameState::Get(this);
+	if (!GameState)
 	{
 		return;
 	}
+	const float Amount = GameState->AddTeamResource(ResourceTag,
+		GetModifiedStat(Test1Tags::Stat_ProductionRate, Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds));
 
-	// The "+n" shows above this generator, not next to the crosshair.
-	// Stat.ProductionRate talents (powered generators) scale it.
-	const float Amount = GetModifiedStat(Test1Tags::Stat_ProductionRate, Levels[LevelIndex].AmountPerSecond * ProduceIntervalSeconds);
-	Resources->AddResource(ResourceTag, Amount, false);
-	const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Player->GetController());
-	if (Controller && Controller->GetHUDWidget())
+	// Every player sees the "+n" above this generator, not next to the crosshair.
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		Controller->GetHUDWidget()->ShowWorldGain(*this, ResourceTag, Amount);
+		if (AMatchPlayerController* Controller = Cast<AMatchPlayerController>(It->Get()))
+		{
+			Controller->ClientShowWorldGain(this, ResourceTag, Amount);
+		}
 	}
 }
 
@@ -92,10 +104,9 @@ void AResourceGenerator::Interact(APawn* Interactor)
 
 	if (!Resources->SpendAll(Next->UpgradeCosts))
 	{
-		const AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Interactor->GetController());
-		if (Controller && Controller->GetHUDWidget())
+		if (AMatchPlayerController* Controller = Cast<AMatchPlayerController>(Interactor->GetController()))
 		{
-			Controller->GetHUDWidget()->ShowMessage(TEXT("Not enough resources"));
+			Controller->ClientShowMessage(TEXT("Not enough resources"));
 		}
 		return;
 	}

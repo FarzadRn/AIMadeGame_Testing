@@ -7,6 +7,7 @@
 //   (Fist), the melee form becomes that row instead and no resource is added.
 // The actor is destroyed after pickup. It blocks only the Visibility trace (used by Interact),
 // so the player walks through it. Spawned at match start by LoosePickupSpawning.
+// Co-op: spawned on the server and replicated; picking up runs on the server (IInteractable).
 
 #pragma once
 

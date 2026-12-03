@@ -8,6 +8,7 @@
 AResourceNode::AResourceNode()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;   // co-op: harvesting runs on the server; health and breaking show on clients
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);

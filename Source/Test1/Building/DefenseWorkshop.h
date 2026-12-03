@@ -19,5 +19,6 @@ public:
 	virtual bool ReceivesPowerBuffs() const override { return false; }
 	// IInteractable
 	virtual void Interact(APawn* Interactor) override;
+	virtual bool IsUsedLocally() const override { return true; }
 	virtual FText GetInteractPrompt(const APawn* Interactor) const override;
 };

@@ -58,13 +58,19 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Melee")
 	FOnMeleeFormChangedSignature OnMeleeFormChanged;
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** The current form. Set this to the Fist row of DT_MeleeForms in the owner's Blueprint. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (RowType = "/Script/Test1.MeleeFormRow"))
+	/** The current form. Set this to the Fist row of DT_MeleeForms in the owner's Blueprint.
+	 *  Co-op: set on the server, replicated to the owning client (its HUD and crafting menu). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, ReplicatedUsing = OnRep_CurrentForm, Category = "Melee", meta = (RowType = "/Script/Test1.MeleeFormRow"))
 	FDataTableRowHandle CurrentForm;
+
+	UFUNCTION()
+	void OnRep_CurrentForm() { OnMeleeFormChanged.Broadcast(); }
 
 	/** Damage-over-time effects applied to every target hit (talents add these later). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (RowType = "/Script/Test1.DamageOverTimeRow"))

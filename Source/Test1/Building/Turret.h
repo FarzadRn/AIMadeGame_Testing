@@ -14,6 +14,8 @@
 //   hitscan, and for cone attacks it is stretched to the cone's range and angle (the flame).
 //   Flash mesh convention: apex at its origin, 100 cm long along +X, 50 cm radius at the far end.
 // - OnAttack fires on every attack for extra effects and sounds.
+// - Co-op: targeting and damage run on the server. The head's yaw replicates and the flash is
+//   multicast, so every player sees the turret turn and fire (OnAttack runs on the server only).
 
 #pragma once
 
@@ -32,6 +34,7 @@ class TEST1_API ATurret : public ABuildingBase
 
 public:
 	ATurret();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -63,8 +66,18 @@ private:
 	void ArcLightning(AEnemyBase& FirstTarget, float ShotDamage, const FTurretAttackRow& Attack);
 	FVector GetMuzzleLocation() const;
 
-	/** Shows the flash pointing along Direction. ConeLength > 0 stretches it over a cone. */
-	void ShowAttackFlash(const FVector& Direction, float ConeLength, float ConeHalfAngleDegrees);
+	/** Shows the flash pointing along Direction on every machine. ConeLength > 0 stretches it over a cone. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastAttackFlash(FVector_NetQuantizeNormal Direction, float ConeLength, float ConeHalfAngleDegrees);
+
+	void SetHeadYaw(float Yaw);
+
+	UFUNCTION()
+	void OnRep_HeadYaw() { SetHeadYaw(HeadYaw); }
+
+	UPROPERTY(ReplicatedUsing = OnRep_HeadYaw)
+	float HeadYaw = 0.f;
+
 	void HideAttackFlash();
 	FTimerHandle AttackFlashTimerHandle;
 

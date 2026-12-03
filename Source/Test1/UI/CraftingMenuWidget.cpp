@@ -134,7 +134,7 @@ void UCraftingMenuWidget::CraftOption(const FCraftOption& Option)
 {
 	if (UCraftingComponent* Crafting = GetCrafting())
 	{
-		Crafting->Craft(Option);
+		Crafting->RequestCraft(Option);
 	}
 }
 

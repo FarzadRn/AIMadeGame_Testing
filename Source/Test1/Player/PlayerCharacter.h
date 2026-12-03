@@ -118,6 +118,9 @@ public:
 	/** Test cheat (Test1.HoldFire): presses or releases the ranged attack like the mouse button (works in co-op). */
 	void SetRangedAttackHeldForTesting(bool bHeld) { RunCombatAction(bHeld ? EPlayerCombatAction::StartRanged : EPlayerCombatAction::StopRanged); }
 
+	/** Test cheat (Test1.GiveGuns n): picks gun slot n like the number keys (works in co-op). */
+	void SelectSlotForTesting(int32 Slot) { RunCombatAction(EPlayerCombatAction::SelectSlot, Slot); }
+
 	/** True (and the prompt) while the crosshair is on something E can use. Updated 10x per second. */
 	bool GetInteractPrompt(FText& OutPrompt) const;
 
@@ -297,8 +300,12 @@ private:
 	void HandleRemovePressed();
 	void HandleCycleInput(const FInputActionValue& Value);
 
-	/** Uses the IInteractable under the crosshair, if any. */
+	/** Uses the IInteractable under the crosshair, if any (on the server unless it only opens a menu). */
 	void HandleInteract();
+
+	/** A client's E on Target; the server checks it is in reach and usable. */
+	UFUNCTION(Server, Reliable)
+	void ServerInteract(AActor* Target);
 
 	/** Traces from the camera; returns the actor under the crosshair if it is a usable IInteractable. */
 	AActor* FindInteractable() const;

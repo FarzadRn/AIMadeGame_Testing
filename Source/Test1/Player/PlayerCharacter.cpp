@@ -590,10 +590,33 @@ void APlayerCharacter::HandleInteract()
 		return;
 	}
 
-	if (IInteractable* Interactable = Cast<IInteractable>(FindInteractable()))
+	AActor* Target = FindInteractable();
+	IInteractable* Interactable = Cast<IInteractable>(Target);
+	if (!Interactable)
+	{
+		return;
+	}
+	if (HasAuthority() || Interactable->IsUsedLocally())
 	{
 		Interactable->Interact(this);
 	}
+	else
+	{
+		ServerInteract(Target);
+	}
+}
+
+void APlayerCharacter::ServerInteract_Implementation(AActor* Target)
+{
+	// Generous reach: the client aimed from where it saw itself, a little ahead of the server.
+	constexpr float ReachSlackCm = 200.f;
+	IInteractable* Interactable = Cast<IInteractable>(Target);
+	if (!Interactable || Interactable->IsUsedLocally() || !Interactable->CanInteract(this)
+		|| FVector::Dist(Target->GetActorLocation(), GetActorLocation()) > InteractRangeCm + ReachSlackCm)
+	{
+		return;
+	}
+	Interactable->Interact(this);
 }
 
 AActor* APlayerCharacter::FindInteractable() const

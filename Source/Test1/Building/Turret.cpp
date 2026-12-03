@@ -17,6 +17,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Stats/StatsComponent.h"
 #include "TimerManager.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
@@ -44,12 +45,23 @@ ATurret::ATurret()
 	AttackFlash->SetHiddenInGame(true);
 }
 
+void ATurret::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ATurret, HeadYaw);
+}
+
 void ATurret::BeginPlay()
 {
 	Super::BeginPlay();
 
 	// Without a head mesh the turret has no turning part; attacks then start from the base mesh.
 	Head = HeadMesh->GetStaticMesh() ? HeadMesh.Get() : nullptr;
+	if (!HasAuthority())
+	{
+		SetHeadYaw(HeadYaw);
+		return;   // the server aims and fires
+	}
 
 	if (AttackRow.IsNull())
 	{
@@ -109,7 +121,8 @@ void ATurret::UpdateTurret()
 	if (Head)
 	{
 		const FVector ToTarget = Target->GetActorLocation() - Head->GetComponentLocation();
-		Head->SetWorldRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+		HeadYaw = ToTarget.Rotation().Yaw;
+		SetHeadYaw(HeadYaw);
 	}
 
 	if (Now >= NextAttackTime)
@@ -174,7 +187,7 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 	{
 		DamageEnemy(Target, Damage, AttackData);
 		ArcLightning(Target, Damage, AttackData);
-		ShowAttackFlash(Target.GetActorLocation() - GetMuzzleLocation(), 0.f, 0.f);
+		MulticastAttackFlash((Target.GetActorLocation() - GetMuzzleLocation()).GetSafeNormal(), 0.f, 0.f);
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
 			Feedback->PlaySound(ETest1Sound::TurretShot, GetMuzzleLocation(), true);
@@ -212,7 +225,7 @@ void ATurret::Attack(const FTurretAttackRow& AttackData, AEnemyBase& Target)
 			}
 		}
 
-		ShowAttackFlash(AimDirection, Range, AttackData.ConeAngleDegrees * 0.5f);
+		MulticastAttackFlash(AimDirection.GetSafeNormal(), Range, AttackData.ConeAngleDegrees * 0.5f);
 		if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
 		{
 			Feedback->PlaySound(ETest1Sound::FlameWhoosh, Muzzle, true);
@@ -276,7 +289,15 @@ void ATurret::DamageEnemy(AEnemyBase& Enemy, float Damage, const FTurretAttackRo
 	EnemyStats->ApplyDamageEffectRows(AttackData.OnHitEffects, this);
 }
 
-void ATurret::ShowAttackFlash(const FVector& Direction, float ConeLength, float ConeHalfAngleDegrees)
+void ATurret::SetHeadYaw(float Yaw)
+{
+	if (Head)
+	{
+		Head->SetWorldRotation(FRotator(0.f, Yaw, 0.f));
+	}
+}
+
+void ATurret::MulticastAttackFlash_Implementation(FVector_NetQuantizeNormal Direction, float ConeLength, float ConeHalfAngleDegrees)
 {
 	if (!AttackFlash->GetStaticMesh())
 	{

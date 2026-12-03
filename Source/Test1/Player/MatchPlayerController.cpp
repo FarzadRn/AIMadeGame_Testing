@@ -29,6 +29,30 @@ AMatchPlayerController::AMatchPlayerController()
 	NetRelay = CreateDefaultSubobject<UNetRelayComponent>(TEXT("NetRelay"));
 }
 
+void AMatchPlayerController::ClientShowMessage_Implementation(const FString& Message)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->ShowMessage(Message);
+	}
+}
+
+void AMatchPlayerController::ClientShowWorldGain_Implementation(AActor* Source, FGameplayTag ResourceTag, float Amount)
+{
+	if (HUDWidget && Source)
+	{
+		HUDWidget->ShowWorldGain(*Source, ResourceTag, Amount);
+	}
+}
+
+void AMatchPlayerController::ClientShowOrbPopup_Implementation(float Amount, const FString& Suffix, FLinearColor Color)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->ShowOrbPopup(Amount, Suffix, Color);
+	}
+}
+
 void AMatchPlayerController::BeginPlay()
 {
 	Super::BeginPlay();

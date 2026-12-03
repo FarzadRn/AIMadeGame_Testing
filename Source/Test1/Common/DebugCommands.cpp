@@ -13,6 +13,8 @@
 //   Test1.DelayedShot [seconds] [ui]            takes a screenshot after a delay (visual checks; ui = with HUD)
 //   Test1.PlaceBuilding Row [forward] [right]   places a DT_Buildings row for free, meters from the player
 //   Test1.BuildMode                             enters or leaves build mode (shows power rings)
+//   Test1.PlaceAimed                            places the selected building like a left click in build mode
+//   Test1.Craft n                               crafts option n (0-based) of the Craft tab, like a click
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -72,6 +74,11 @@ namespace
 		UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr;
 		if (!Resources)
 		{
+			return;
+		}
+		if (World->GetNetMode() == NM_Client)
+		{
+			UE_LOG(LogTest1, Warning, TEXT("Resource cheats only work on the host (the team pool lives on the server)."));
 			return;
 		}
 
@@ -191,6 +198,20 @@ namespace
 					It->IsLocallyControlled() ? TEXT("local") : TEXT("remote"));
 			}
 			UE_LOG(LogTest1, Display, TEXT("NetStatus %s: %d player characters."), NetModeNames[FMath::Clamp<int32>(World->GetNetMode(), 0, 3)], Count);
+
+			// What this machine's own player sees of the team pool and its own ammo.
+			const APawn* Player = UGameplayStatics::GetPlayerPawn(World, 0);
+			if (const UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr)
+			{
+				int32 Buildings = 0;
+				for (TActorIterator<ABuildingBase> It(World); It; ++It)
+				{
+					++Buildings;
+				}
+				UE_LOG(LogTest1, Display, TEXT("NetStatus resources: Wood %.0f, Stone %.0f, Iron %.0f, pickaxe %d, armor %d; %d buildings."),
+					Resources->GetResourceAmount(Test1Tags::Resource_Wood), Resources->GetResourceAmount(Test1Tags::Resource_Stone),
+					Resources->GetResourceAmount(Test1Tags::Resource_Iron), Resources->GetPickaxeLevel(), Resources->GetArmorTier(), Buildings);
+			}
 		}));
 
 	FAutoConsoleCommandWithWorld BuildModeCommand(
@@ -205,20 +226,48 @@ namespace
 			}
 		}));
 
+	FAutoConsoleCommandWithWorld PlaceAimedCommand(
+		TEXT("Test1.PlaceAimed"),
+		TEXT("Test1.PlaceAimed: places the selected building where the build preview is (build mode)."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (UBuildComponent* Build = Player ? Player->FindComponentByClass<UBuildComponent>() : nullptr)
+			{
+				Build->TryPlaceSelected();
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CraftCommand(
+		TEXT("Test1.Craft"),
+		TEXT("Test1.Craft n: crafts option n (0-based) of the crafting table's Craft tab, like clicking its card."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			UCraftingComponent* Crafting = Player ? Player->FindComponentByClass<UCraftingComponent>() : nullptr;
+			const TArray<FCraftOption> Options = Crafting ? Crafting->GetCraftOptions() : TArray<FCraftOption>();
+			const int32 Index = Args.IsEmpty() ? 0 : FCString::Atoi(*Args[0]);
+			if (Options.IsValidIndex(Index))
+			{
+				UE_LOG(LogTest1, Display, TEXT("Test1.Craft: requesting %s."), *Options[Index].Name.ToString());
+				Crafting->RequestCraft(Options[Index]);
+			}
+		}));
+
 	FAutoConsoleCommandWithWorldAndArgs GiveGunsCommand(
 		TEXT("Test1.GiveGuns"),
 		TEXT("Test1.GiveGuns [slot]: owns every gun with 200 ammo each; optionally selects the gun in that slot (1-5)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
-			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			APlayerCharacter* Player = World ? Cast<APlayerCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr;
 			UCraftingComponent* Crafting = Player ? Player->FindComponentByClass<UCraftingComponent>() : nullptr;
-			URangedAttackComponent* Ranged = Player ? Player->FindComponentByClass<URangedAttackComponent>() : nullptr;
-			if (Crafting && Ranged)
+			if (Crafting)
 			{
-				Crafting->GiveAllGunsForTesting(200.f);
+				// Both go through the server, in order (same actor), so a co-op client can use it too.
+				Crafting->ServerGiveAllGunsForTesting(200.f);
 				if (!Args.IsEmpty())
 				{
-					Ranged->SelectSlot(FCString::Atoi(*Args[0]));
+					Player->SelectSlotForTesting(FCString::Atoi(*Args[0]));
 				}
 			}
 		}));

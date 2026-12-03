@@ -19,4 +19,5 @@ public:
 	// IInteractable
 	virtual void Interact(APawn* Interactor) override;
 	virtual FText GetInteractPrompt(const APawn* Interactor) const override;
+	virtual bool IsUsedLocally() const override { return true; }
 };
