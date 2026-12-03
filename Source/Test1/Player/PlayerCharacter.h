@@ -19,7 +19,9 @@
 // - Mage: spells are USpellCasterComponent. Right mouse, 1 to 5 and the wheel go to it instead of
 //   the guns. StaffViewMesh (on the camera) replaces the gun; its tip glows in the selected
 //   spell's color and flares on each cast. Spells leave from the staff tip.
-// - On death: input is disabled and AMatchGameMode is told (the match is lost).
+// - On death: input is disabled and AMatchGameMode is told. Solo: the match is lost. Co-op: the
+//   player is downed (the body lies down for the others) until a teammate revives them
+//   (UReviveComponent: hold E next to them); then movement and input come back.
 // - Co-op: input is read on the owning client; attacks, reloads and gun/spell selection run on the
 //   server (RunCombatAction -> ServerCombatAction), which replicates the results back. Each player's
 //   own save counts: the owning client applies its talents locally and sends them to the server
@@ -39,6 +41,7 @@ class UCameraComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
 class UCraftingComponent;
+class UReviveComponent;
 class UInputAction;
 class UInputMappingContext;
 class UMeleeAttackComponent;
@@ -187,6 +190,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UCraftingComponent> CraftingComponent;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UReviveComponent> ReviveComponent;
+
 	// --- Input (assets assigned in BP_PlayerCharacter) ---
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
@@ -300,8 +306,15 @@ private:
 	void HandleRemovePressed();
 	void HandleCycleInput(const FInputActionValue& Value);
 
-	/** Uses the IInteractable under the crosshair, if any (on the server unless it only opens a menu). */
+	/** Uses the IInteractable under the crosshair, if any (on the server unless it only opens a menu);
+	 *  otherwise starts reviving a downed teammate in reach. */
 	void HandleInteract();
+
+	/** E released: stops reviving. */
+	void HandleInteractReleased();
+
+	/** Co-op: a downed player got back up (on the server and every client). */
+	void HandleRevived();
 
 	/** A client's E on Target; the server checks it is in reach and usable. */
 	UFUNCTION(Server, Reliable)
@@ -314,6 +327,9 @@ private:
 	void UpdateInteractFocus();
 
 	TWeakObjectPtr<AActor> FocusedInteractable;
+
+	/** A downed teammate in reach when nothing else is under the crosshair (for the prompt). */
+	TWeakObjectPtr<APawn> FocusedDownedTeammate;
 	FTimerHandle InteractFocusTimerHandle;
 
 	/** Applies Stat.WalkSpeed or Stat.SprintSpeed to the movement component. */

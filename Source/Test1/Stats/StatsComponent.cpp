@@ -77,6 +77,21 @@ void UStatsComponent::RefillHealthAndMana()
 	}
 }
 
+void UStatsComponent::Revive(float HealthFraction)
+{
+	if (!HasGameplayAuthority() || !bIsDead)
+	{
+		return;
+	}
+	bIsDead = false;
+	CurrentHealth = FMath::Max(1.f, GetMaxHealth() * FMath::Clamp(HealthFraction, 0.f, 1.f));
+	UpdateReplicatedMaxValues();
+	RestartManaRegenTimerIfNeeded();
+	UE_LOG(LogTest1, Log, TEXT("%s revived with %.0f health."), *GetNameSafe(GetOwner()), CurrentHealth);
+	OnRevived.Broadcast();
+	OnHealthChanged.Broadcast(CurrentHealth, GetMaxHealth());
+}
+
 void UStatsComponent::UpdateReplicatedMaxValues()
 {
 	ReplicatedMaxHealth = GetMaxHealth();
@@ -98,6 +113,10 @@ void UStatsComponent::OnRep_IsDead()
 	if (bIsDead)
 	{
 		OnDeath.Broadcast(nullptr);
+	}
+	else
+	{
+		OnRevived.Broadcast();
 	}
 }
 

@@ -2,7 +2,9 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Stats/StatsComponent.h"
 
 namespace
@@ -16,6 +18,18 @@ TArray<APawn*> Test1Players::GetPlayerPawns(const UObject* WorldContext)
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	if (!World)
 	{
+		return Pawns;
+	}
+	// Player states exist on every machine (clients only have their own controller).
+	if (const AGameStateBase* GameState = World->GetGameState())
+	{
+		for (const APlayerState* PlayerState : GameState->PlayerArray)
+		{
+			if (APawn* Pawn = PlayerState ? PlayerState->GetPawn() : nullptr)
+			{
+				Pawns.Add(Pawn);
+			}
+		}
 		return Pawns;
 	}
 	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)

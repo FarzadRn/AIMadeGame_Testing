@@ -15,6 +15,9 @@
 //   Test1.BuildMode                             enters or leaves build mode (shows power rings)
 //   Test1.PlaceAimed                            places the selected building like a left click in build mode
 //   Test1.Craft n                               crafts option n (0-based) of the Craft tab, like a click
+//   Test1.DownPlayer n                          host: brings player n (0 = host) to 0 health (co-op: downed)
+//   Test1.Revive                                starts or stops holding E on the nearest downed teammate
+//   Test1.NextWave                              host: starts the next wave now
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -61,6 +64,9 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #include "Kismet/GameplayStatics.h"
 #include "Match/MatchGameMode.h"
 #include "Player/MatchPlayerController.h"
+#include "Player/ReviveComponent.h"
+#include "Match/MatchGameState.h"
+#include "GameFramework/PlayerState.h"
 #include "Resources/ResourcesComponent.h"
 #include "UI/MatchHUDWidget.h"
 
@@ -199,6 +205,14 @@ namespace
 			}
 			UE_LOG(LogTest1, Display, TEXT("NetStatus %s: %d player characters."), NetModeNames[FMath::Clamp<int32>(World->GetNetMode(), 0, 3)], Count);
 
+			if (const AMatchGameState* MatchGameState = AMatchGameState::Get(World))
+			{
+				UE_LOG(LogTest1, Display, TEXT("NetStatus match: %.0f s, state %d, waves started %d, cleared %d, enemies left %d, points %d, Core %s."),
+					MatchGameState->GetMatchSeconds(), static_cast<int32>(MatchGameState->GetMatchState()), MatchGameState->GetWavesStarted(),
+					MatchGameState->GetWavesCleared(), MatchGameState->GetEnemiesRemaining(), MatchGameState->GetPointsEarned(),
+					MatchGameState->GetCore() ? TEXT("known") : TEXT("unknown"));
+			}
+
 			// What this machine's own player sees of the team pool and its own ammo.
 			const APawn* Player = UGameplayStatics::GetPlayerPawn(World, 0);
 			if (const UResourcesComponent* Resources = Player ? Player->FindComponentByClass<UResourcesComponent>() : nullptr)
@@ -223,6 +237,59 @@ namespace
 			if (UBuildComponent* Build = Player ? Player->FindComponentByClass<UBuildComponent>() : nullptr)
 			{
 				Build->IsInBuildMode() ? Build->ExitBuildMode() : (void)Build->EnterBuildMode();
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs DownPlayerCommand(
+		TEXT("Test1.DownPlayer"),
+		TEXT("Test1.DownPlayer n: host only; brings player n (0 = host) to 0 health (downed in co-op)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const AGameStateBase* GameState = World && World->GetNetMode() != NM_Client ? World->GetGameState() : nullptr;
+			const int32 Index = Args.IsEmpty() ? 0 : FCString::Atoi(*Args[0]);
+			const APawn* Pawn = GameState && GameState->PlayerArray.IsValidIndex(Index) ? GameState->PlayerArray[Index]->GetPawn() : nullptr;
+			if (UStatsComponent* Stats = Pawn ? Pawn->FindComponentByClass<UStatsComponent>() : nullptr)
+			{
+				FDamageInfo DamageInfo;
+				DamageInfo.Amount = 1000000.f;
+				Stats->ApplyDamage(DamageInfo);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld NextWaveCommand(
+		TEXT("Test1.NextWave"),
+		TEXT("Test1.NextWave: host only; starts the next wave now."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			if (AMatchGameMode* MatchGameMode = World ? World->GetAuthGameMode<AMatchGameMode>() : nullptr)
+			{
+				MatchGameMode->StartNextWaveForTesting();
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld ReviveCommand(
+		TEXT("Test1.Revive"),
+		TEXT("Test1.Revive: starts or stops holding E on the nearest downed teammate (co-op)."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			const APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			UReviveComponent* Revive = Player ? Player->FindComponentByClass<UReviveComponent>() : nullptr;
+			if (!Revive)
+			{
+				return;
+			}
+			if (Revive->IsReviving())
+			{
+				Revive->StopReviving();
+			}
+			else if (APawn* Teammate = Revive->FindDownedTeammate())
+			{
+				UE_LOG(LogTest1, Display, TEXT("Test1.Revive: holding E on %s."), *Teammate->GetName());
+				Revive->StartReviving(Teammate);
+			}
+			else
+			{
+				UE_LOG(LogTest1, Display, TEXT("Test1.Revive: no downed teammate in reach."));
 			}
 		}));
 

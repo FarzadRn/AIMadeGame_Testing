@@ -18,7 +18,7 @@ void UPauseMenuWidget::BuildLayout()
 
 	// Main panel.
 	UVerticalBox* MainPanel = WidgetTree->ConstructWidget<UVerticalBox>();
-	AddToVerticalBox(MainPanel, MakeText(TEXT("PAUSED"), 40), HAlign_Center, FMargin(0.f, 0.f, 0.f, 24.f));
+	AddToVerticalBox(MainPanel, MakeText(GetWorld()->GetNetMode() == NM_Standalone ? TEXT("PAUSED") : TEXT("MENU"), 40), HAlign_Center, FMargin(0.f, 0.f, 0.f, 24.f));
 	UButton* ResumeButton = MakeButton(TEXT("Resume"));
 	UButton* RestartButton = MakeButton(TEXT("Restart"));
 	UButton* MainMenuButton = MakeButton(TEXT("Main menu"));
@@ -27,7 +27,11 @@ void UPauseMenuWidget::BuildLayout()
 	MainMenuButton->OnClicked.AddDynamic(this, &UPauseMenuWidget::HandleMainMenuClicked);
 	for (UButton* Button : {ResumeButton, RestartButton, MainMenuButton})
 	{
-		AddToVerticalBox(MainPanel, MakeSized(Button, 260.f, 48.f), HAlign_Center, FMargin(0.f, 6.f));
+		// Co-op: only the host restarts the match (for everyone).
+		if (Button != RestartButton || GetWorld()->GetNetMode() != NM_Client)
+		{
+			AddToVerticalBox(MainPanel, MakeSized(Button, 260.f, 48.f), HAlign_Center, FMargin(0.f, 6.f));
+		}
 	}
 	AddToVerticalBox(MainPanel, MakeVolumeRow(), HAlign_Center, FMargin(0.f, 18.f, 0.f, 0.f));
 

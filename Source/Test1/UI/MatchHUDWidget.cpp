@@ -28,7 +28,7 @@
 #include "Components/VerticalBox.h"
 #include "Items/MeleeFormTypes.h"
 #include "Match/Core.h"
-#include "Match/MatchGameMode.h"
+#include "Match/MatchGameState.h"
 #include "Match/MatchSettings.h"
 #include "Player/PlayerCharacter.h"
 #include "Resources/ResourcesComponent.h"
@@ -332,8 +332,8 @@ void UMatchHUDWidget::TryBindPlayer()
 
 void UMatchHUDWidget::TryBindMatch()
 {
-	AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
-	if (!MatchGameMode)
+	AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	if (!MatchGameState)
 	{
 		return;
 	}
@@ -341,15 +341,17 @@ void UMatchHUDWidget::TryBindMatch()
 	if (!bMatchEventsBound)
 	{
 		bMatchEventsBound = true;
-		MatchGameMode->OnWaveStarted.AddDynamic(this, &UMatchHUDWidget::HandleWaveStarted);
-		MatchGameMode->OnWaveCleared.AddDynamic(this, &UMatchHUDWidget::HandleWaveCleared);
-		if (const UMatchSettings* Settings = MatchGameMode->GetMatchSettings())
-		{
-			BuildWaveMarkers(*Settings);
-		}
+		MatchGameState->OnWaveStarted.AddDynamic(this, &UMatchHUDWidget::HandleWaveStarted);
+		MatchGameState->OnWaveCleared.AddDynamic(this, &UMatchHUDWidget::HandleWaveCleared);
+	}
+	// On a co-op client the settings replicate a moment after the game state appears.
+	const UMatchSettings* Settings = MatchGameState->GetMatchSettings();
+	if (Settings && WaveMarkers.IsEmpty())
+	{
+		BuildWaveMarkers(*Settings);
 	}
 
-	ACore* Core = MatchGameMode->GetCore();
+	ACore* Core = MatchGameState->GetCore();
 	if (Core && !BoundCore.IsValid())
 	{
 		BoundCore = Core;
@@ -528,15 +530,15 @@ void UMatchHUDWidget::RefreshBuildWindow()
 
 void UMatchHUDWidget::HandleWaveStarted(int32 WaveNumber)
 {
-	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
-	const bool bFinalWave = MatchGameMode && MatchGameMode->GetMatchSettings() && WaveNumber >= MatchGameMode->GetMatchSettings()->WaveCount;
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	const bool bFinalWave = MatchGameState && MatchGameState->GetMatchSettings() && WaveNumber >= MatchGameState->GetMatchSettings()->WaveCount;
 	ShowMessage(bFinalWave ? TEXT("Final wave incoming") : FString::Printf(TEXT("Wave %d incoming"), WaveNumber), UIColors::Danger);
 }
 
 void UMatchHUDWidget::HandleWaveCleared(int32 WaveNumber)
 {
-	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
-	const int32 Points = MatchGameMode ? MatchGameMode->GetPointsPerWaveCleared() : 1;
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	const int32 Points = MatchGameState ? MatchGameState->GetPointsPerWaveCleared() : 1;
 	ShowMessage(FString::Printf(TEXT("Wave %d cleared: +%d talent point%s"), WaveNumber, Points, Points == 1 ? TEXT("") : TEXT("s")), UIColors::Victory);
 }
 
@@ -589,7 +591,7 @@ void UMatchHUDWidget::UpdateHUD(float DeltaSeconds)
 	{
 		TryBindPlayer();
 	}
-	if (!BoundCore.IsValid() || !bMatchEventsBound)
+	if (!BoundCore.IsValid() || !bMatchEventsBound || WaveMarkers.IsEmpty())
 	{
 		TryBindMatch();
 	}
@@ -618,17 +620,17 @@ void UMatchHUDWidget::RefreshResources()
 
 void UMatchHUDWidget::UpdateMatchInfo()
 {
-	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
-	const UMatchSettings* Settings = MatchGameMode ? MatchGameMode->GetMatchSettings() : nullptr;
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	const UMatchSettings* Settings = MatchGameState ? MatchGameState->GetMatchSettings() : nullptr;
 	if (!Settings)
 	{
 		return;
 	}
 
-	const float MatchSeconds = MatchGameMode->GetMatchSeconds();
-	if (MatchGameMode->GetMatchState() == EMatchState::ClearRemaining)
+	const float MatchSeconds = MatchGameState->GetMatchSeconds();
+	if (MatchGameState->GetMatchState() == EMatchState::ClearRemaining)
 	{
-		TimerText->SetText(FText::FromString(FString::Printf(TEXT("Clear all enemies: %d left"), MatchGameMode->GetEnemiesRemaining())));
+		TimerText->SetText(FText::FromString(FString::Printf(TEXT("Clear all enemies: %d left"), MatchGameState->GetEnemiesRemaining())));
 	}
 	else
 	{
@@ -639,7 +641,7 @@ void UMatchHUDWidget::UpdateMatchInfo()
 	SetBarFraction(WaveProgressBar, MatchSeconds / FMath::Max(Settings->GetFinalWaveTime(), 1.f));
 	for (int32 Index = 0; Index < WaveMarkers.Num(); ++Index)
 	{
-		const bool bStarted = Index < MatchGameMode->GetWavesStarted();
+		const bool bStarted = Index < MatchGameState->GetWavesStarted();
 		WaveMarkers[Index]->SetColorAndOpacity(bStarted ? FLinearColor(0.15f, 0.15f, 0.15f) : UIColors::Text);
 	}
 }

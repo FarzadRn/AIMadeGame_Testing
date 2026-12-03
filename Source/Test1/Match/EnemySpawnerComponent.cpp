@@ -11,6 +11,7 @@
 #include "NavigationSystem.h"
 #include "Common/NavigationHelpers.h"
 #include "TimerManager.h"
+#include "GameFramework/GameStateBase.h"
 
 namespace
 {
@@ -70,11 +71,12 @@ void UEnemySpawnerComponent::StartWave(int32 WaveNumber)
 	}
 
 	FWaveProgress& Progress = Waves.FindOrAdd(WaveNumber);
-	for (int32 Index = 0; Index < Settings->GetWaveEnemyCount(WaveNumber); ++Index)
+	const int32 EnemyCount = FMath::RoundToInt(Settings->GetWaveEnemyCount(WaveNumber) * Settings->GetEnemyScale(GetPlayerCount()));
+	for (int32 Index = 0; Index < EnemyCount; ++Index)
 	{
 		if (const FEnemySpawnEntry* Entry = PickFromMix())
 		{
-			WaveQueue.Add({*Entry, WaveNumber});
+			WaveQueue.Add({*Entry, WaveNumber, false});
 			++Progress.Pending;
 		}
 	}
@@ -82,9 +84,10 @@ void UEnemySpawnerComponent::StartWave(int32 WaveNumber)
 	if (!Settings->BossPerWave.IsEmpty())
 	{
 		const int32 BossIndex = FMath::Min(WaveNumber - 1, Settings->BossPerWave.Num() - 1);
-		WaveQueue.Add({Settings->BossPerWave[BossIndex], WaveNumber});
+		WaveQueue.Add({Settings->BossPerWave[BossIndex], WaveNumber, true});
 		++Progress.Pending;
 	}
+	UE_LOG(LogTest1, Log, TEXT("Wave %d: %d enemies plus boss for %d player(s)."), WaveNumber, EnemyCount, GetPlayerCount());
 
 	CheckWaveCleared(WaveNumber);
 }
@@ -109,7 +112,8 @@ void UEnemySpawnerComponent::UpdateSpawning()
 		BuildSpawnSpots();
 	}
 
-	const int32 MaxAlive = Settings->MaxAliveEnemies;
+	const float PlayerScale = Settings->GetEnemyScale(GetPlayerCount());
+	const int32 MaxAlive = FMath::RoundToInt(Settings->MaxAliveEnemies * PlayerScale);
 
 	// Wave enemies first, spread out over time.
 	WaveSpawnBudget = WaveQueue.IsEmpty() ? 0.f : WaveSpawnBudget + Settings->WaveSpawnsPerSecond * UpdateIntervalSeconds;
@@ -120,7 +124,7 @@ void UEnemySpawnerComponent::UpdateSpawning()
 		WaveSpawnBudget -= 1.f;
 		--Waves.FindOrAdd(Pending.WaveNumber).Pending;
 
-		if (!TrySpawn(Pending.Entry, Pending.WaveNumber))
+		if (!TrySpawn(Pending.Entry, Pending.WaveNumber, Pending.bBoss))
 		{
 			CheckWaveCleared(Pending.WaveNumber);
 		}
@@ -134,7 +138,7 @@ void UEnemySpawnerComponent::UpdateSpawning()
 		{
 			TrySpawn(*Entry, 0);
 		}
-		NextNormalSpawnTime = Now + 60.0 / FMath::Max(Settings->GetSpawnsPerMinute(GetMatchSeconds()) * SpawnRateMultiplier, 0.01f);
+		NextNormalSpawnTime = Now + 60.0 / FMath::Max(Settings->GetSpawnsPerMinute(GetMatchSeconds()) * SpawnRateMultiplier * PlayerScale, 0.01f);
 	}
 }
 
@@ -166,7 +170,13 @@ const FEnemySpawnEntry* UEnemySpawnerComponent::PickFromMix() const
 	return &Settings->EnemyMix.Last();
 }
 
-bool UEnemySpawnerComponent::TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveNumber)
+int32 UEnemySpawnerComponent::GetPlayerCount() const
+{
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	return GameState ? FMath::Max(GameState->PlayerArray.Num(), 1) : 1;
+}
+
+bool UEnemySpawnerComponent::TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveNumber, bool bBoss)
 {
 	FVector Location;
 	if (!Entry.EnemyClass || !FindSpawnLocation(Location))
@@ -191,6 +201,10 @@ bool UEnemySpawnerComponent::TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveN
 
 	Enemy->SetEnemyType(TypeHandle);
 	Enemy->SetStrength(Settings->GetStrength(GetMatchSeconds()) * StrengthMultiplier);
+	if (bBoss)
+	{
+		Enemy->SetHealthMultiplier(Settings->GetBossHealthScale(GetPlayerCount()));
+	}
 	Enemy->SetWaveNumber(WaveNumber);
 	Enemy->FinishSpawning(SpawnTransform);
 

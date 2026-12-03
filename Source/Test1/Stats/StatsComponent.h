@@ -103,6 +103,9 @@ public:
 	/** Server: health and mana to their max (after talents arrive late, for a co-op player). */
 	void RefillHealthAndMana();
 
+	/** Server: brings a dead (co-op: downed) owner back with HealthFraction of max health. Fires OnRevived. */
+	void Revive(float HealthFraction);
+
 	/** True if an attacker on AttackerTeam may damage this actor, and it is still alive. */
 	UFUNCTION(BlueprintPure, Category = "Stats|Damage")
 	bool CanBeDamagedBy(ECombatTeam AttackerTeam) const;
@@ -150,6 +153,9 @@ public:
 	/** Fired once when health reaches 0. */
 	UPROPERTY(BlueprintAssignable, Category = "Stats")
 	FOnDeathSignature OnDeath;
+
+	/** Fired when a downed player is revived (on the server and every client). */
+	FSimpleMulticastDelegate OnRevived;
 
 	/** Fired when a base value or modifier changes (e.g. to refresh move speed). */
 	UPROPERTY(BlueprintAssignable, Category = "Stats")

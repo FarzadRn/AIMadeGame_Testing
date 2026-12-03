@@ -9,6 +9,8 @@
 // - Normal spawning: one enemy at a time; the next delay comes from SpawnsPerMinute(t).
 // - Waves: queued, then spawned spread out (WaveSpawnsPerSecond). Queued wave enemies go first.
 // - Cap: nothing spawns while MaxAliveEnemies spawned enemies are alive.
+// - Co-op: wave sizes, spawn rate and the cap grow with the number of players in the match (counted
+//   when each wave starts and each spawn happens); wave bosses get extra health (UMatchSettings).
 // - Every spawn gets Strength(t); wave enemies get their wave number and the wave overlay.
 // - Tracks living enemies per wave and fires OnWaveCleared when a wave's last enemy dies.
 // Enemies placed by hand in the level are not counted.
@@ -63,7 +65,11 @@ private:
 	{
 		FEnemySpawnEntry Entry;
 		int32 WaveNumber = 0;
+		bool bBoss = false;
 	};
+
+	/** Players in the match right now (at least 1). */
+	int32 GetPlayerCount() const;
 
 	struct FWaveProgress
 	{
@@ -74,7 +80,7 @@ private:
 
 	void BuildSpawnSpots();
 	void UpdateSpawning();
-	bool TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveNumber);
+	bool TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveNumber, bool bBoss = false);
 	bool FindSpawnLocation(FVector& OutLocation) const;
 	bool IsVisibleToAnyPlayer(const FVector& Location) const;
 	bool IsVisibleTo(const APlayerController& PlayerController, const FVector& Location) const;

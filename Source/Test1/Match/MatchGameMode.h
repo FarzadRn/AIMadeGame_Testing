@@ -3,17 +3,21 @@
 //
 // - Clock: match time starts at StartPlay. Waves start at n * WaveIntervalSeconds (UMatchSettings);
 //   the last wave ends normal spawning, then the match is won once no spawned enemy is left.
-// - Lose: the player dies or the Core is destroyed.
+// - Lose: the Core is destroyed, or the player dies (solo) / every player is downed at once (co-op).
+// - Co-op: a player at 0 health is downed (APlayerCharacter, UReviveComponent); a teammate can
+//   revive them. Enemy numbers scale with the player count (UEnemySpawnerComponent, UMatchSettings).
 // - Spawning is done by UEnemySpawnerComponent; the Core grants a point per cleared wave.
 // - Loose pickups are spread over the navmesh at match start (LoosePickupSpawns), after the
 //   navmesh has finished building.
-// - UI listens to OnWaveStarted / OnWaveCleared / OnMatchEnded and reads the getters.
+// - Everything the UI shows (clock, waves, state, points, Core) is written to AMatchGameState, which
+//   every machine has; UI listens to its OnWaveStarted / OnWaveCleared / OnMatchEnded.
 // - The player controller is AMatchPlayerController (HUD, pause menu, end screen).
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Match/MatchGameState.h"
 #include "Resources/LoosePickupSpawning.h"
 #include "MatchGameMode.generated.h"
 
@@ -21,19 +25,6 @@ class ACore;
 class APlayerCharacter;
 class UEnemySpawnerComponent;
 class UMatchSettings;
-
-UENUM(BlueprintType)
-enum class EMatchState : uint8
-{
-	InProgress,
-	/** The final wave has started; kill everything to win. */
-	ClearRemaining,
-	Victory,
-	Defeat
-};
-
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWaveEventSignature, int32, WaveNumber);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMatchEndedSignature, bool, bVictory);
 
 UCLASS()
 class TEST1_API AMatchGameMode : public AGameModeBase
@@ -44,11 +35,13 @@ public:
 	AMatchGameMode();
 
 	virtual void StartPlay() override;
+	virtual void Logout(AController* Exiting) override;
 
 	/** Co-op: the 2nd to 4th player spawn around the PlayerStart instead of on top of the first. */
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
-	/** Called by the player when its health reaches 0. The match is lost. */
+	/** Called by the player when its health reaches 0. Solo: the match is lost. Co-op: the player is
+	 *  downed, and the match is lost once every player is down. */
 	void HandlePlayerDeath(APlayerCharacter* DeadPlayer, AActor* Killer);
 
 	/** The Core calls this at BeginPlay. One Core per level. */
@@ -61,46 +54,16 @@ public:
 	void SetEnemiesFrozen(bool bFrozen);
 	bool AreEnemiesFrozen() const { return bEnemiesFrozen; }
 
-	// --- Queries for UI ---
+	/** Test cheat (Test1.NextWave): starts the next wave now. */
+	void StartNextWaveForTesting();
 
-	UFUNCTION(BlueprintPure, Category = "Match")
 	const UMatchSettings* GetMatchSettings() const { return MatchSettings; }
 
-	/** Seconds since the match started; frozen when the match ends. */
-	UFUNCTION(BlueprintPure, Category = "Match")
+	/** The match state every machine sees (clock, waves, points). Valid from StartPlay. */
+	AMatchGameState* GetMatchGameState() const { return GetGameState<AMatchGameState>(); }
+
 	float GetMatchSeconds() const;
-
-	UFUNCTION(BlueprintPure, Category = "Match")
-	EMatchState GetMatchState() const { return MatchState; }
-
-	UFUNCTION(BlueprintPure, Category = "Match")
-	bool IsMatchOver() const { return MatchState == EMatchState::Victory || MatchState == EMatchState::Defeat; }
-
-	UFUNCTION(BlueprintPure, Category = "Match")
-	int32 GetWavesStarted() const { return WavesStarted; }
-
-	UFUNCTION(BlueprintPure, Category = "Match")
-	int32 GetWavesCleared() const { return WavesCleared; }
-
-	/** Talent points each cleared wave gives on this level (DT_Levels). */
-	int32 GetPointsPerWaveCleared() const { return PointsPerWaveCleared; }
-
-	/** Spawned enemies alive plus wave enemies still waiting to spawn. */
-	UFUNCTION(BlueprintPure, Category = "Match")
-	int32 GetEnemiesRemaining() const;
-
-	/** Talent points earned this match (saved in Phase 6). */
-	UFUNCTION(BlueprintPure, Category = "Match")
-	int32 GetPointsEarned() const;
-
-	UPROPERTY(BlueprintAssignable, Category = "Match")
-	FOnWaveEventSignature OnWaveStarted;
-
-	UPROPERTY(BlueprintAssignable, Category = "Match")
-	FOnWaveEventSignature OnWaveCleared;
-
-	UPROPERTY(BlueprintAssignable, Category = "Match")
-	FOnMatchEndedSignature OnMatchEnded;
+	bool IsMatchOver() const;
 
 protected:
 	/** DA_MatchSettings: waves, spawn rates, scaling, enemy mix, cap. */
@@ -124,6 +87,9 @@ private:
 	void HandleWaveCleared(int32 WaveNumber);
 	void EndMatch(bool bVictory);
 
+	/** Co-op: ends the match once no player is left standing. */
+	void CheckEveryoneDown();
+
 	/** Spawns loose pickups once the navmesh has finished building (a level without saved
 	 *  navmesh data builds it at runtime). Gives up waiting after MaxNavmeshWaitSeconds. */
 	void SpawnLoosePickupsWhenNavmeshReady();
@@ -133,15 +99,10 @@ private:
 
 	TWeakObjectPtr<ACore> Core;
 
-	EMatchState MatchState = EMatchState::InProgress;
+	/** World time the clock counts from (moved forward by frozen time). */
 	double MatchStartTime = 0.0;
-	float FinalMatchSeconds = 0.f;
 	bool bEnemiesFrozen = false;
 	double FrozenAtWorldSeconds = 0.0;
-	float FrozenAtMatchSeconds = 0.f;
-	int32 WavesStarted = 0;
-	int32 WavesCleared = 0;
-	int32 PointsPerWaveCleared = 1;
 	FTimerHandle UpdateTimerHandle;
 	FTimerHandle LoosePickupTimerHandle;
 	float NavmeshWaitSeconds = 0.f;

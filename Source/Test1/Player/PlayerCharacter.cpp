@@ -5,6 +5,8 @@
 #include "Items/CraftingComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Player/MatchPlayerController.h"
+#include "Player/ReviveComponent.h"
+#include "Match/MatchGameState.h"
 #include "UI/MatchHUDWidget.h"
 #include "Combat/MeleeAttackComponent.h"
 #include "Combat/RangedAttackComponent.h"
@@ -156,6 +158,7 @@ APlayerCharacter::APlayerCharacter()
 	ResourcesComponent = CreateDefaultSubobject<UResourcesComponent>(TEXT("Resources"));
 	BuildComponent = CreateDefaultSubobject<UBuildComponent>(TEXT("Build"));
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
+	ReviveComponent = CreateDefaultSubobject<UReviveComponent>(TEXT("Revive"));
 
 	// Starting stats from Docs/GDD.md. Override per stat in BP_PlayerCharacter.
 	StatsComponent->SetBaseStatValue(Test1Tags::Stat_MaxHealth, 100.f);
@@ -209,6 +212,7 @@ void APlayerCharacter::BeginPlay()
 	}
 	RefreshStaff();
 	StatsComponent->OnDeath.AddDynamic(this, &APlayerCharacter::HandleDeath);
+	StatsComponent->OnRevived.AddUObject(this, &APlayerCharacter::HandleRevived);
 	RefreshMovementSpeed();
 
 	GetWorldTimerManager().SetTimer(InteractFocusTimerHandle, this, &APlayerCharacter::UpdateInteractFocus, 0.1f, true);
@@ -303,6 +307,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	if (InteractAction)
 	{
 		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &APlayerCharacter::HandleInteract);
+		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacter::HandleInteractReleased);
 	}
 	if (BuildAction)
 	{
@@ -594,6 +599,10 @@ void APlayerCharacter::HandleInteract()
 	IInteractable* Interactable = Cast<IInteractable>(Target);
 	if (!Interactable)
 	{
+		if (APawn* Teammate = ReviveComponent->FindDownedTeammate())
+		{
+			ReviveComponent->StartReviving(Teammate);
+		}
 		return;
 	}
 	if (HasAuthority() || Interactable->IsUsedLocally())
@@ -604,6 +613,11 @@ void APlayerCharacter::HandleInteract()
 	{
 		ServerInteract(Target);
 	}
+}
+
+void APlayerCharacter::HandleInteractReleased()
+{
+	ReviveComponent->StopReviving();
 }
 
 void APlayerCharacter::ServerInteract_Implementation(AActor* Target)
@@ -640,17 +654,27 @@ AActor* APlayerCharacter::FindInteractable() const
 void APlayerCharacter::UpdateInteractFocus()
 {
 	FocusedInteractable = FindInteractable();
+	FocusedDownedTeammate = FocusedInteractable.IsValid() ? nullptr : ReviveComponent->FindDownedTeammate();
 }
 
 bool APlayerCharacter::GetInteractPrompt(FText& OutPrompt) const
 {
-	const IInteractable* Interactable = Cast<IInteractable>(FocusedInteractable.Get());
-	if (!Interactable)
+	if (ReviveComponent->IsReviving())
 	{
-		return false;
+		OutPrompt = FText::FromString(FString::Printf(TEXT("Reviving... %d%%"), FMath::RoundToInt(ReviveComponent->GetReviveProgress() * 100.f)));
+		return true;
 	}
-	OutPrompt = Interactable->GetInteractPrompt(this);
-	return true;
+	if (const IInteractable* Interactable = Cast<IInteractable>(FocusedInteractable.Get()))
+	{
+		OutPrompt = Interactable->GetInteractPrompt(this);
+		return true;
+	}
+	if (FocusedDownedTeammate.IsValid())
+	{
+		OutPrompt = NSLOCTEXT("Test1", "RevivePrompt", "Hold to revive");
+		return true;
+	}
+	return false;
 }
 
 // --- Stats and death ---
@@ -670,7 +694,20 @@ void APlayerCharacter::HandleDeath(AActor* Killer)
 		ExecuteCombatAction(EPlayerCombatAction::StopRanged, 0);
 	}
 	BuildComponent->ExitBuildMode();
+	ReviveComponent->StopReviving();
 	GetCharacterMovement()->DisableMovement();
+
+	// Co-op: downed, not dead. The others see the body lying down.
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	if (MatchGameState && MatchGameState->IsCoop())
+	{
+		BodyMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+		AMatchPlayerController* MatchController = IsLocallyControlled() ? Cast<AMatchPlayerController>(Controller) : nullptr;
+		if (MatchController && MatchController->GetHUDWidget())
+		{
+			MatchController->GetHUDWidget()->ShowMessage(TEXT("You are down: a teammate can revive you"));
+		}
+	}
 
 	if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
 	{
@@ -680,6 +717,21 @@ void APlayerCharacter::HandleDeath(AActor* Killer)
 	if (AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>())
 	{
 		MatchGameMode->HandlePlayerDeath(this, Killer);
+	}
+}
+
+void APlayerCharacter::HandleRevived()
+{
+	BodyMesh->SetRelativeRotation(FRotator::ZeroRotator);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+	{
+		EnableInput(PlayerController);
+		AMatchPlayerController* MatchController = Cast<AMatchPlayerController>(PlayerController);
+		if (IsLocallyControlled() && MatchController && MatchController->GetHUDWidget())
+		{
+			MatchController->GetHUDWidget()->ShowMessage(TEXT("Back on your feet"));
+		}
 	}
 }
 

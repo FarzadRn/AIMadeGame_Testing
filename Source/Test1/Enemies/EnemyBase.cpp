@@ -177,7 +177,7 @@ void AEnemyBase::ApplyEnemyType()
 
 	SetActorScale3D(FVector(Type->Scale));
 
-	Stats->SetBaseStatValue(Test1Tags::Stat_MaxHealth, Type->MaxHealth * Strength);
+	Stats->SetBaseStatValue(Test1Tags::Stat_MaxHealth, Type->MaxHealth * Strength * HealthMultiplier);
 	Stats->SetBaseStatValue(Test1Tags::Stat_Damage, Type->Damage * Strength);
 	Stats->SetBaseStatValue(Test1Tags::Stat_AttackSpeed, Type->AttacksPerSecond);
 	Stats->SetBaseStatValue(Test1Tags::Stat_AttackRange, Type->AttackRangeCm);

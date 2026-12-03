@@ -18,6 +18,8 @@
 #include "NavigationData.h"
 #include "Common/NavigationHelpers.h"
 #include "Common/FeedbackSubsystem.h"
+#include "Common/PlayerQueries.h"
+#include "GameFramework/PlayerState.h"
 
 namespace
 {
@@ -41,6 +43,12 @@ void AMatchGameMode::StartPlay()
 	Super::StartPlay();
 
 	MatchStartTime = GetWorld()->GetTimeSeconds();
+	AMatchGameState* MatchGameState = GetMatchGameState();
+	MatchGameState->SetClock(MatchStartTime, -1.f);
+	if (Core.IsValid())
+	{
+		MatchGameState->SetCore(Core.Get());
+	}
 	// Rebuild the navmesh from the level as it is now, so a navmesh saved with the map can never be
 	// stale (maps get edited and saved). Pickups and spawn spots wait for the build to finish.
 	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
@@ -62,6 +70,7 @@ void AMatchGameMode::StartPlay()
 	// Per-level difficulty and rewards (DT_Levels row of this map; defaults if it has none).
 	float StrengthMultiplier = 1.f;
 	float SpawnRateMultiplier = 1.f;
+	int32 PointsPerWaveCleared = 1;
 	if (const UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
 	{
 		if (const FLevelRow* Level = Meta->GetLevelRowForWorld(*GetWorld()))
@@ -71,6 +80,7 @@ void AMatchGameMode::StartPlay()
 			PointsPerWaveCleared = Level->PointsPerWaveCleared;
 		}
 	}
+	MatchGameState->InitMatch(MatchSettings, PointsPerWaveCleared);
 	EnemySpawner->BeginMatch(*MatchSettings, MatchStartTime, StrengthMultiplier, SpawnRateMultiplier);
 	GetWorldTimerManager().SetTimer(UpdateTimerHandle, this, &AMatchGameMode::UpdateMatch, MatchUpdateIntervalSeconds, true);
 }
@@ -110,11 +120,14 @@ APawn* AMatchGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer
 
 float AMatchGameMode::GetMatchSeconds() const
 {
-	if (IsMatchOver())
-	{
-		return FinalMatchSeconds;
-	}
-	return bEnemiesFrozen ? FrozenAtMatchSeconds : static_cast<float>(GetWorld()->GetTimeSeconds() - MatchStartTime);
+	const AMatchGameState* MatchGameState = GetMatchGameState();
+	return MatchGameState ? MatchGameState->GetMatchSeconds() : 0.f;
+}
+
+bool AMatchGameMode::IsMatchOver() const
+{
+	const AMatchGameState* MatchGameState = GetMatchGameState();
+	return MatchGameState && MatchGameState->IsMatchOver();
 }
 
 void AMatchGameMode::SetEnemiesFrozen(bool bFrozen)
@@ -127,7 +140,7 @@ void AMatchGameMode::SetEnemiesFrozen(bool bFrozen)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (bFrozen)
 	{
-		FrozenAtMatchSeconds = GetMatchSeconds();
+		GetMatchGameState()->SetClock(MatchStartTime, GetMatchSeconds());
 		FrozenAtWorldSeconds = Now;
 		EnemySpawner->PauseSpawning();
 	}
@@ -136,6 +149,7 @@ void AMatchGameMode::SetEnemiesFrozen(bool bFrozen)
 		// The clock skips the frozen time, as if it never passed.
 		const double FrozenSeconds = Now - FrozenAtWorldSeconds;
 		MatchStartTime += FrozenSeconds;
+		GetMatchGameState()->SetClock(MatchStartTime, -1.f);
 		EnemySpawner->ResumeSpawning(FrozenSeconds);
 	}
 	bEnemiesFrozen = bFrozen;
@@ -151,16 +165,6 @@ void AMatchGameMode::SetEnemiesFrozen(bool bFrozen)
 	}
 }
 
-int32 AMatchGameMode::GetEnemiesRemaining() const
-{
-	return EnemySpawner->GetRemainingCount();
-}
-
-int32 AMatchGameMode::GetPointsEarned() const
-{
-	return Core.IsValid() ? Core->GetPointsEarned() : 0;
-}
-
 // --- Match flow ---
 
 void AMatchGameMode::UpdateMatch()
@@ -170,32 +174,38 @@ void AMatchGameMode::UpdateMatch()
 		return;
 	}
 
+	AMatchGameState* MatchGameState = GetMatchGameState();
+	MatchGameState->SetEnemiesRemaining(EnemySpawner->GetRemainingCount());
 	const float MatchSeconds = GetMatchSeconds();
-	while (WavesStarted < MatchSettings->WaveCount && MatchSeconds >= MatchSettings->GetWaveStartTime(WavesStarted + 1))
+	while (MatchGameState->GetWavesStarted() < MatchSettings->WaveCount
+		&& MatchSeconds >= MatchSettings->GetWaveStartTime(MatchGameState->GetWavesStarted() + 1))
 	{
-		StartWave(WavesStarted + 1);
+		StartWave(MatchGameState->GetWavesStarted() + 1);
 	}
 
-	if (MatchState == EMatchState::ClearRemaining && EnemySpawner->GetRemainingCount() == 0)
+	if (MatchGameState->GetMatchState() == EMatchState::ClearRemaining && EnemySpawner->GetRemainingCount() == 0)
 	{
 		EndMatch(true);
 	}
 }
 
+void AMatchGameMode::StartNextWaveForTesting()
+{
+	const AMatchGameState* MatchGameState = GetMatchGameState();
+	if (MatchSettings && MatchGameState && !IsMatchOver() && MatchGameState->GetWavesStarted() < MatchSettings->WaveCount)
+	{
+		StartWave(MatchGameState->GetWavesStarted() + 1);
+	}
+}
+
 void AMatchGameMode::StartWave(int32 WaveNumber)
 {
-	WavesStarted = WaveNumber;
 	EnemySpawner->StartWave(WaveNumber);
 
 	if (WaveNumber >= MatchSettings->WaveCount)
 	{
 		EnemySpawner->StopNormalSpawning();
-		MatchState = EMatchState::ClearRemaining;
-	}
-
-	if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
-	{
-		Meta->NotifyWaveReached(*GetWorld(), WaveNumber);
+		GetMatchGameState()->SetMatchState(EMatchState::ClearRemaining);
 	}
 
 	if (UFeedbackSubsystem* Feedback = UFeedbackSubsystem::Get(this))
@@ -203,7 +213,7 @@ void AMatchGameMode::StartWave(int32 WaveNumber)
 		Feedback->PlaySound(ETest1Sound::WaveHorn);
 	}
 	UE_LOG(LogTest1, Log, TEXT("Wave %d started."), WaveNumber);
-	OnWaveStarted.Broadcast(WaveNumber);
+	GetMatchGameState()->MulticastWaveStarted(WaveNumber);   // also each player's level progress
 }
 
 void AMatchGameMode::HandleWaveCleared(int32 WaveNumber)
@@ -213,18 +223,13 @@ void AMatchGameMode::HandleWaveCleared(int32 WaveNumber)
 		return;
 	}
 
-	++WavesCleared;
-	if (Core.IsValid() && Core->GrantWaveClearPoint())
-	{
-		// Saved immediately, so the point is kept even if the match is lost or left.
-		if (UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>())
-		{
-			Meta->AddPoints(PointsPerWaveCleared);
-		}
-	}
+	AMatchGameState* MatchGameState = GetMatchGameState();
+	const int32 PointsGranted = Core.IsValid() && Core->GrantWaveClearPoint() ? MatchGameState->GetPointsPerWaveCleared() : 0;
+	const int32 PointsEarned = Core.IsValid() ? Core->GetPointsEarned() : 0;
 
 	UE_LOG(LogTest1, Log, TEXT("Wave %d cleared."), WaveNumber);
-	OnWaveCleared.Broadcast(WaveNumber);
+	// Every player saves the points into their own save.
+	MatchGameState->MulticastWaveCleared(WaveNumber, PointsGranted, MatchGameState->GetWavesCleared() + 1, PointsEarned);
 }
 
 void AMatchGameMode::EndMatch(bool bVictory)
@@ -234,13 +239,15 @@ void AMatchGameMode::EndMatch(bool bVictory)
 		return;
 	}
 
-	FinalMatchSeconds = GetMatchSeconds();
-	MatchState = bVictory ? EMatchState::Victory : EMatchState::Defeat;
+	AMatchGameState* MatchGameState = GetMatchGameState();
+	const float FinalMatchSeconds = GetMatchSeconds();
+	MatchGameState->SetClock(MatchStartTime, FinalMatchSeconds);
+	MatchGameState->SetMatchState(bVictory ? EMatchState::Victory : EMatchState::Defeat);
 	EnemySpawner->StopAll();
 	GetWorldTimerManager().ClearTimer(UpdateTimerHandle);
 
 	UE_LOG(LogTest1, Log, TEXT("Match over: %s after %.0f s."), bVictory ? TEXT("Victory") : TEXT("Defeat"), FinalMatchSeconds);
-	OnMatchEnded.Broadcast(bVictory);
+	MatchGameState->MulticastMatchEnded(bVictory, FinalMatchSeconds, MatchGameState->GetWavesCleared(), Core.IsValid() ? Core->GetPointsEarned() : 0);
 }
 
 // --- Defeat sources ---
@@ -252,6 +259,10 @@ void AMatchGameMode::RegisterCore(ACore* InCore)
 		UE_LOG(LogTest1, Warning, TEXT("More than one Core in the level; using %s."), *GetNameSafe(InCore));
 	}
 	Core = InCore;
+	if (AMatchGameState* MatchGameState = GetMatchGameState())
+	{
+		MatchGameState->SetCore(InCore);
+	}
 	if (InCore)
 	{
 		InCore->GetStatsComponent()->OnDeath.AddDynamic(this, &AMatchGameMode::HandleCoreDestroyed);
@@ -266,8 +277,41 @@ void AMatchGameMode::HandleCoreDestroyed(AActor* Killer)
 
 void AMatchGameMode::HandlePlayerDeath(APlayerCharacter* DeadPlayer, AActor* Killer)
 {
-	UE_LOG(LogTest1, Warning, TEXT("Defeat: %s was killed by %s."), *GetNameSafe(DeadPlayer), *GetNameSafe(Killer));
-	EndMatch(false);
+	if (!GetMatchGameState()->IsCoop())
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Defeat: %s was killed by %s."), *GetNameSafe(DeadPlayer), *GetNameSafe(Killer));
+		EndMatch(false);
+		return;
+	}
+
+	UE_LOG(LogTest1, Log, TEXT("%s is down (by %s)."), *GetNameSafe(DeadPlayer), *GetNameSafe(Killer));
+	const FString Name = DeadPlayer && DeadPlayer->GetPlayerState() ? DeadPlayer->GetPlayerState()->GetPlayerName() : TEXT("A player");
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		AMatchPlayerController* Controller = Cast<AMatchPlayerController>(It->Get());
+		if (Controller && Controller->GetPawn() != DeadPlayer)
+		{
+			Controller->ClientShowMessage(FString::Printf(TEXT("%s is down: hold E next to them to revive"), *Name));
+		}
+	}
+	CheckEveryoneDown();
+}
+
+void AMatchGameMode::CheckEveryoneDown()
+{
+	if (!IsMatchOver() && !Test1Players::GetPlayerPawns(this).IsEmpty() && Test1Players::GetLivingPlayerPawns(this).IsEmpty())
+	{
+		UE_LOG(LogTest1, Warning, TEXT("Defeat: every player is down."));
+		EndMatch(false);
+	}
+}
+
+void AMatchGameMode::Logout(AController* Exiting)
+{
+	Super::Logout(Exiting);
+	// The last player standing may have just left. Their pawn goes with them a moment later.
+	FTimerHandle CheckTimerHandle;
+	GetWorldTimerManager().SetTimer(CheckTimerHandle, this, &AMatchGameMode::CheckEveryoneDown, 0.5f, false);
 }
 
 void AMatchGameMode::SpawnLoosePickupsWhenNavmeshReady()

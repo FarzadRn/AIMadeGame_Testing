@@ -1,6 +1,12 @@
 #include "Match/MatchGameState.h"
 
+#include "Test1.h"
 #include "Common/Test1GameplayTags.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "Match/Core.h"
+#include "Match/MatchSettings.h"
+#include "Meta/MetaProgressionSubsystem.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
@@ -20,6 +26,75 @@ void AMatchGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMatchGameState, TeamResources);
 	DOREPLIFETIME(AMatchGameState, DefensePurchases);
+	DOREPLIFETIME(AMatchGameState, MatchSettings);
+	DOREPLIFETIME(AMatchGameState, Core);
+	DOREPLIFETIME(AMatchGameState, MatchState);
+	DOREPLIFETIME(AMatchGameState, MatchStartServerSeconds);
+	DOREPLIFETIME(AMatchGameState, FrozenMatchSeconds);
+	DOREPLIFETIME(AMatchGameState, WavesStarted);
+	DOREPLIFETIME(AMatchGameState, WavesCleared);
+	DOREPLIFETIME(AMatchGameState, PointsPerWaveCleared);
+	DOREPLIFETIME(AMatchGameState, EnemiesRemaining);
+	DOREPLIFETIME(AMatchGameState, PointsEarned);
+}
+
+// --- Match progress ---
+
+float AMatchGameState::GetMatchSeconds() const
+{
+	return FrozenMatchSeconds >= 0.f ? FrozenMatchSeconds : static_cast<float>(GetServerWorldTimeSeconds() - MatchStartServerSeconds);
+}
+
+void AMatchGameState::InitMatch(const UMatchSettings* InSettings, int32 InPointsPerWaveCleared)
+{
+	MatchSettings = InSettings;
+	PointsPerWaveCleared = InPointsPerWaveCleared;
+}
+
+void AMatchGameState::SetClock(double StartServerSeconds, float FrozenSeconds)
+{
+	MatchStartServerSeconds = StartServerSeconds;
+	FrozenMatchSeconds = FrozenSeconds;
+}
+
+bool AMatchGameState::HasLocalPlayer() const
+{
+	const APlayerController* PlayerController = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+	return PlayerController != nullptr;
+}
+
+void AMatchGameState::MulticastWaveStarted_Implementation(int32 WaveNumber)
+{
+	WavesStarted = FMath::Max(WavesStarted, WaveNumber);
+	if (UMetaProgressionSubsystem* Meta = HasLocalPlayer() ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	{
+		Meta->NotifyWaveReached(*GetWorld(), WaveNumber);   // this player's level progress
+	}
+	OnWaveStarted.Broadcast(WaveNumber);
+}
+
+void AMatchGameState::MulticastWaveCleared_Implementation(int32 WaveNumber, int32 PointsGranted, int32 TotalWavesCleared, int32 TotalPointsEarned)
+{
+	WavesCleared = TotalWavesCleared;
+	PointsEarned = TotalPointsEarned;
+	if (UMetaProgressionSubsystem* Meta = HasLocalPlayer() && PointsGranted > 0 ? GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr)
+	{
+		// Saved immediately into this player's own save, so the point is kept even if the match is lost or left.
+		Meta->AddPoints(PointsGranted);
+	}
+	OnWaveCleared.Broadcast(WaveNumber);
+}
+
+void AMatchGameState::MulticastMatchEnded_Implementation(bool bVictory, float FinalSeconds, int32 FinalWavesCleared, int32 FinalPointsEarned)
+{
+	// Set here too, so the end screen has the final numbers even before replication catches up.
+	MatchState = bVictory ? EMatchState::Victory : EMatchState::Defeat;
+	FrozenMatchSeconds = FinalSeconds;
+	WavesCleared = FinalWavesCleared;
+	PointsEarned = FinalPointsEarned;
+	UE_LOG(LogTest1, Log, TEXT("Match ended here: %s after %.0f s, %d waves cleared, %d points."),
+		bVictory ? TEXT("victory") : TEXT("defeat"), FinalSeconds, FinalWavesCleared, FinalPointsEarned);
+	OnMatchEnded.Broadcast(bVictory);
 }
 
 // --- Team pool ---

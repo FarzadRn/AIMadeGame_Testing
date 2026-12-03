@@ -8,6 +8,9 @@
 // - Strength(t) = StrengthGrowthPerMinute^(t/60), applied to enemy health and damage at spawn.
 // - Spawn locations: the outer band of the walkable area (far from the map's center), away from
 //   the player and out of their view.
+// - Co-op scaling: with N players, wave sizes, normal spawn rate and the alive cap are multiplied
+//   by 1 + ExtraEnemiesPerExtraPlayer * (N - 1); wave bosses get 1 + ExtraBossHealthPerExtraPlayer
+//   * (N - 1) times the health.
 
 #pragma once
 
@@ -85,6 +88,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawning", meta = (ClampMin = "1"))
 	int32 MaxAliveEnemies = 150;
 
+	// --- Co-op ---
+
+	/** Extra enemies per player beyond the first (0.5: 2 players 1.5x, 4 players 2.5x). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Co-op", meta = (ClampMin = "0"))
+	float ExtraEnemiesPerExtraPlayer = 0.5f;
+
+	/** Extra wave boss health per player beyond the first (0.5: 2 players 1.5x). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Co-op", meta = (ClampMin = "0"))
+	float ExtraBossHealthPerExtraPlayer = 0.5f;
+
 	// --- Spawn locations ---
 
 	/** Random walkable points sampled at match start to find the map's edge. */
@@ -108,4 +121,6 @@ public:
 	int32 GetWaveEnemyCount(int32 WaveNumber) const { return EnemiesPerWaveStep * WaveNumber; }
 	float GetSpawnsPerMinute(float MatchSeconds) const { return BaseSpawnsPerMinute * FMath::Pow(SpawnRateGrowthPerMinute, MatchSeconds / 60.f); }
 	float GetStrength(float MatchSeconds) const { return FMath::Pow(StrengthGrowthPerMinute, MatchSeconds / 60.f); }
+	float GetEnemyScale(int32 PlayerCount) const { return 1.f + ExtraEnemiesPerExtraPlayer * FMath::Max(PlayerCount - 1, 0); }
+	float GetBossHealthScale(int32 PlayerCount) const { return 1.f + ExtraBossHealthPerExtraPlayer * FMath::Max(PlayerCount - 1, 0); }
 };

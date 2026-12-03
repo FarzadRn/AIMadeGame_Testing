@@ -56,6 +56,9 @@ public:
 
 	void SetEnemyType(const FDataTableRowHandle& NewEnemyType) { EnemyType = NewEnemyType; }
 	void SetStrength(float NewStrength) { Strength = FMath::Max(NewStrength, 0.f); }
+
+	/** Extra health on top of Strength (co-op wave bosses). Call before FinishSpawning. */
+	void SetHealthMultiplier(float NewMultiplier) { HealthMultiplier = FMath::Max(NewMultiplier, 0.f); }
 	void SetWaveNumber(int32 NewWaveNumber) { WaveNumber = NewWaveNumber; }
 
 	/** Puts the wave glow on every mesh of this enemy (call after spawning). */
@@ -197,6 +200,7 @@ private:
 	void UpdateDeathShrink();
 
 	float Strength = 1.f;
+	float HealthMultiplier = 1.f;
 	UPROPERTY(Replicated)
 	int32 WaveNumber = 0;
 

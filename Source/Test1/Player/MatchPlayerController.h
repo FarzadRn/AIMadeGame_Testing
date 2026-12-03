@@ -8,6 +8,9 @@
 // - When the match ends: pauses the game and shows the end screen (UEndScreenWidget).
 // - Pause menu and end screen stop time completely; the crafting menu slows it to 0.2x and closes
 //   on E, Esc, taking damage or its table being destroyed.
+// - Co-op: menus never pause or slow the game (other players keep playing). Match events come from
+//   AMatchGameState, so every player gets the end screen. Only the host can restart (everyone
+//   travels with them); a client's pause menu has no Restart.
 // - Menus show the cursor and hide the crosshair.
 
 #pragma once
@@ -17,6 +20,7 @@
 #include "Items/CraftingComponent.h"
 #include "MatchPlayerController.generated.h"
 
+class AGameStateBase;
 class UCraftingMenuWidget;
 class UEndScreenWidget;
 class UInputAction;
@@ -85,6 +89,12 @@ private:
 
 	UFUNCTION()
 	void HandleMatchEnded(bool bVictory);
+
+	/** Listens to the match events once the game state exists (on a client it can come later). */
+	void BindMatchEvents(AGameStateBase* GameState);
+
+	/** True when this game is shared with others (listen server or client): menus don't stop time. */
+	bool IsNetworkedGame() const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMatchHUDWidget> HUDWidget;

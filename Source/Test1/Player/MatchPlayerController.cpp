@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Common/MapTravel.h"
 #include "Match/MatchGameMode.h"
+#include "Match/MatchGameState.h"
 #include "Stats/StatsComponent.h"
 #include "UI/CraftingMenuWidget.h"
 #include "UI/MatchHUDWidget.h"
@@ -71,12 +72,29 @@ void AMatchPlayerController::BeginPlay()
 		InputSubsystem->AddMappingContext(MenuMappingContext, MenuMappingPriority);
 	}
 
-	if (AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>())
+	if (GetWorld()->GetGameState())
 	{
-		MatchGameMode->OnMatchEnded.AddDynamic(this, &AMatchPlayerController::HandleMatchEnded);
+		BindMatchEvents(GetWorld()->GetGameState());
+	}
+	else
+	{
+		GetWorld()->GameStateSetEvent.AddUObject(this, &AMatchPlayerController::BindMatchEvents);
 	}
 
 	SetMenuMode(false);
+}
+
+void AMatchPlayerController::BindMatchEvents(AGameStateBase* GameState)
+{
+	if (AMatchGameState* MatchGameState = Cast<AMatchGameState>(GameState))
+	{
+		MatchGameState->OnMatchEnded.AddUniqueDynamic(this, &AMatchPlayerController::HandleMatchEnded);
+	}
+}
+
+bool AMatchPlayerController::IsNetworkedGame() const
+{
+	return GetNetMode() != NM_Standalone;
 }
 
 void AMatchPlayerController::Tick(float DeltaSeconds)
@@ -127,8 +145,8 @@ void AMatchPlayerController::TogglePauseMenu()
 		return;
 	}
 
-	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
-	if (MatchGameMode && MatchGameMode->IsMatchOver())
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
+	if (MatchGameState && MatchGameState->IsMatchOver())
 	{
 		return;
 	}
@@ -179,12 +197,12 @@ void AMatchPlayerController::HandleMatchEnded(bool bVictory)
 		PauseMenuWidget->RemoveFromParent();
 	}
 
-	const AMatchGameMode* MatchGameMode = GetWorld()->GetAuthGameMode<AMatchGameMode>();
+	const AMatchGameState* MatchGameState = AMatchGameState::Get(this);
 	EndScreenWidget = CreateWidget<UEndScreenWidget>(this, UEndScreenWidget::StaticClass());
 	EndScreenWidget->ShowResult(bVictory,
-		MatchGameMode ? MatchGameMode->GetMatchSeconds() : 0.f,
-		MatchGameMode ? MatchGameMode->GetWavesCleared() : 0,
-		MatchGameMode ? MatchGameMode->GetPointsEarned() : 0);
+		MatchGameState ? MatchGameState->GetMatchSeconds() : 0.f,
+		MatchGameState ? MatchGameState->GetWavesCleared() : 0,
+		MatchGameState ? MatchGameState->GetPointsEarned() : 0);
 	EndScreenWidget->AddToViewport(MenuZOrder);
 	SetMenuMode(true);
 }
@@ -209,7 +227,10 @@ void AMatchPlayerController::OpenCraftingMenu(AActor& CraftingTable, ECraftingMe
 	SetIgnoreMoveInput(true);
 	SetIgnoreLookInput(true);
 	ApplyMenuInput(true);
-	UGameplayStatics::SetGlobalTimeDilation(this, CraftingTimeDilation);
+	if (!IsNetworkedGame())
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, CraftingTimeDilation);
+	}
 
 	HealthWhileCrafting = PlayerCharacter->GetStatsComponent()->GetCurrentHealth();
 	PlayerCharacter->GetStatsComponent()->OnHealthChanged.AddUniqueDynamic(this, &AMatchPlayerController::HandleHealthChangedWhileCrafting);
@@ -233,7 +254,10 @@ void AMatchPlayerController::CloseCraftingMenu()
 	SetIgnoreMoveInput(false);
 	SetIgnoreLookInput(false);
 	ApplyMenuInput(false);
-	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	if (!IsNetworkedGame())
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	}
 
 	if (APlayerCharacter* PlayerCharacter = Cast<APlayerCharacter>(GetPawn()))
 	{
@@ -264,7 +288,10 @@ void AMatchPlayerController::HandleCraftingTableDestroyed(AActor* DestroyedActor
 
 void AMatchPlayerController::SetMenuMode(bool bMenuOpen)
 {
-	SetPause(bMenuOpen);
+	if (!IsNetworkedGame())
+	{
+		SetPause(bMenuOpen);
+	}
 	ApplyMenuInput(bMenuOpen);
 }
 
@@ -291,7 +318,15 @@ void AMatchPlayerController::ApplyMenuInput(bool bMenuOpen)
 
 void AMatchPlayerController::RestartMatch()
 {
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+	const FString LevelName = UGameplayStatics::GetCurrentLevelName(this, true);
+	if (GetNetMode() == NM_ListenServer)
+	{
+		GetWorld()->ServerTravel(LevelName + TEXT("?listen"));   // everyone comes along
+	}
+	else if (GetNetMode() != NM_Client)
+	{
+		UGameplayStatics::OpenLevel(this, FName(*LevelName));
+	}
 }
 
 void AMatchPlayerController::ReturnToMainMenu()
