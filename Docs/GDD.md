@@ -43,7 +43,7 @@ Strength(t)          = 1.1^(t / 60)            // multiplies enemy health and da
 - Strength is evaluated once, at the enemy's spawn time. The enemy keeps it for life. Applies to normal and wave enemies.
 - Reference numbers: about 10 normal spawns in minutes 0 to 3, about 54 in minutes 12 to 14, about 560 normal spawns total plus 200 wave enemies.
 - Cap on enemies alive at once: 150 (data); spawns wait while the cap is full. Queued wave enemies spawn before normal ones.
-- Each wave also gets one extra Boss (on top of 20 × n), chosen per wave from data (wave 1 → Boss_Wave1 row, etc.).
+- Each wave also gets one extra Boss (on top of 20 × n), chosen per wave from data (DA_MatchSettings > BossPerWave; later waves reuse the last entry). Each entry has a health multiplier: currently all waves use the Boss_Wave1 row (300 health), wave 1 at ×0.5 (150), wave 2 at ×0.7 (210), waves 3 and 4 at ×1. The melee goblin has 25 health.
 - Waves and normal spawning use the same enemy mix by weight (Melee 60, Ranged 25, Magic 15).
 - All match numbers live in a Data Asset (DA_MatchSettings), one per difficulty or test setup.
 - Spawn locations: no placed spawn points. At match start the code samples the walkable area and keeps its outer band (farthest from the map's center); enemies spawn there, at least 20 m from the player and out of the player's view when possible.
@@ -187,7 +187,7 @@ None → Wood → Stone → Iron        Mythical: drop only
 ```
 
 - Each form adds armor points.
-- Mythical: not craftable. Dropped by Bosses with a random chance (Default 5%). Best armor: it always replaces the current armor, and nothing upgrades it. Lasts only for the match.
+- Mythical: not craftable. Dropped by Bosses with a random chance per boss row (Boss_Wave1, used by every wave now: 55%; Boss_Wave2: 70%). Best armor: it always replaces the current armor, and nothing upgrades it. Lasts only for the match.
 
 **Pickaxe**
 

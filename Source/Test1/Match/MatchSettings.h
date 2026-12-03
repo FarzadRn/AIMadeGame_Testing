@@ -38,6 +38,10 @@ struct TEST1_API FEnemySpawnEntry
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0"))
 	float Weight = 1.f;
+
+	/** Multiplies the spawned enemy's max health (e.g. a weaker first-wave boss). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0.01"))
+	float HealthMultiplier = 1.f;
 };
 
 UCLASS(BlueprintType)

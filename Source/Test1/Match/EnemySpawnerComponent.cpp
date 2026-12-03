@@ -1,4 +1,5 @@
 #include "Match/EnemySpawnerComponent.h"
+#include "Stats/StatsComponent.h"
 
 #include "Test1.h"
 #include "Components/CapsuleComponent.h"
@@ -201,12 +202,18 @@ bool UEnemySpawnerComponent::TrySpawn(const FEnemySpawnEntry& Entry, int32 WaveN
 
 	Enemy->SetEnemyType(TypeHandle);
 	Enemy->SetStrength(Settings->GetStrength(GetMatchSeconds()) * StrengthMultiplier);
-	if (bBoss)
+	const float HealthMultiplier = Entry.HealthMultiplier * (bBoss ? Settings->GetBossHealthScale(GetPlayerCount()) : 1.f);
+	if (!FMath::IsNearlyEqual(HealthMultiplier, 1.f))
 	{
-		Enemy->SetHealthMultiplier(Settings->GetBossHealthScale(GetPlayerCount()));
+		Enemy->SetHealthMultiplier(HealthMultiplier);
 	}
 	Enemy->SetWaveNumber(WaveNumber);
 	Enemy->FinishSpawning(SpawnTransform);
+	if (bBoss)
+	{
+		const UStatsComponent* BossStats = Enemy->FindComponentByClass<UStatsComponent>();
+		UE_LOG(LogTest1, Log, TEXT("Wave %d boss spawned with %.0f max health."), WaveNumber, BossStats ? BossStats->GetMaxHealth() : 0.f);
+	}
 
 	if (WaveNumber > 0)
 	{
