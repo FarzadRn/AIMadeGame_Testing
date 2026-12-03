@@ -3,7 +3,7 @@
 
 ## Overview
 
-Single-player, first-person survival roguelite in giant underground dwarven ruins. A match lasts 20 minutes: gather, craft, build defenses and protect the Core while enemies scale every second. Clearing waves earns meta points, spent on a permanent talent tree between matches.
+Single-player, first-person survival roguelite in giant underground dwarven ruins. A match lasts 10 minutes: gather, craft, build defenses and protect the Core while enemies scale every second. Clearing waves earns meta points, spent on a permanent talent tree between matches.
 
 **Project facts**
 
@@ -20,21 +20,21 @@ Single-player, first-person survival roguelite in giant underground dwarven ruin
 
 ## Match flow
 
-A match is 20 minutes of rising pressure, then a final clean-up fight. Win: every enemy dead after the minute-20 wave. Lose: player health 0 or Core health 0.
+A match is 10 minutes of rising pressure, then a final clean-up fight. Win: every enemy dead after the minute-10 wave. Lose: player health 0 or Core health 0.
 
 **Timeline**
 
 1. 0:00: player spawns at a PlayerStart near the Core with bare fists. Normal spawning starts.
-2. 5:00: wave 1 spawns 20 wave enemies.
-3. 10:00: wave 2 spawns 40.
-4. 15:00: wave 3 spawns 60.
-5. 20:00: wave 4 (final) spawns 80. Normal spawning stops permanently.
-6. After 20:00: HUD shows "Clear all enemies". When no enemies remain (normal and wave), the player wins.
+2. 2:30: wave 1 spawns 20 wave enemies.
+3. 5:00: wave 2 spawns 40.
+4. 7:30: wave 3 spawns 60.
+5. 10:00: wave 4 (final) spawns 80. Normal spawning stops permanently.
+6. After 10:00: HUD shows "Clear all enemies". When no enemies remain (normal and wave), the player wins.
 
 **Formulas** (t = seconds since match start; all constants in data)
 
 ```
-WaveEnemies(n)       = 20 * n                  // n = 1..4, wave n spawns at n * 300 s
+WaveEnemies(n)       = 20 * n                  // n = 1..4, wave n spawns at n * 150 s
 SpawnsPerMinute(t)   = BaseRate * 1.2^(t / 60) // normal spawning, continuous; Default BaseRate = 2.75
 Strength(t)          = 1.1^(t / 60)            // multiplies enemy health and damage
 ```
@@ -134,7 +134,7 @@ The UI for these numbers comes later (designer). v1 code only stores them and ex
 
 **Loose objects (by hand, E)**
 
-- Loose planks and pebbles spawn at match start at random points on the navmesh, so only on walkable ground, never on walls. Count and minimum spacing: data.
+- Loose planks and pebbles spawn at match start at random points on the navmesh, so only on walkable ground, never on walls. Count and minimum spacing: data (BP_MatchGameMode; 40 planks, 35 pebbles).
 - Picking up a plank while the melee weapon is Fist: the melee weapon becomes Plank.
 - Picking up a plank while the melee weapon is Plank or better: adds Wood.
 - Picking up a pebble: adds Stone.
@@ -322,6 +322,8 @@ Placeholder numbers: gun turret 1x1, 10 Stone + 5 Iron, 200 health, 8 damage, 2 
 
 ## Enemies
 
+- Every enemy has a very faint self-glow (1/6 of the wave enemies' glow), just enough that it is never completely invisible in the dark.
+
 Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn around the edges of the map (see Match flow), attack the player, buildings and the Core, and drop Iron and Ammo.
 
 | Type | Attack | Default spawn share (normal spawning) |
@@ -462,7 +464,7 @@ HUD pop-up messages: "Wave n incoming", "Wave n cleared: +1 talent point", "Core
 
 - Levels are rows in a data table `DT_Levels`: map, display name, preview image, order, hidden flag. The match loads the level picked in level select.
 - Level 1 is **Dwarven Escape** (map `L_Ruins`; Unreal names can't contain spaces). Always unlocked. Layout: `Docs/LevelDesign_Ruins.txt`. Grey-box built once by a script in `Scripts/`, then edited by hand only.
-- Unlock rule: reaching the 10:00 mark (wave 2 spawns) in a level unlocks the next level. Saved forever.
+- Unlock rule: reaching the 5:00 mark (wave 2 spawns) in a level unlocks the next level. Saved forever.
 - `L_Sandbox` is a hidden test level: not shown in level select.
 - Breakables in Dwarven Escape: shelves and stone nodes only (no chests).
 - No building on top of anything but the floor: ruins, rubble, ledges, shelves and stone nodes block placement. Loose planks and pebbles don't. Level pieces carry the actor tag `NoBuild`.
