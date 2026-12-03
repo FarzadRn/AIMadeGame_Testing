@@ -36,8 +36,10 @@ namespace
 	constexpr float ElectricGlowCandelas = 8.f;   // electrocuted enemies glow blue
 	constexpr float ElectricGlowRadiusCm = 350.f;
 	constexpr float StatusSpriteBrightness = 0.2f;   // debuff sprites (burning, electrocuted) glow softly in the dark
-	/** Every enemy's faint self-glow, as a share of the wave glow (wave enemies: 1): just enough to not be fully invisible in the dark. */
-	constexpr float BaseSpriteGlow = 1.f / 6.f;
+	/** Sprite self-glow (the material's Glow): wave enemies are softly visible in the dark, every other
+	    enemy only just not invisible (1/15 of the wave glow). */
+	constexpr float WaveSpriteGlow = 1.f / 6.f;
+	constexpr float BaseSpriteGlow = WaveSpriteGlow / 15.f;
 	constexpr float DeathShrinkStepSeconds = 1.f / 60.f;
 }
 
@@ -142,7 +144,7 @@ void AEnemyBase::ApplyWaveOverlay(UMaterialInterface* OverlayMaterial)
 {
 	if (SpriteMaterialInstance)
 	{
-		SpriteMaterialInstance->SetScalarParameterValue(TEXT("Glow"), 1.f);
+		SpriteMaterialInstance->SetScalarParameterValue(TEXT("Glow"), WaveSpriteGlow);
 		return;
 	}
 	if (!OverlayMaterial)
@@ -502,7 +504,7 @@ void AEnemyBase::SetupSprite()
 	const float Height = CapsuleHalfHeight * 2.f * SpriteHeightScale;
 	const float Width = Height * SpriteWidthToHeight;
 	SpriteMaterialInstance = UMaterialInstanceDynamic::Create(SpriteMaterial, this);
-	SpriteMaterialInstance->SetScalarParameterValue(TEXT("Glow"), BaseSpriteGlow);   // wave enemies raise it to 1
+	SpriteMaterialInstance->SetScalarParameterValue(TEXT("Glow"), BaseSpriteGlow);   // wave enemies raise it (ApplyWaveOverlay)
 	// Billboard element sizes are half sizes (the quad spans -size..+size).
 	Sprite->AddElement(SpriteMaterialInstance, nullptr, false, Width * 0.5f, Height * 0.5f, nullptr);
 	// Feet on the floor: the sprite's bottom edge sits at the capsule's bottom.

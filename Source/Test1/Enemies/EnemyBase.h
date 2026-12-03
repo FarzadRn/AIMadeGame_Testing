@@ -21,7 +21,7 @@
 //   always faces the camera and a capsule looks the same from every side, so they always match.
 // - Wave enemies get the wave overlay material (ApplyWaveOverlay). With a sprite, the overlay
 //   becomes the sprite material's Glow parameter instead.
-//   Every sprite enemy has a faint base glow (1/6 of the wave glow) so it is never fully invisible.
+//   Sprite glow: wave enemies 1/6, every other enemy 1/15 of that (just not fully invisible).
 // - Co-op: the server runs the AI, attacks, damage and drops. The type row and wave number
 //   replicate (clients build the same sprite and glow), health and debuffs come through the Stats
 //   component, and death (shrink, bar and visuals off) plays on every client.

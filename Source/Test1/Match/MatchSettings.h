@@ -2,7 +2,8 @@
 // UMatchSettings: every match number in one Data Asset (DA_MatchSettings), so difficulty or test
 // setups are just different assets (see Docs/GDD.md, Match flow).
 //
-// - Waves: wave n starts at n * WaveIntervalSeconds with EnemiesPerWaveStep * n enemies from
+// - Waves: wave n starts at n * WaveIntervalSeconds with EnemiesPerWaveStep * n enemies (wave 1:
+//   times FirstWaveEnemyMultiplier) from
 //   EnemyMix, plus one extra boss from BossPerWave. The last wave ends normal spawning.
 // - Normal spawning: SpawnsPerMinute(t) = BaseSpawnsPerMinute * SpawnRateGrowthPerMinute^(t/60).
 // - Strength(t) = StrengthGrowthPerMinute^(t/60), applied to enemy health and damage at spawn.
@@ -56,6 +57,10 @@ public:
 	/** Wave n has EnemiesPerWaveStep * n enemies (not counting its boss). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Waves", meta = (ClampMin = "0"))
 	int32 EnemiesPerWaveStep = 20;
+
+	/** Wave 1's enemy count is multiplied by this (a gentler first wave); later waves are unchanged. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Waves", meta = (ClampMin = "0"))
+	float FirstWaveEnemyMultiplier = 0.5f;
 
 	/** Boss added to each wave: entry 0 for wave 1, and so on. Later waves reuse the last entry. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Waves")
@@ -118,7 +123,11 @@ public:
 
 	float GetWaveStartTime(int32 WaveNumber) const { return WaveNumber * WaveIntervalSeconds; }
 	float GetFinalWaveTime() const { return GetWaveStartTime(WaveCount); }
-	int32 GetWaveEnemyCount(int32 WaveNumber) const { return EnemiesPerWaveStep * WaveNumber; }
+	int32 GetWaveEnemyCount(int32 WaveNumber) const
+	{
+		const int32 Count = EnemiesPerWaveStep * WaveNumber;
+		return WaveNumber == 1 ? FMath::RoundToInt(Count * FirstWaveEnemyMultiplier) : Count;
+	}
 	float GetSpawnsPerMinute(float MatchSeconds) const { return BaseSpawnsPerMinute * FMath::Pow(SpawnRateGrowthPerMinute, MatchSeconds / 60.f); }
 	float GetStrength(float MatchSeconds) const { return FMath::Pow(StrengthGrowthPerMinute, MatchSeconds / 60.f); }
 	float GetEnemyScale(int32 PlayerCount) const { return 1.f + ExtraEnemiesPerExtraPlayer * FMath::Max(PlayerCount - 1, 0); }

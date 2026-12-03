@@ -25,7 +25,7 @@ A match is 10 minutes of rising pressure, then a final clean-up fight. Win: ever
 **Timeline**
 
 1. 0:00: player spawns at a PlayerStart near the Core with bare fists. Normal spawning starts.
-2. 2:30: wave 1 spawns 20 wave enemies.
+2. 2:30: wave 1 spawns 10 wave enemies (half the step, a gentler start).
 3. 5:00: wave 2 spawns 40.
 4. 7:30: wave 3 spawns 60.
 5. 10:00: wave 4 (final) spawns 80. Normal spawning stops permanently.
@@ -34,7 +34,7 @@ A match is 10 minutes of rising pressure, then a final clean-up fight. Win: ever
 **Formulas** (t = seconds since match start; all constants in data)
 
 ```
-WaveEnemies(n)       = 20 * n                  // n = 1..4, wave n spawns at n * 150 s
+WaveEnemies(n)       = 20 * n, wave 1: half    // n = 1..4, wave n spawns at n * 150 s
 SpawnsPerMinute(t)   = BaseRate * 1.2^(t / 60) // normal spawning, continuous; Default BaseRate = 2.75
 Strength(t)          = 1.1^(t / 60)            // multiplies enemy health and damage
 ```
@@ -322,7 +322,7 @@ Placeholder numbers: gun turret 1x1, 10 Stone + 5 Iron, 200 health, 8 damage, 2 
 
 ## Enemies
 
-- Every enemy has a very faint self-glow (1/6 of the wave enemies' glow), just enough that it is never completely invisible in the dark.
+- Self-glow in the dark: wave enemies glow softly; every other enemy glows 1/15 as much, just enough that it is never completely invisible.
 
 Four enemy types on one base class: Melee, Ranged, Magic, Boss. They spawn around the edges of the map (see Match flow), attack the player, buildings and the Core, and drop Iron and Ammo.
 
