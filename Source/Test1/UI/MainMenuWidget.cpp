@@ -15,6 +15,7 @@
 #include "Engine/GameInstance.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Meta/MetaProgressionSubsystem.h"
+#include "Online/CoopSessionSubsystem.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
 #include "UI/TalentTreeWidget.h"
@@ -28,6 +29,7 @@ namespace
 	const FLinearColor LevelCardMutedText(0.6f, 0.6f, 0.62f);
 	const FLinearColor PreviewPlaceholder(0.25f, 0.2f, 0.12f);
 	const FVector2D LevelCardSize(300.f, 330.f);
+	const FLinearColor FriendColor(1.f, 0.78f, 0.1f);
 }
 
 void UMainMenuWidget::BuildLayout()
@@ -42,6 +44,7 @@ void UMainMenuWidget::BuildLayout()
 	HomePanel = BuildHomePanel();
 	ClassPanel = BuildClassPanel();
 	LevelPanel = BuildLevelPanel();
+	JoinPanel = BuildJoinPanel();
 	TalentPanel = CreateWidget<UTalentTreeWidget>(this, UTalentTreeWidget::StaticClass());
 	TalentPanel->OnBackRequested.AddUObject(this, &UMainMenuWidget::HandleBackClicked);
 
@@ -49,6 +52,10 @@ void UMainMenuWidget::BuildLayout()
 	PanelSwitcher->AddChild(ClassPanel);
 	PanelSwitcher->AddChild(LevelPanel);
 	PanelSwitcher->AddChild(TalentPanel);
+	PanelSwitcher->AddChild(JoinPanel);
+
+	MessageText = MakeText(TEXT(""), 18, PointsColor);
+	AddToCanvas(Root, MessageText, FAnchors(0.5f, 1.f), FVector2D(0.5f, 1.f), FVector2D(0.f, -40.f));
 }
 
 UWidget* UMainMenuWidget::BuildHomePanel()
@@ -61,13 +68,17 @@ UWidget* UMainMenuWidget::BuildHomePanel()
 	PointsText = MakeText(TEXT(""), 20, PointsColor);
 	AddToVerticalBox(Box, PointsText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 32.f));
 
-	UButton* PlayButton = MakeButton(TEXT("Play"));
+	UButton* PlayButton = MakeButton(TEXT("Play solo"));
+	UButton* HostButton = MakeButton(TEXT("Host co-op"));
+	UButton* JoinButton = MakeButton(TEXT("Join co-op"));
 	UButton* TalentsButton = MakeButton(TEXT("Talents"));
 	UButton* QuitButton = MakeButton(TEXT("Quit"));
 	PlayButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandlePlayClicked);
+	HostButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleHostClicked);
+	JoinButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleJoinClicked);
 	TalentsButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleTalentsClicked);
 	QuitButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleQuitClicked);
-	for (UButton* Button : {PlayButton, TalentsButton, QuitButton})
+	for (UButton* Button : {PlayButton, HostButton, JoinButton, TalentsButton, QuitButton})
 	{
 		AddToVerticalBox(Box, MakeSized(Button, 280.f, 52.f), HAlign_Center, FMargin(0.f, 6.f));
 	}
@@ -106,7 +117,22 @@ void UMainMenuWidget::NativeConstruct()
 		Meta->OnChanged.AddUniqueDynamic(this, &UMainMenuWidget::RefreshPoints);
 	}
 	RefreshPoints();
+	if (UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(this))
+	{
+		Sessions->OnLobbiesFound.AddUObject(this, &UMainMenuWidget::HandleLobbiesFound);
+		Sessions->OnMessage.AddUObject(this, &UMainMenuWidget::HandleSessionMessage);
+	}
 	ShowPanel(HomePanel);
+}
+
+void UMainMenuWidget::NativeDestruct()
+{
+	if (UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(this))
+	{
+		Sessions->OnLobbiesFound.RemoveAll(this);
+		Sessions->OnMessage.RemoveAll(this);
+	}
+	Super::NativeDestruct();
 }
 
 void UMainMenuWidget::RefreshPoints()
@@ -124,7 +150,13 @@ void UMainMenuWidget::RefreshPoints()
 
 void UMainMenuWidget::ShowPanel(UWidget* Panel)
 {
+	MessageText->SetText(FText::GetEmpty());
 	PanelSwitcher->SetActiveWidget(Panel);
+}
+
+void UMainMenuWidget::HandleSessionMessage(const FString& Message)
+{
+	MessageText->SetText(FText::FromString(Message));
 }
 
 void UMainMenuWidget::HandlePlayClicked()
@@ -158,6 +190,18 @@ void UMainMenuWidget::StartClassSelected(ETalentBranch ClassBranch)
 	{
 		Meta->SetSelectedClass(ClassBranch);
 	}
+	ShowLevelSelect(false);
+}
+
+void UMainMenuWidget::HandleHostClicked()
+{
+	ShowLevelSelect(true);
+}
+
+void UMainMenuWidget::ShowLevelSelect(bool bForHosting)
+{
+	bHostingCoop = bForHosting;
+	LevelTitleText->SetText(FText::FromString(bForHosting ? TEXT("Host co-op: choose a level") : TEXT("Choose a level")));
 	RebuildLevelCards();
 	ShowPanel(LevelPanel);
 }
@@ -175,7 +219,8 @@ UWidget* UMainMenuWidget::BuildLevelPanel()
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>();
 	AddToCanvas(Panel, Box, FAnchors(0.5f), FVector2D(0.5f), FVector2D::ZeroVector);
 
-	AddToVerticalBox(Box, MakeText(TEXT("Choose a level"), 36), HAlign_Center, FMargin(0.f, 0.f, 0.f, 28.f));
+	LevelTitleText = MakeText(TEXT("Choose a level"), 36);
+	AddToVerticalBox(Box, LevelTitleText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 28.f));
 	LevelCardRow = WidgetTree->ConstructWidget<UHorizontalBox>();
 	AddToVerticalBox(Box, LevelCardRow, HAlign_Center);
 
@@ -239,7 +284,7 @@ UWidget* UMainMenuWidget::MakeLevelCard(FName LevelId)
 		const FString Best = BestWave > 0 ? FString::Printf(TEXT("Best: reached wave %d"), BestWave) : FString(TEXT("Not played yet"));
 		AddToVerticalBox(Box, MakeText(Best, 14, LevelCardMutedText), HAlign_Left, FMargin(0.f, 2.f, 0.f, 14.f));
 
-		UButton* PlayButton = MakeButton(TEXT("Play"));
+		UButton* PlayButton = MakeButton(bHostingCoop ? TEXT("Host") : TEXT("Play"));
 		PlayButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleLevelPlayClicked);
 		LevelPlayButtons.Add(PlayButton, LevelId);
 		AddToVerticalBox(Box, MakeSized(PlayButton, LevelCardSize.X - 28.f, 44.f), HAlign_Center);
@@ -266,6 +311,15 @@ void UMainMenuWidget::HandleLevelPlayClicked()
 	{
 		if (Entry.Key->IsHovered() || Entry.Key->HasKeyboardFocus())
 		{
+			if (bHostingCoop)
+			{
+				if (UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(this))
+				{
+					HandleSessionMessage(TEXT("Creating the game..."));
+					Sessions->HostLobby(Entry.Value);
+				}
+				return;
+			}
 			const UMetaProgressionSubsystem* Meta = GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>();
 			const FLevelRow* Row = Meta->GetLevelTable()->FindRow<FLevelRow>(Entry.Value, TEXT("HandleLevelPlayClicked"));
 			MapTravel::OpenMatch(this, Row->Map);
@@ -276,5 +330,100 @@ void UMainMenuWidget::HandleLevelPlayClicked()
 
 void UMainMenuWidget::HandleBackToClassClicked()
 {
-	ShowPanel(ClassPanel);
+	ShowPanel(bHostingCoop ? HomePanel : ClassPanel);
+}
+
+// --- Join co-op ---
+
+UWidget* UMainMenuWidget::BuildJoinPanel()
+{
+	UCanvasPanel* Panel = WidgetTree->ConstructWidget<UCanvasPanel>();
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>();
+	AddToCanvas(Panel, Box, FAnchors(0.5f), FVector2D(0.5f), FVector2D::ZeroVector);
+
+	AddToVerticalBox(Box, MakeText(TEXT("Join co-op"), 36), HAlign_Center, FMargin(0.f, 0.f, 0.f, 8.f));
+	JoinStatusText = MakeText(TEXT(""), 18, LevelCardMutedText);
+	AddToVerticalBox(Box, JoinStatusText, HAlign_Center, FMargin(0.f, 0.f, 0.f, 16.f));
+	JoinList = WidgetTree->ConstructWidget<UVerticalBox>();
+	AddToVerticalBox(Box, JoinList, HAlign_Center);
+
+	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>();
+	UButton* RefreshButton = MakeButton(TEXT("Refresh"));
+	UButton* BackButton = MakeButton(TEXT("Back"));
+	RefreshButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleRefreshClicked);
+	BackButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleBackClicked);
+	Buttons->AddChildToHorizontalBox(MakeSized(RefreshButton, 200.f, 44.f))->SetPadding(FMargin(6.f, 0.f));
+	Buttons->AddChildToHorizontalBox(MakeSized(BackButton, 200.f, 44.f))->SetPadding(FMargin(6.f, 0.f));
+	AddToVerticalBox(Box, Buttons, HAlign_Center, FMargin(0.f, 24.f, 0.f, 0.f));
+	return Panel;
+}
+
+void UMainMenuWidget::HandleJoinClicked()
+{
+	ShowPanel(JoinPanel);
+	HandleRefreshClicked();
+}
+
+void UMainMenuWidget::HandleRefreshClicked()
+{
+	UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(this);
+	if (Sessions && !Sessions->IsSearching())
+	{
+		JoinList->ClearChildren();
+		JoinButtons.Reset();
+		JoinStatusText->SetText(FText::FromString(TEXT("Searching...")));
+		Sessions->FindLobbies();
+	}
+}
+
+void UMainMenuWidget::HandleLobbiesFound(const TArray<FCoopLobbyInfo>& Lobbies)
+{
+	JoinList->ClearChildren();
+	JoinButtons.Reset();
+	JoinStatusText->SetText(FText::FromString(Lobbies.IsEmpty() ? TEXT("No games found. Ask a friend to host, or invite you through Steam.")
+		: TEXT("Pick a game to join")));
+
+	for (int32 Index = 0; Index < Lobbies.Num(); ++Index)
+	{
+		const FCoopLobbyInfo& Lobby = Lobbies[Index];
+		UBorder* Card = WidgetTree->ConstructWidget<UBorder>();
+		Card->SetBrushColor(CardColor);
+		Card->SetPadding(FMargin(14.f, 6.f));
+		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Card->SetContent(Line);
+
+		const FString HostName = Lobby.HostName.IsEmpty() ? FString(TEXT("Host")) : Lobby.HostName;
+		Line->AddChildToHorizontalBox(MakeSized(MakeText(FString::Printf(TEXT("%s's game"), *HostName), 20), 280.f, 40.f))->SetVerticalAlignment(VAlign_Center);
+		Line->AddChildToHorizontalBox(MakeSized(MakeText(Lobby.LevelName, 18, LevelCardMutedText), 180.f, 40.f))->SetVerticalAlignment(VAlign_Center);
+		Line->AddChildToHorizontalBox(MakeSized(MakeText(FString::Printf(TEXT("%d/%d"), Lobby.PlayerCount, Lobby.MaxPlayers), 18), 70.f, 40.f))->SetVerticalAlignment(VAlign_Center);
+		Line->AddChildToHorizontalBox(MakeSized(MakeText(Lobby.bFriend ? TEXT("Friend") : TEXT(""), 16, FriendColor), 80.f, 40.f))->SetVerticalAlignment(VAlign_Center);
+		if (Lobby.IsFull())
+		{
+			Line->AddChildToHorizontalBox(MakeSized(MakeText(TEXT("Full"), 18, LevelCardMutedText), 120.f, 40.f));
+		}
+		else
+		{
+			UButton* JoinButton = MakeButton(TEXT("Join"));
+			JoinButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleJoinRowClicked);
+			JoinButtons.Add(JoinButton, Index);
+			Line->AddChildToHorizontalBox(MakeSized(JoinButton, 120.f, 40.f));
+		}
+		AddToVerticalBox(JoinList, Card, HAlign_Center, FMargin(0.f, 3.f));
+	}
+}
+
+void UMainMenuWidget::HandleJoinRowClicked()
+{
+	for (const TPair<TObjectPtr<UButton>, int32>& Entry : JoinButtons)
+	{
+		if (Entry.Key->IsHovered() || Entry.Key->HasKeyboardFocus())
+		{
+			if (UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(this))
+			{
+				HandleSessionMessage(TEXT("Joining..."));
+				Sessions->JoinLobby(Entry.Value);
+			}
+			return;
+		}
+	}
 }

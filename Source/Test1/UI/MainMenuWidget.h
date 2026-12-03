@@ -1,10 +1,15 @@
 // MainMenuWidget.h
-// UMainMenuWidget: the main menu, built in C++ (see Docs/GDD.md, UI screens). Three panels:
-// - Home: title, unspent talent points, Play, Talents, Quit.
-// - Class select (after Play, every time): Gunner, Mage (locked until its talent node is bought), Back. Picking a class
+// UMainMenuWidget: the main menu, built in C++ (see Docs/GDD.md, UI screens). Panels:
+// - Home: title, unspent talent points, Play solo, Host co-op, Join co-op, Talents, Quit.
+// - Class select (after Play solo, every time): Gunner, Mage (locked until its talent node is bought), Back. Picking a class
 //   stores it in UMetaProgressionSubsystem and opens level select.
 // - Level select: one card per visible DT_Levels row (image, name, best wave, Play or the
 //   unlock rule). Rebuilt each time it opens. Back returns to class select.
+//   Host co-op opens it too: its Host buttons create the co-op game and open the lobby (the class
+//   is picked there). Back then returns home.
+// - Join co-op: the games UCoopSessionSubsystem finds (host, level, players, Friend, Join or Full),
+//   Refresh, Back. Steam invites join without this screen.
+// Session errors ("That game is full.") show at the bottom of every panel.
 // - Talents: UTalentTreeWidget.
 
 #pragma once
@@ -30,11 +35,14 @@ public:
 protected:
 	virtual void BuildLayout() override;
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 private:
 	UWidget* BuildHomePanel();
 	UWidget* BuildClassPanel();
 	UWidget* BuildLevelPanel();
+	UWidget* BuildJoinPanel();
+	void ShowLevelSelect(bool bForHosting);
 	void RebuildLevelCards();
 	UWidget* MakeLevelCard(FName LevelId);
 	void ShowPanel(UWidget* Panel);
@@ -43,6 +51,13 @@ private:
 	void RefreshPoints();
 
 	UFUNCTION() void HandlePlayClicked();
+	UFUNCTION() void HandleHostClicked();
+	UFUNCTION() void HandleJoinClicked();
+	UFUNCTION() void HandleRefreshClicked();
+	/** Shared by all Join buttons of the game list; finds the one under the mouse (or focused). */
+	UFUNCTION() void HandleJoinRowClicked();
+	void HandleLobbiesFound(const TArray<struct FCoopLobbyInfo>& Lobbies);
+	void HandleSessionMessage(const FString& Message);
 	UFUNCTION() void HandleQuitClicked();
 	UFUNCTION() void HandleGunnerClicked();
 	UFUNCTION() void HandleMageClicked();
@@ -61,4 +76,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTalentTreeWidget> TalentPanel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PointsText;
 	UPROPERTY(Transient) TObjectPtr<UButton> MageButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelTitleText;
+	UPROPERTY(Transient) TObjectPtr<UWidget> JoinPanel;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> JoinList;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> JoinStatusText;
+	UPROPERTY(Transient) TMap<TObjectPtr<UButton>, int32> JoinButtons;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MessageText;
+
+	/** Level select was opened by Host co-op. */
+	bool bHostingCoop = false;
 };

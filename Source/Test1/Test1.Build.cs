@@ -28,11 +28,13 @@ public class Test1 : ModuleRules
 			"DeveloperSettings"
 		});
 
-		// Private: only used inside .cpp files (UI internals).
+		// Private: only used inside .cpp files (UI internals, online sessions).
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Slate",
-			"SlateCore"
+			"SlateCore",
+			"OnlineSubsystem",
+			"OnlineSubsystemUtils"
 		});
 	}
 }

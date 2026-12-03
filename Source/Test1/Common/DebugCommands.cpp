@@ -18,6 +18,12 @@
 //   Test1.DownPlayer n                          host: brings player n (0 = host) to 0 health (co-op: downed)
 //   Test1.Revive                                starts or stops holding E on the nearest downed teammate
 //   Test1.NextWave                              host: starts the next wave now
+//   Test1.HostLobby [LevelId]                   hosts a co-op game (first level by default) like Host co-op
+//   Test1.JoinFirstLobby                        searches and joins the first game found, like Join co-op
+//   Test1.LobbyClass Gunner|Mage                picks a class in the lobby
+//   Test1.LobbyReady                            toggles Ready in the lobby
+//   Test1.LobbyStart                            host: Start match in the lobby
+//   Test1.LobbyStatus                           logs the lobby players, classes and Ready
 // Talent cheats (Test1.AddTalentPoints, Test1.ResetSave) live in MetaProgressionSubsystem.cpp.
 
 #include "CoreMinimal.h"
@@ -68,6 +74,11 @@ bool Test1Debug::IsDrawAttacksEnabled()
 #include "Match/MatchGameState.h"
 #include "GameFramework/PlayerState.h"
 #include "Resources/ResourcesComponent.h"
+#include "Lobby/LobbyGameState.h"
+#include "Lobby/LobbyPlayerController.h"
+#include "Lobby/LobbyPlayerState.h"
+#include "Meta/MetaProgressionSubsystem.h"
+#include "Online/CoopSessionSubsystem.h"
 #include "UI/MatchHUDWidget.h"
 
 namespace
@@ -485,6 +496,98 @@ namespace
 			if (Controller && Controller->GetHUDWidget())
 			{
 				Controller->GetHUDWidget()->ShowMessage(bDrawAttacks ? TEXT("Attack visuals on") : TEXT("Attack visuals off"));
+			}
+		}));
+
+	// --- Co-op lobby ---
+
+	FAutoConsoleCommandWithWorldAndArgs HostLobbyCommand(
+		TEXT("Test1.HostLobby"),
+		TEXT("Test1.HostLobby [LevelId]: hosts a co-op game on that DT_Levels row (default: the first) and opens the lobby."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(World);
+			const UMetaProgressionSubsystem* Meta = World ? World->GetGameInstance()->GetSubsystem<UMetaProgressionSubsystem>() : nullptr;
+			const TArray<FName> Levels = Meta ? Meta->GetVisibleLevels() : TArray<FName>();
+			if (Sessions && (Args.Num() > 0 || Levels.Num() > 0))
+			{
+				Sessions->HostLobby(Args.Num() > 0 ? FName(*Args[0]) : Levels[0]);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld JoinFirstLobbyCommand(
+		TEXT("Test1.JoinFirstLobby"),
+		TEXT("Test1.JoinFirstLobby: searches for co-op games and joins the first one found."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			UCoopSessionSubsystem* Sessions = UCoopSessionSubsystem::Get(World);
+			if (!Sessions)
+			{
+				return;
+			}
+			TSharedRef<FDelegateHandle> Handle = MakeShared<FDelegateHandle>();
+			*Handle = Sessions->OnLobbiesFound.AddLambda([Sessions, Handle](const TArray<FCoopLobbyInfo>& Lobbies)
+			{
+				Sessions->OnLobbiesFound.Remove(*Handle);
+				UE_LOG(LogTest1, Log, TEXT("JoinFirstLobby: %d game(s) found."), Lobbies.Num());
+				if (Lobbies.Num() > 0)
+				{
+					Sessions->JoinLobby(0);
+				}
+			});
+			Sessions->FindLobbies();
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LobbyClassCommand(
+		TEXT("Test1.LobbyClass"),
+		TEXT("Test1.LobbyClass Gunner|Mage: picks a class in the co-op lobby."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (ALobbyPlayerController* Controller = Cast<ALobbyPlayerController>(UGameplayStatics::GetPlayerController(World, 0)))
+			{
+				Controller->RequestSetClass(Args.Num() > 0 && Args[0] == TEXT("Mage") ? ETalentBranch::Mage : ETalentBranch::Gunner);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld LobbyReadyCommand(
+		TEXT("Test1.LobbyReady"),
+		TEXT("Test1.LobbyReady: toggles Ready in the co-op lobby."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			ALobbyPlayerController* Controller = Cast<ALobbyPlayerController>(UGameplayStatics::GetPlayerController(World, 0));
+			if (const ALobbyPlayerState* Me = Controller ? Controller->GetPlayerState<ALobbyPlayerState>() : nullptr)
+			{
+				Controller->RequestSetReady(!Me->IsReady());
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld LobbyStartCommand(
+		TEXT("Test1.LobbyStart"),
+		TEXT("Test1.LobbyStart: host only; Start match in the co-op lobby."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			if (ALobbyPlayerController* Controller = Cast<ALobbyPlayerController>(UGameplayStatics::GetPlayerController(World, 0)))
+			{
+				Controller->RequestStartMatch();
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld LobbyStatusCommand(
+		TEXT("Test1.LobbyStatus"),
+		TEXT("Test1.LobbyStatus: logs the co-op lobby's level and players."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			const ALobbyGameState* LobbyGameState = ALobbyGameState::Get(World);
+			if (!LobbyGameState)
+			{
+				UE_LOG(LogTest1, Log, TEXT("LobbyStatus: not in a lobby."));
+				return;
+			}
+			UE_LOG(LogTest1, Log, TEXT("LobbyStatus: level %s, everyone ready: %d"), *LobbyGameState->GetLevelId().ToString(), LobbyGameState->IsEveryoneReady());
+			for (const ALobbyPlayerState* Player : LobbyGameState->GetLobbyPlayers())
+			{
+				UE_LOG(LogTest1, Log, TEXT("LobbyStatus:   %s host=%d class=%s ready=%d"), *Player->GetPlayerName(), Player->IsHost(),
+					Player->GetPlayerClass() == ETalentBranch::Mage ? TEXT("Mage") : TEXT("Gunner"), Player->IsReady());
 			}
 		}));
 }
