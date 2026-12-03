@@ -528,11 +528,14 @@ namespace
 			TSharedRef<FDelegateHandle> Handle = MakeShared<FDelegateHandle>();
 			*Handle = Sessions->OnLobbiesFound.AddLambda([Sessions, Handle](const TArray<FCoopLobbyInfo>& Lobbies)
 			{
-				Sessions->OnLobbiesFound.Remove(*Handle);
+				// Copy first: removing this binding destroys the lambda and its captures.
+				UCoopSessionSubsystem* const SessionsCopy = Sessions;
+				const FDelegateHandle HandleCopy = *Handle;
+				SessionsCopy->OnLobbiesFound.Remove(HandleCopy);
 				UE_LOG(LogTest1, Log, TEXT("JoinFirstLobby: %d game(s) found."), Lobbies.Num());
 				if (Lobbies.Num() > 0)
 				{
-					Sessions->JoinLobby(0);
+					SessionsCopy->JoinLobby(0);
 				}
 			});
 			Sessions->FindLobbies();

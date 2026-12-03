@@ -46,3 +46,6 @@ Desktop.ini
 
 # Python caches from editor scripts
 __pycache__/
+
+# Packaged builds (Scripts/package.sh)
+Packaged/

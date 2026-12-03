@@ -58,6 +58,9 @@ Editor must be **closed** (or Live Coding not active) for command-line builds.
 | `Meta/` | UMetaProgressionSubsystem, USaveGame, talent rows, level rows (DT_Levels) |
 | `UI/` | C++ base widgets (designer builds WBP_ layouts) |
 
+## Packaging
+`bash Scripts/package.sh [Development|Shipping]` runs BuildCookRun into `Packaged/Windows/Test1.exe` (gitignored; log Saved/Logs/Package.log; about 1 GB). Settings in Config/DefaultGame.ini > ProjectPackagingSettings: Development (Steam test app 480 needs it: Shipping forces a Steam relaunch with `UE_PROJECT_STEAMSHIPPINGID`, so Shipping waits for our own Steam app id), MapsToCook = L_MainMenu, L_Ruins, L_SunkenForge (never L_Sandbox or _GENERATED), and DirectoriesToAlwaysCook for every content folder code loads by path. A new level goes into MapsToCook; a new content folder loaded by path goes into DirectoriesToAlwaysCook. The packaged game keeps its own save (Packaged/Windows/Test1/Saved/SaveGames), so the editor save (with test purchases) never ships. Test the packaged exe like the editor one (`Test1.exe /Game/Levels/L_Ruins -nosteam ... -ExecCmds=... -abslog=...`); cheats exist in Development, not in Shipping.
+
 ## Performance target
 80+ FPS on RX 6600 XT. Hardware ray tracing and Substrate are disabled; Lumen uses software tracing. Avoid Tick where timers/events work.
 
